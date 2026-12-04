@@ -38,15 +38,24 @@ class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
   int get _stepIndex => switch (_booking.status) {
         BookingStatus.pending => 0,
         BookingStatus.accepted => 1,
-        BookingStatus.completed => 2,
-        BookingStatus.declined => 0,
+        BookingStatus.onTheWay => 2,
+        BookingStatus.inProgress => 3,
+        BookingStatus.completed => 4,
+        BookingStatus.declined ||
+        BookingStatus.cancelled ||
+        BookingStatus.expired =>
+          0,
       };
 
   String get _headline => switch (_booking.status) {
         BookingStatus.pending => 'Waiting for ${_booking.workerName}',
         BookingStatus.accepted => '${_booking.workerName} accepted your request',
+        BookingStatus.onTheWay => '${_booking.workerName} is on the way',
+        BookingStatus.inProgress => 'Work is in progress',
         BookingStatus.completed => 'Job completed!',
         BookingStatus.declined => 'Request declined',
+        BookingStatus.cancelled => 'Booking cancelled',
+        BookingStatus.expired => 'Request expired',
       };
 
   Future<void> _handleCancel() async {

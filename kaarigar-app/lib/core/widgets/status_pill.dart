@@ -3,7 +3,7 @@ import '../constants/app_constants.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
-/// Semantic color pill for BookingStatus (Pending, Accepted, Declined, Completed).
+/// Semantic color pill for BookingStatus (Pending, Accepted, On the way, In progress, Completed, Declined, Cancelled, Expired).
 class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,
@@ -28,6 +28,16 @@ class StatusPill extends StatelessWidget {
           bg: semantic.infoSurface,
           icon: Icons.handshake_outlined,
         ),
+      BookingStatus.onTheWay => (
+          fg: AppColors.primaryDark,
+          bg: AppColors.accent,
+          icon: Icons.directions_bike_rounded,
+        ),
+      BookingStatus.inProgress => (
+          fg: AppColors.carpenterFg,
+          bg: AppColors.carpenterBg,
+          icon: Icons.build_circle_outlined,
+        ),
       BookingStatus.completed => (
           fg: semantic.success,
           bg: semantic.successSurface,
@@ -37,6 +47,16 @@ class StatusPill extends StatelessWidget {
           fg: semantic.error,
           bg: semantic.errorSurface,
           icon: Icons.cancel_outlined,
+        ),
+      BookingStatus.cancelled => (
+          fg: semantic.error,
+          bg: semantic.errorSurface,
+          icon: Icons.block_rounded,
+        ),
+      BookingStatus.expired => (
+          fg: semantic.textSecondary,
+          bg: semantic.surfaceSubtle,
+          icon: Icons.timer_off_outlined,
         ),
     };
 

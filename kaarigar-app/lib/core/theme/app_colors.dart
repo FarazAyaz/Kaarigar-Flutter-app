@@ -19,6 +19,12 @@ class AppColors {
   static const Color accentSoftLight = Color(0xFFFFF3D1);
   static const Color accentSoftDark = Color(0xFF423007);
 
+  // AI Highlight — Soft Pink (M2 diagnosis, CM2, A1/A4 AI badges)
+  static const Color aiPink = Color(0xFFFDE7EF);
+  static const Color aiPinkDark = Color(0xFF3E182B);
+  static const Color aiPinkInk = Color(0xFFD6336C);
+  static const Color aiPinkInkDark = Color(0xFFF9A8D4);
+
   // Warm Cream Surfaces & Borders (measured from M1-M8, W1-W9, A1-A5)
   static const Color cream = Color(0xFFFFF8EC);
   static const Color creamSoft = Color(0xFFFFF4DF);
@@ -27,13 +33,17 @@ class AppColors {
   static const Color avatarBg = Color(0xFFFEF0C7);
   static const Color avatarText = Color(0xFFD95D14);
 
-  // Trade Pastel Tints (M1 / W1 / M8)
+  // Trade Pastel Tints (6 trades — M1 / W1 / M8)
   static const Color electricBg = Color(0xFFFEF3C7);
   static const Color electricFg = Color(0xFFB45309);
   static const Color plumberBg = Color(0xFFE0F2FE);
   static const Color plumberFg = Color(0xFF1D4ED8);
+  static const Color acBg = Color(0xFFFCE7F3);
+  static const Color acFg = Color(0xFF9333EA);
   static const Color carpenterBg = Color(0xFFFFEDD5);
   static const Color carpenterFg = Color(0xFFC2410C);
+  static const Color mechanicBg = Color(0xFFF1F5F9);
+  static const Color mechanicFg = Color(0xFF334155);
   static const Color painterBg = Color(0xFFEAEAF5);
   static const Color painterFg = Color(0xFF1B1F4B);
 

@@ -1,0 +1,12 @@
+# Kaarigar v3 Upgrade Progress Log
+
+Assumptions & environment notes:
+- Database: Prisma local PostgreSQL (`npx prisma dev -n kaarigar`) on `localhost:51214` (compatible with standard PostgreSQL on `5432`).
+- App name remains **Kaarigar** (`AppConstants.appName`), replacing "Roshan Rozgar" across all screens.
+- Design screenshots copied to ASCII names in `design/screens_ascii/`.
+- AI uses Google Gemini REST API (`GEMINI_API_KEY` server-side only) with deterministic fallback (`source: "ai" | "fallback"`).
+
+## Phase 1: Database and seed
+- Added additive migration `20261205005500_v3_core_schema` extending `Category` (6 trades), `BookingStatus` (8 states), `WorkerProfile`, `Booking`, `Review`, and adding `PriceOffer`, `Message`, `ReviewFlag`, `AiCache`, and `src/utils/areaGeo.js` Haversine utility.
+- Updated idempotent `prisma/seed.js` with 5 customers, 12 workers (2 per trade across all 6 trades), local PNG seed images in `uploads/seed/`, multi-aspect reviews, and 1 open `ReviewFlag`.
+- Updated Flutter `ServiceCategory` (6 trades with Urdu labels & pastel tints), `BookingStatus` (8 states), `BookingUrgency`, `AppColors` (AI pink `#FDE7EF`), `StatusPill`, and `SkillsSelector`.

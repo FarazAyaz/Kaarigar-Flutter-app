@@ -61,6 +61,14 @@ enum ServiceCategory {
     AppColors.plumberBg,
     AppColors.plumberFg,
   ),
+  ac(
+    'ac',
+    'AC Tech',
+    'ایئر کنڈیشنر',
+    Icons.ac_unit_rounded,
+    AppColors.acBg,
+    AppColors.acFg,
+  ),
   carpenter(
     'carpenter',
     'Carpenter',
@@ -68,6 +76,14 @@ enum ServiceCategory {
     Icons.carpenter_outlined,
     AppColors.carpenterBg,
     AppColors.carpenterFg,
+  ),
+  mechanic(
+    'mechanic',
+    'Mechanic',
+    'مکینک',
+    Icons.directions_car_outlined,
+    AppColors.mechanicBg,
+    AppColors.mechanicFg,
   ),
   painter(
     'painter',
@@ -103,14 +119,30 @@ enum ServiceCategory {
 }
 
 enum BookingStatus {
-  pending('pending', 'Pending'),
-  accepted('accepted', 'Accepted'),
-  declined('declined', 'Declined'),
-  completed('completed', 'Completed');
+  pending('pending', 'Pending', 'زیر التواء'),
+  accepted('accepted', 'Accepted', 'قبول شدہ'),
+  onTheWay('on_the_way', 'On the way', 'راستے میں'),
+  inProgress('in_progress', 'In progress', 'کام جاری'),
+  completed('completed', 'Completed', 'مکمل'),
+  declined('declined', 'Declined', 'مسترد'),
+  cancelled('cancelled', 'Cancelled', 'منسوخ'),
+  expired('expired', 'Expired', 'ختم شدہ');
 
-  const BookingStatus(this.apiValue, this.label);
+  const BookingStatus(this.apiValue, this.label, this.urduLabel);
   final String apiValue;
   final String label;
+  final String urduLabel;
+
+  bool get isActive =>
+      this == BookingStatus.pending ||
+      this == BookingStatus.accepted ||
+      this == BookingStatus.onTheWay ||
+      this == BookingStatus.inProgress;
+
+  bool get isWorkerBusyState =>
+      this == BookingStatus.accepted ||
+      this == BookingStatus.onTheWay ||
+      this == BookingStatus.inProgress;
 
   static BookingStatus fromApi(String? value) {
     if (value == null) return BookingStatus.pending;
@@ -118,6 +150,25 @@ enum BookingStatus {
       if (status.apiValue == value.toLowerCase()) return status;
     }
     return BookingStatus.pending;
+  }
+}
+
+enum BookingUrgency {
+  now('now', 'Right now', 'ابھی'),
+  today('today', 'Today', 'آج'),
+  scheduled('scheduled', 'Pick time', 'وقت منتخب کریں');
+
+  const BookingUrgency(this.apiValue, this.label, this.urduLabel);
+  final String apiValue;
+  final String label;
+  final String urduLabel;
+
+  static BookingUrgency fromApi(String? value) {
+    if (value == null) return BookingUrgency.scheduled;
+    for (final u in BookingUrgency.values) {
+      if (u.apiValue == value.toLowerCase()) return u;
+    }
+    return BookingUrgency.scheduled;
   }
 }
 

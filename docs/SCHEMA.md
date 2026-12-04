@@ -105,3 +105,22 @@ Customer complaints filed against workers and resolved by an admin.
 
 ## Key Design Notes
 - All worker references (`verification_requests.worker_id`, `bookings.worker_id`, `reviews.worker_id`, `complaints.worker_id`) reference `worker_profiles.id`, guaranteeing referential integrity so only accounts with a worker profile can be verified, booked, reviewed, or reported.
+
+
+---
+
+## v3 Additive Schema Extensions (Phase 1)
+
+- **`Category` enum (6 values)**: `electrician`, `plumber`, `ac`, `carpenter`, `mechanic`, `painter`.
+- **`BookingStatus` enum (8 values)**: `pending`, `accepted`, `on_the_way`, `in_progress`, `completed`, `declined`, `cancelled`, `expired`.
+- **New enums**: `Urgency`, `DeclineReason`, `OfferStatus`, `MessageType`, `FlagType`, `FlagSeverity`, `FlagStatus`.
+- **`users`**: added `language_pref` (`"en"` default).
+- **`worker_profiles`**: added `is_available`, `experience_years`, `profile_photo_url`, `work_photo_urls[]`, `ai_review_summary`, `ai_review_summary_at`, `jobs_completed`, `on_time_percent`, `trust_score`, `is_suspended`, `language_pref` (`"ur"` default).
+- **`bookings`**: added `urgency`, `price_min`, `price_max`, `agreed_price`, `start_code`, `start_code_attempts`, `photo_urls[]`, `voice_note_url`, `voice_transcript`, `ai_diagnosis` (`Json`), `request_expires_at`, `accepted_at`, `started_at`, `completed_at`, `cancelled_at`, `cancel_reason`, `decline_reason`, `decline_reason_code`, `cash_received`, `completion_photo_url`, `eta_minutes`.
+- **`reviews`**: added `quality_rating`, `punctuality_rating`, `price_rating`, `behaviour_rating`, `tags[]`, `voice_url`, `voice_transcript`, `ai_sentiment`, `is_hidden`.
+- **New tables**:
+  - `price_offers (id, booking_id, proposed_by_role, amount, status, created_at)`
+  - `messages (id, booking_id, sender_id, type, body, original_lang, translated_body, audio_url, offer_id, created_at, read_at)` indexed on `(booking_id, created_at)`
+  - `review_flags (id, review_id?, booking_id?, worker_id?, type, severity, reason, status, admin_id?, admin_remark?, created_at)`
+  - `ai_cache (key, feature, payload, expires_at, created_at)`
+- **Area Distance (`src/utils/areaGeo.js`)**: server-side area centre lat/lng + Haversine km distance (no maps or GPS).

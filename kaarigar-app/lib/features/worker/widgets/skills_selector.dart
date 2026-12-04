@@ -34,6 +34,14 @@ class SkillsSelector extends StatefulWidget {
       'Sanitary Fitting',
       'Drain Unclogging',
     ],
+    ServiceCategory.ac: [
+      'Split AC Service',
+      'Inverter AC Gas Refill',
+      'AC Water Leak Fix',
+      'Compressor Repair',
+      'AC Installation',
+      'PCB Card Repair',
+    ],
     ServiceCategory.carpenter: [
       'Custom Cabinets',
       'Door Fitting',
@@ -41,6 +49,14 @@ class SkillsSelector extends StatefulWidget {
       'Wardrobe Work',
       'Lock Installation',
       'Kitchen Woodwork',
+    ],
+    ServiceCategory.mechanic: [
+      'Car Battery & Jumpstart',
+      'Engine Diagnostics',
+      'Brake & Suspension',
+      'Oil Change & Tuning',
+      'Bike Repair',
+      'Alternator & Starter',
     ],
     ServiceCategory.painter: [
       'Interior Wall Painting',

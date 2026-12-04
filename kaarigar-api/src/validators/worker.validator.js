@@ -1,10 +1,18 @@
 const { z } = require('zod');
 
-const VALID_CATEGORIES = ['electrician', 'plumber', 'carpenter', 'painter'];
+const VALID_CATEGORIES = [
+  'electrician',
+  'plumber',
+  'ac',
+  'carpenter',
+  'mechanic',
+  'painter',
+];
 
 const upsertWorkerProfileSchema = z.object({
   category: z.enum(VALID_CATEGORIES, {
-    error: 'Category must be electrician, plumber, carpenter, or painter.',
+    error:
+      'Category must be electrician, plumber, ac, carpenter, mechanic, or painter.',
   }),
   skills: z
     .array(
