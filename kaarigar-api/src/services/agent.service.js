@@ -1,7 +1,14 @@
 const { z } = require('zod');
 const env = require('../utils/env');
 
-const VALID_CATEGORIES = ['electrician', 'plumber', 'carpenter', 'painter'];
+const VALID_CATEGORIES = [
+  'electrician',
+  'plumber',
+  'ac',
+  'carpenter',
+  'mechanic',
+  'painter',
+];
 
 const KNOWN_AREAS = [
   { canonical: 'G-10', patterns: [/\bg[-\s]?10\b/i, /جی[\s-]?10/, /جی[\s-]?دس/] },
@@ -28,6 +35,7 @@ const llmOutputSchema = z.object({
   area: z.string().nullable().optional(),
   date: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
+  intent: z.enum(['book', 'search', 'diagnose']).optional(),
   confidence: z.number().min(0).max(1).optional(),
   replyText: z.string().nullable().optional(),
 });
@@ -40,7 +48,13 @@ function normalizeCategory(raw) {
   if (!raw || typeof raw !== 'string') return null;
   const cleaned = raw.trim().toLowerCase();
   if (VALID_CATEGORIES.includes(cleaned)) return cleaned;
-  if (/electri|bijli|wiring|ups|breaker|fan|ac|بجلی|الیکٹریشن/.test(cleaned)) {
+  if (/\bac\b|air\s*condition|inverter\s*ac|split\s*ac|cooling|gas\s*refill|اے\s*سی/.test(cleaned)) {
+    return 'ac';
+  }
+  if (/mechan|car|bike|engine|brake|clutch|tyre|tire|گاڑی|بائیک|مکینک/.test(cleaned)) {
+    return 'mechanic';
+  }
+  if (/electri|bijli|wiring|ups|breaker|fan|بجلی|الیکٹریشن/.test(cleaned)) {
     return 'electrician';
   }
   if (/plumb|pipe|leak|tap|motor|tank|geyser|پلمبر|نل|پائپ|پانی/.test(cleaned)) {
@@ -53,6 +67,17 @@ function normalizeCategory(raw) {
     return 'painter';
   }
   return null;
+}
+
+function inferIntent(text, { category, date }) {
+  const lower = (text || '').toLowerCase();
+  if (/(diagnose|what.?s wrong|broken|not working|making noise|leaking|spark|kharab|masla|خراب|مسئلہ)/i.test(lower)) {
+    return 'diagnose';
+  }
+  if (date || /(book|bula|schedule|send|chahiye|بلا|بک)/i.test(lower)) {
+    return 'book';
+  }
+  return category ? 'search' : 'diagnose';
 }
 
 function normalizeArea(raw) {
@@ -99,7 +124,9 @@ function buildReplyText({ category, area, date, confidence, locale }) {
   const categoryLabelsUrdu = {
     electrician: 'الیکٹریشن',
     plumber: 'پلمبر',
+    ac: 'اے سی ٹیکنیشن',
     carpenter: 'کارپینٹر',
+    mechanic: 'مکینک',
     painter: 'پینٹر',
   };
 
@@ -142,7 +169,8 @@ function buildSystemPrompt(nowIso, locale) {
     'The user may speak in English, Urdu script, or Roman Urdu (e.g. "kal subah 11 baje G-10 mein bijli wala chahiye").',
     'Extract a strict JSON object with these exact keys:',
     '{',
-    '  "category": "electrician" | "plumber" | "carpenter" | "painter" | null,',
+    '  "category": "electrician" | "plumber" | "ac" | "carpenter" | "mechanic" | "painter" | null,',
+    '  "intent": "book" | "search" | "diagnose",',
     '  "area": string | null (prefer canonical areas: "G-10", "F-8", "Saddar", "Bahria Town", "Satellite Town", "DHA", or Islamabad sector like "F-10"),',
     '  "date": ISO-8601 datetime string in the future (with +05:00 or Z) | null,',
     '  "description": concise clean summary of the requested home-service job | null,',
@@ -271,17 +299,31 @@ function fallbackParseTranscript({ transcript, locale, timezoneOffsetMinutes }) 
   const text = transcript.trim();
   const lower = text.toLowerCase();
 
-  // 1. Category detection (English + Roman Urdu + Urdu script)
+  // 1. Category detection (English + Roman Urdu + Urdu script — 6 trades)
   let category = null;
   if (
-    /\b(electrician|electrical|wiring|ups|inverter|breaker|switch|socket|fan|light|ac|short circuit|bijli|bijli\s*wala)\b/i.test(
+    /\b(ac|air\s*condition\w*|split\s*ac|inverter\s*ac|compressor|cooling|gas\s*refill|thanda)\b/i.test(
+      lower
+    ) ||
+    /(اے\s*سی|ٹھنڈا|کولنگ)/.test(text)
+  ) {
+    category = 'ac';
+  } else if (
+    /\b(mechanic|car|bike|engine|brake|clutch|battery|radiator|tyre|tire|puncture|gaari|gadi)\b/i.test(
+      lower
+    ) ||
+    /(مکینک|گاڑی|بائیک|انجن|بریک)/.test(text)
+  ) {
+    category = 'mechanic';
+  } else if (
+    /\b(electrician|electrical|wiring|ups|inverter|breaker|switch|socket|fan|light|short circuit|bijli|bijli\s*wala)\b/i.test(
       lower
     ) ||
     /(الیکٹریشن|بجلی|تار|یو\s*پی\s*ایس|پنکھا|سوئچ)/.test(text)
   ) {
     category = 'electrician';
   } else if (
-    /\b(plumber|plumbing|pipe|leak|leaking|tap|faucet|water\s*motor|tank|geyser|drain|sink|washroom|nal|paani|pani)\b/i.test(
+    /\b(plumber|plumbing|pipe|leak|leaking|tap|faucet|water\s*motor|tank|geyser|drain|sink|washroom|nal|nalka|paani|pani)\b/i.test(
       lower
     ) ||
     /(پلمبر|پائپ|نل|پانی|ٹینکی|لیک|گیزر|موٹر)/.test(text)
@@ -485,11 +527,14 @@ async function parseVoiceBookingIntent({
       ? data.replyText.trim().slice(0, 300)
       : buildReplyText({ category, area, date, confidence, locale });
 
+  const intent = data.intent || inferIntent(transcript, { category, date });
+
   return {
     category,
     area,
     date,
     description,
+    intent,
     confidence,
     lowConfidence: confidence < 0.65 || (!category && !area),
     replyText,

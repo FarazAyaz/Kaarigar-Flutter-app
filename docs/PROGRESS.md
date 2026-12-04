@@ -22,3 +22,9 @@ Assumptions & environment notes:
 - Extended `multer` upload middleware for `voice/`, `photos/`, `completions/`, `workers/`, and mixed diagnosis uploads; added participant-only polling chat API (`GET/POST /bookings/:id/messages`, `PATCH .../read`, `GET /messages/threads`) with rate limiting and bilingual translation fallback.
 - Added allowed Flutter packages (`record`, `audioplayers`, `permission_handler`, `url_launcher`), reusable `PollingService` (lifecycle pause + exponential backoff), `ChatProvider`, `ChatScreen` (M5/W7 with translated bubbles, voice playback, Urdu quick replies, `tel:` call), `CounterPriceSheet` (WM3), and `VoiceRecordSheet` (WM4).
 - Verified `phase3_chat_uploads.test.js` (100% passing), `flutter analyze` (0 issues), and `flutter test`.
+
+
+## Phase 4: AI service (server, Gemini free tier)
+- Built modular server-only AI stack under `src/services/ai/` (`fairPrice.js`, `geminiProvider.js` with 12s timeout + 5xx retry + 429 fallback, `fallbackProvider.js`, and `aiService.js` with `AiCache` PostgreSQL caching & per-user daily quota).
+- Exposed `/ai/diagnose`, `/ai/transcribe`, `/ai/translate`, `/ai/worker-profile-from-voice`, `/ai/worker-job-line`, `GET /workers/:id/review-summary`, upgraded `/agent/parse` to 6 trades + `intent`, and upgraded `POST /reviews` with 4 aspect ratings, voice review upload, `trustScore` updates, and automatic `ReviewFlag` creation.
+- Documented architecture in `docs/AI.md` and verified `phase4_ai_service.test.js` (2/2 passing).

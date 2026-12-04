@@ -1,4 +1,6 @@
 const workerService = require('../services/worker.service');
+const aiService = require('../services/ai/aiService');
+const AppError = require('../utils/AppError');
 const { sendSuccess } = require('../utils/response');
 
 async function listWorkers(req, res) {
@@ -12,6 +14,18 @@ async function getWorkerById(req, res) {
     typeof req.query.fromArea === 'string' ? req.query.fromArea : undefined;
   const worker = await workerService.getWorkerById(req.params.id, { fromArea });
   return sendSuccess(res, { worker }, 200);
+}
+
+async function getWorkerReviewSummary(req, res) {
+  const forceRefresh = req.query.refresh === 'true';
+  const summary = await aiService.getOrRefreshWorkerReviewSummary(
+    req.params.id,
+    { forceRefresh }
+  );
+  if (!summary) {
+    throw new AppError('Worker not found.', 404);
+  }
+  return sendSuccess(res, summary, 200);
 }
 
 async function getMyAvailability(req, res) {
@@ -70,6 +84,7 @@ async function uploadMyPhotos(req, res) {
 module.exports = {
   listWorkers,
   getWorkerById,
+  getWorkerReviewSummary,
   getMyProfile,
   upsertMyProfile,
   uploadMyPhotos,

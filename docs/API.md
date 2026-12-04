@@ -589,3 +589,17 @@ Parses a customer's spoken English, Urdu, or Roman-Urdu home-service request int
 - `GET /messages/threads` — Lists authenticated user's booking chat threads with `unreadCount` and `lastMessage`.
 - `POST /workers/me/photos` — Multipart worker photo upload (`profilePhoto` + up to 4 `workPhotos`, saved under `/uploads/workers/`).
 - `PATCH /bookings/:id/complete` — Also accepts optional multipart `completionPhoto` (saved under `/uploads/completions/`).
+
+
+---
+
+## Phase 4 (v3) — Server-Side Gemini AI Service, Caching & Review Flags
+
+- `POST /ai/diagnose` — JSON or multipart (`text?`, `photos[]` up to 3, `audio?`, `locale`). Returns `{ issueTitle, explanation, urduBrief, confidence, category, urgencySuggestion, priceMin, priceMax, currency: "PKR", source: "ai"|"fallback", cached }`.
+- `POST /ai/transcribe` — Multipart `audio` -> `{ transcript, language, source }`.
+- `POST /ai/translate` — `{ text, from, to }` -> `{ translatedText, from, to, source, cached }`.
+- `POST /ai/worker-profile-from-voice` — Spoken/typed worker onboarding extraction -> `{ name, category, experienceYears, area, rate, skills[], bioEn, bioUr, source }`.
+- `GET /workers/:id/review-summary` — Cached AI summary of worker reviews on `WorkerProfile.aiReviewSummary`.
+- `POST /ai/worker-job-line` — `{ workerId }` -> `{ line, source, cached }`.
+- `POST /reviews` — Extended with `qualityRating`, `punctualityRating`, `priceRating`, `behaviourRating`, `tags[]`, optional multipart `voice` audio; recalculates `trustScore` and inserts `ReviewFlag` on abusive or burst spam reviews.
+- `POST /agent/parse` — Extended to all 6 categories (`electrician`, `plumber`, `ac`, `carpenter`, `mechanic`, `painter`) + `intent: "book" | "search" | "diagnose"`.

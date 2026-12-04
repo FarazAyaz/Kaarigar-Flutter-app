@@ -61,6 +61,8 @@ router.get(
   workerController.listWorkers
 );
 
+router.get('/:id/review-summary', workerController.getWorkerReviewSummary);
+
 router.get('/:id', workerController.getWorkerById);
 
 module.exports = router;
