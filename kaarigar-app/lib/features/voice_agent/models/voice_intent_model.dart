@@ -18,6 +18,7 @@ class VoiceBookingIntent {
     this.area,
     this.scheduledDate,
     this.description,
+    this.intent = 'search',
     required this.confidence,
     required this.lowConfidence,
     required this.replyText,
@@ -30,6 +31,7 @@ class VoiceBookingIntent {
   final String? area;
   final DateTime? scheduledDate;
   final String? description;
+  final String intent; // book | search | diagnose
   final double confidence;
   final bool lowConfidence;
   final String replyText;
@@ -57,6 +59,7 @@ class VoiceBookingIntent {
       area: clearArea ? null : (area ?? this.area),
       scheduledDate: clearDate ? null : (scheduledDate ?? this.scheduledDate),
       description: description ?? this.description,
+      intent: intent,
       confidence: confidence ?? this.confidence,
       lowConfidence: lowConfidence ?? this.lowConfidence,
       replyText: replyText ?? this.replyText,
@@ -91,6 +94,7 @@ class VoiceBookingIntent {
       description: (json['description']?.toString().trim().isNotEmpty ?? false)
           ? json['description'].toString().trim()
           : null,
+      intent: json['intent']?.toString() ?? 'search',
       confidence: conf.clamp(0.0, 1.0),
       lowConfidence: lowConf,
       replyText: json['replyText']?.toString() ??

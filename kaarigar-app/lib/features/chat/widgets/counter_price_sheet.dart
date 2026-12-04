@@ -78,13 +78,14 @@ class _CounterPriceSheetState extends State<CounterPriceSheet> {
 
     return SafeArea(
       top: false,
-      child: Container(
-        decoration: BoxDecoration(
-          color: sem.surfaceElevated,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        child: Column(
+      child: SingleChildScrollView(
+        child: Container(
+          decoration: BoxDecoration(
+            color: sem.surfaceElevated,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -149,25 +150,32 @@ class _CounterPriceSheetState extends State<CounterPriceSheet> {
                   tooltip: '-Rs 100',
                   onTap: () => _adjust(-_step),
                 ),
-                const SizedBox(width: 20),
-                Container(
-                  constraints: const BoxConstraints(minWidth: 160),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: sem.creamCard,
-                    borderRadius: AppSpacing.borderRadiusLg,
-                    border: Border.all(color: sem.border),
-                  ),
-                  child: Text(
-                    'Rs ${_numFormat.format(_amount)}',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 132),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: sem.creamCard,
+                      borderRadius: AppSpacing.borderRadiusLg,
+                      border: Border.all(color: sem.border),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Rs ${_numFormat.format(_amount)}',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 20),
+                const SizedBox(width: 12),
                 _StepCircleButton(
                   icon: Icons.add_rounded,
                   tooltip: '+Rs 100',
@@ -223,6 +231,7 @@ class _CounterPriceSheetState extends State<CounterPriceSheet> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

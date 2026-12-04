@@ -7,7 +7,11 @@ import 'app_typography.dart';
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get light => _buildTheme(
+  static ThemeData get light => lightFor();
+  static ThemeData get dark => darkFor();
+
+  static ThemeData lightFor({bool isUrdu = false}) => _buildTheme(
+        isUrdu: isUrdu,
         brightness: Brightness.light,
         colorScheme: const ColorScheme(
           brightness: Brightness.light,
@@ -45,7 +49,8 @@ class AppTheme {
         scaffoldBackground: AppColors.cream,
       );
 
-  static ThemeData get dark => _buildTheme(
+  static ThemeData darkFor({bool isUrdu = false}) => _buildTheme(
+        isUrdu: isUrdu,
         brightness: Brightness.dark,
         colorScheme: const ColorScheme(
           brightness: Brightness.dark,
@@ -88,10 +93,12 @@ class AppTheme {
     required ColorScheme colorScheme,
     required AppSemanticColors semantic,
     required Color scaffoldBackground,
+    bool isUrdu = false,
   }) {
     final textTheme = AppTypography.textTheme(
       primaryColor: semantic.textPrimary,
       secondaryColor: semantic.textSecondary,
+      isUrdu: isUrdu,
     );
 
     final isDark = brightness == Brightness.dark;

@@ -78,7 +78,7 @@ class _KaarigarAppState extends State<KaarigarApp> {
       widget.authProvider,
       initialLocation: widget.initialRoute,
     );
-    _localeProvider = LocaleProvider();
+    _localeProvider = LocaleProvider(widget.storage)..loadSavedLanguage();
     _ownsIdScanner = widget.idScannerService == null;
     _idScannerService = widget.idScannerService ?? MlKitIdScannerService();
     _ownsVoiceService = widget.voiceService == null;
@@ -169,8 +169,8 @@ class _KaarigarAppState extends State<KaarigarApp> {
           return MaterialApp(
             title: AppConstants.appName,
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
+            theme: AppTheme.lightFor(isUrdu: localeProvider.isUrdu),
+            darkTheme: AppTheme.darkFor(isUrdu: localeProvider.isUrdu),
             themeMode: themeProvider.themeMode,
             navigatorKey: _appRouter.navigatorKey,
             initialRoute: _appRouter.initialRoute,

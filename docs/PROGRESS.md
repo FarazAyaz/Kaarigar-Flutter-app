@@ -46,3 +46,9 @@ Assumptions & environment notes:
 - Added admin-only backend routes (`GET /admin/overview`, `/admin/workers?tab=&q=`, `PATCH /admin/workers/:id/suspend|unsuspend`, `GET /admin/bookings`, `GET/PATCH /admin/flags`, `GET /admin/trust`) with 403 guards for non-admins.
 - Upgraded `AdminShellScreen` to responsive `NavigationRail` (>= 900px dark navy sidebar) + `NavigationBar` (mobile), added `WeeklyTradeChart` (`CustomPainter`), Live Worker Status bars + `0 double-bookings` check, `AdminWorkersDirectorySection` (A2), `AdminBookingsTab` (A3), and `AdminFlagsTab` (A4 with Remove/Keep/Message).
 - Verified `phase7_admin_console.test.js` (100% passing), `flutter analyze` (0 issues), and `flutter test` (31/31 passing).
+
+
+## Phase 8: Voice, language & accessibility sweep
+- Persisted EN/Urdu choice in `SecureStorageService` (`LocaleProvider.loadSavedLanguage()`) and added Noto Nastaliq Urdu typography (`AppTypography.textTheme(isUrdu: true)` with `height: 1.88`) so Urdu RTL glyphs never clip at `1.3x` text scale.
+- Added `PermissionHelper` (friendly Urdu/English runtime explanation sheets via `permission_handler`) and extended `VoiceBookingIntent` with `intent: book | search | diagnose` across all 6 trades.
+- Added `test/v3_widgets_and_a11y_test.dart` covering `CounterPriceSheet` (360×640 Urdu RTL at 1.3x scale), `ChatBubble`, `WeeklyTradeChart`, and `LocaleProvider`; verified `flutter analyze` (0 issues) and 35/35 Flutter tests.

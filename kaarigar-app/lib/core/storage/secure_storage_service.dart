@@ -10,6 +10,7 @@ class SecureStorageService {
   static const _keyToken = 'kaarigar_jwt_token';
   static const _keyRole = 'kaarigar_user_role';
   static const _keyTheme = 'kaarigar_theme_mode';
+  static const _keyLanguage = 'kaarigar_language_pref';
   static const _keyOnboardingSeen = 'kaarigar_onboarding_seen';
 
   Future<void> saveToken(String token) async {
@@ -75,6 +76,20 @@ class SecureStorageService {
   Future<String?> readThemeMode() async {
     try {
       return await _storage.read(key: _keyTheme);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveLanguage(String lang) async {
+    try {
+      await _storage.write(key: _keyLanguage, value: lang);
+    } catch (_) {}
+  }
+
+  Future<String?> readLanguage() async {
+    try {
+      return await _storage.read(key: _keyLanguage);
     } catch (_) {
       return null;
     }
