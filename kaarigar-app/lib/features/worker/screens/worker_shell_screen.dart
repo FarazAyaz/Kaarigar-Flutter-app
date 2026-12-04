@@ -1,0 +1,1301 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
+import '../../../core/router/app_routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/theme_provider.dart';
+import '../../../core/utils/feedback_helpers.dart';
+import '../../../core/widgets/widgets.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../bookings/models/booking_model.dart';
+import '../../bookings/providers/booking_provider.dart';
+import '../../bookings/widgets/booking_card.dart';
+import '../../feedback/providers/feedback_provider.dart';
+import '../../voice_agent/models/voice_intent_model.dart';
+import '../../voice_agent/providers/voice_agent_provider.dart';
+import '../providers/worker_provider.dart';
+import '../widgets/unverified_notice_banner.dart';
+import '../widgets/verification_status_card.dart';
+import '../widgets/worker_job_sheets.dart';
+
+/// W6-style Worker Shell with 4-tab bottom nav: Home, Jobs, Reviews, Profile.
+class WorkerShellScreen extends StatefulWidget {
+  const WorkerShellScreen({super.key});
+
+  @override
+  State<WorkerShellScreen> createState() => _WorkerShellScreenState();
+}
+
+class _WorkerShellScreenState extends State<WorkerShellScreen> {
+  int _currentIndex = 0;
+  bool _initialTabChosen = false;
+  String _jobFilter = 'all';
+
+  static const _jobFilters = [
+    ('all', 'All'),
+    ('pending', 'Pending'),
+    ('accepted', 'Accepted'),
+    ('completed', 'Completed'),
+    ('declined', 'Declined'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final workerProvider = context.read<WorkerProvider>();
+      final bookingProvider = context.read<BookingProvider>();
+      final feedbackProvider = context.read<FeedbackProvider>();
+      await Future.wait([
+        workerProvider.loadWorkspace(force: true),
+        bookingProvider.loadIncomingBookings(),
+        feedbackProvider.loadWorkerReviews(),
+      ]);
+      if (!mounted || _initialTabChosen) return;
+      _initialTabChosen = true;
+      setState(() {
+        _currentIndex = workerProvider.hasProfile ? 0 : 3;
+      });
+    });
+  }
+
+  void _speakText(String text, LocaleProvider loc) {
+    try {
+      final voice = context.read<VoiceAgentProvider>();
+      voice.setLocale(loc.isUrdu ? VoiceLocale.urdu : VoiceLocale.english);
+      voice.speakConfirmation(text);
+    } catch (_) {}
+  }
+
+  Future<void> _handleLogout() async {
+    final confirmed = await showAppBottomSheet<bool>(
+      context,
+      title: 'Sign out of Kaarigar?',
+      subtitle: 'Your session token will be cleared from this device.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppButton(
+            label: 'Sign Out',
+            icon: Icons.logout_rounded,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppButton(
+            label: 'Cancel',
+            variant: AppButtonVariant.outline,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    context.read<WorkerProvider>().reset();
+    context.read<BookingProvider>().reset();
+    context.read<FeedbackProvider>().reset();
+    await context.read<AuthProvider>().logout();
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      message: 'Signed out successfully.',
+      type: AppSnackBarType.info,
+    );
+  }
+
+  Future<void> _openProfileWizard() async {
+    final saved =
+        await Navigator.of(context).pushNamed(AppRoutes.workerProfileSetup);
+    if (saved == true && mounted) {
+      await context.read<WorkerProvider>().loadWorkspace(force: true);
+    }
+  }
+
+  Future<void> _openEditProfile() async {
+    final saved =
+        await Navigator.of(context).pushNamed(AppRoutes.workerEditProfile);
+    if (saved == true && mounted) {
+      await context.read<WorkerProvider>().loadWorkspace(force: true);
+    }
+  }
+
+  Future<void> _openVerificationForm() async {
+    final submitted =
+        await Navigator.of(context).pushNamed(AppRoutes.workerVerification);
+    if (submitted == true && mounted) {
+      await context.read<WorkerProvider>().loadWorkspace(force: true);
+    }
+  }
+
+  Future<void> _handleJobStatusChange(
+    BookingModel booking,
+    BookingStatus nextStatus,
+  ) async {
+    String? declineReason;
+
+    if (nextStatus == BookingStatus.declined) {
+      final loc = context.read<LocaleProvider>();
+      declineReason = await showAppBottomSheet<String>(
+        context,
+        title: loc.t('Why decline?', 'کیوں نہیں؟'),
+        subtitle: booking.customerName,
+        child: DeclineReasonSheetContent(customerName: booking.customerName),
+      );
+      if (declineReason == null || !mounted) return;
+    } else if (nextStatus == BookingStatus.completed) {
+      final loc = context.read<LocaleProvider>();
+      final confirmed = await showAppBottomSheet<bool>(
+        context,
+        title: loc.t('Is the job complete?', 'کیا کام مکمل ہو گیا؟'),
+        subtitle: '${booking.customerName} · ${booking.description}',
+        child: ConfirmJobCompleteSheetContent(booking: booking),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    final bookingProvider = context.read<BookingProvider>();
+    final ok = await bookingProvider.updateIncomingStatus(
+      bookingId: booking.id,
+      status: nextStatus,
+      declineReason: declineReason,
+    );
+
+    if (!mounted) return;
+    if (ok) {
+      if (nextStatus == BookingStatus.completed) {
+        final updated = bookingProvider.incomingBookings
+            .where((b) => b.id == booking.id)
+            .firstOrNull ??
+            booking;
+        Navigator.of(context).pushNamed(
+          AppRoutes.workerJobDone,
+          arguments: updated,
+        );
+      } else {
+        showAppSnackBar(
+          context,
+          message: 'Booking marked as ${nextStatus.label}.',
+          type: nextStatus == BookingStatus.declined
+              ? AppSnackBarType.warning
+              : AppSnackBarType.success,
+        );
+      }
+    } else if (bookingProvider.actionError != null) {
+      showAppSnackBar(
+        context,
+        message: bookingProvider.actionError!,
+        type: AppSnackBarType.error,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final themeProvider = context.watch<ThemeProvider>();
+    final localeProvider = context.watch<LocaleProvider>();
+    final workerProvider = context.watch<WorkerProvider>();
+    final bookingProvider = context.watch<BookingProvider>();
+
+    final pendingJobsCount = bookingProvider.incomingBookings
+        .where((b) => b.status == BookingStatus.pending)
+        .length;
+
+    final titles = [
+      localeProvider.t('Kaarigar Worker', 'کاریگر ہوم'),
+      localeProvider.t('My Jobs', 'میرے کام'),
+      localeProvider.t('My Reviews', 'ریویوز'),
+      localeProvider.t('Worker Profile', 'پروفائل'),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(titles[_currentIndex]),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Center(
+              child: LanguageTogglePill(
+                isUrdu: localeProvider.isUrdu,
+                onChanged: localeProvider.setUrdu,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip:
+                themeProvider.isDark ? 'Switch to Light' : 'Switch to Dark',
+            icon: Icon(
+              themeProvider.isDark
+                  ? Icons.light_mode_rounded
+                  : Icons.dark_mode_rounded,
+            ),
+            onPressed: themeProvider.toggleTheme,
+          ),
+          IconButton(
+            tooltip: 'Sign Out',
+            icon: const Icon(Icons.logout_rounded),
+            onPressed: _handleLogout,
+          ),
+        ],
+      ),
+      body: _buildBody(context, workerProvider, bookingProvider, localeProvider),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (index) {
+          setState(() => _currentIndex = index);
+          if (index == 0 || index == 1) {
+            bookingProvider.loadIncomingBookings();
+          } else if (index == 2) {
+            context.read<FeedbackProvider>().loadWorkerReviews();
+          }
+        },
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: localeProvider.t('Home', 'ہوم'),
+          ),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: pendingJobsCount > 0,
+              label: Text('$pendingJobsCount'),
+              child: const Icon(Icons.work_outline_rounded),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: pendingJobsCount > 0,
+              label: Text('$pendingJobsCount'),
+              child: const Icon(Icons.work_rounded),
+            ),
+            label: localeProvider.t('Jobs', 'کام'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.star_outline_rounded),
+            selectedIcon: const Icon(Icons.star_rounded),
+            label: localeProvider.t('Reviews', 'ریویوز'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline_rounded),
+            selectedIcon: const Icon(Icons.person_rounded),
+            label: localeProvider.t('Profile', 'پروفائل'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    WorkerProvider workerProvider,
+    BookingProvider bookingProvider,
+    LocaleProvider loc,
+  ) {
+    if (workerProvider.isLoading && !workerProvider.hasLoadedOnce) {
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.screenPadding),
+        children: [
+          ShimmerLoader.workerCard(),
+          const SizedBox(height: AppSpacing.md),
+          ShimmerLoader.box(height: 150, borderRadius: AppSpacing.radiusLg),
+        ],
+      );
+    }
+
+    if (workerProvider.loadError != null && !workerProvider.hasLoadedOnce) {
+      return ErrorState(
+        isOffline: workerProvider.isOfflineError,
+        message: workerProvider.loadError!,
+        onRetry: () => workerProvider.loadWorkspace(force: true),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => Future.wait([
+        workerProvider.loadWorkspace(force: true),
+        bookingProvider.loadIncomingBookings(),
+        context.read<FeedbackProvider>().loadWorkerReviews(),
+      ]),
+      child: switch (_currentIndex) {
+        0 => _buildHomeTab(context, workerProvider, bookingProvider, loc),
+        1 => _buildJobsTab(context, workerProvider, bookingProvider),
+        2 => _buildReviewsTab(context, workerProvider, loc),
+        _ => _buildProfileTab(context, workerProvider),
+      },
+    );
+  }
+
+  /// W6-style Worker Home tab: Salam header + Listen button + 3 stat tiles + New Request cards.
+  Widget _buildHomeTab(
+    BuildContext context,
+    WorkerProvider workerProvider,
+    BookingProvider bookingProvider,
+    LocaleProvider loc,
+  ) {
+    final theme = Theme.of(context);
+    final semantic = context.semanticColors;
+    final user = context.watch<AuthProvider>().user;
+    final profile = workerProvider.profile;
+    final feedback = context.watch<FeedbackProvider>();
+    final firstName = (user?.name ?? 'Worker').split(' ').first;
+    final initials = (user?.name.isNotEmpty == true ? user!.name[0] : 'W')
+        .toUpperCase();
+    final rateFormat = NumberFormat('#,##0', 'en_US');
+
+    final pendingJobs = bookingProvider.incomingBookings
+        .where((b) => b.status == BookingStatus.pending)
+        .toList();
+    final activeJobs = bookingProvider.incomingBookings
+        .where((b) => b.status == BookingStatus.accepted)
+        .toList();
+    final completedCount = bookingProvider.incomingBookings
+        .where((b) => b.status == BookingStatus.completed)
+        .length;
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.screenPadding),
+      children: [
+        // W6 Greeting Row + Listen Button
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 26,
+              backgroundColor: AppColors.avatarBg,
+              child: Text(
+                initials,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: AppColors.avatarText,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    loc.t('Salam, $firstName', 'سلام، $firstName'),
+                    style: theme.textTheme.headlineMedium,
+                  ),
+                  Text(
+                    profile != null
+                        ? '${profile.category.label} · ${profile.area}'
+                        : loc.t('Set up your worker profile', 'اپنا پروفائل مکمل کریں'),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            ListenButton(
+              isUrdu: loc.isUrdu,
+              onTap: () => _speakText(
+                loc.isUrdu
+                    ? 'سلام $firstName! آپ کے پاس ${pendingJobs.length} نئی درخواستیں اور ${activeJobs.length} جاری کام ہیں۔'
+                    : 'Salam $firstName! You have ${pendingJobs.length} pending job requests and ${activeJobs.length} active jobs.',
+                loc,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // Navy Hero Status Card (W6)
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: semantic.heroNavy,
+            borderRadius: AppSpacing.borderRadiusLg,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  profile?.category.icon ?? Icons.verified_user_rounded,
+                  color: AppColors.primary,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm + 2),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      workerProvider.isVerified
+                          ? loc.t('Verified & ready for jobs', 'تصدیق شدہ کاریگر')
+                          : loc.t(
+                              'Verification required to receive bookings',
+                              'کام حاصل کرنے کے لیے تصدیق مکمل کریں',
+                            ),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      workerProvider.isVerified
+                          ? loc.t(
+                              'Customers in ${profile?.area ?? 'Islamabad & Rawalpindi'} can find and book you.',
+                              'گاہک آپ کو تلاش کر کے بک کر سکتے ہیں۔',
+                            )
+                          : loc.t(
+                              'Submit your CNIC & skills to earn the Verified shield.',
+                              'شناختی کارڈ اور مہارت کی تفصیلات جمع کروائیں۔',
+                            ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.78),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!workerProvider.isVerified)
+                TextButton(
+                  onPressed: workerProvider.hasProfile
+                      ? _openVerificationForm
+                      : _openProfileWizard,
+                  style: TextButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.primaryDark,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppSpacing.borderRadiusSm,
+                    ),
+                  ),
+                  child: Text(workerProvider.hasProfile ? 'Verify' : 'Setup'),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // W6 3 Warm Cream Stat Tiles
+        Row(
+          children: [
+            Expanded(
+              child: _W6StatTile(
+                label: loc.t('Rate', 'ریٹ'),
+                value: profile != null
+                    ? 'Rs ${rateFormat.format(profile.rate)}'
+                    : '—',
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs + 2),
+            Expanded(
+              child: _W6StatTile(
+                label: loc.t('Rating', 'ریٹنگ'),
+                value: feedback.workerReviews.avgRating > 0
+                    ? feedback.workerReviews.avgRating.toStringAsFixed(1)
+                    : 'New',
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs + 2),
+            Expanded(
+              child: _W6StatTile(
+                label: loc.t('Jobs', 'کام'),
+                value: '$completedCount',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+
+        // W6 "New request" section
+        Row(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      loc.t('New requests', 'نئی درخواستیں'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                  ),
+                  if (pendingJobs.isNotEmpty) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.errorSoftLight,
+                        borderRadius: AppSpacing.borderRadiusPill,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${pendingJobs.length} New',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: AppColors.error,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const CircleAvatar(
+                            radius: 3,
+                            backgroundColor: AppColors.error,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () => setState(() => _currentIndex = 1),
+              child: Text(loc.t('All jobs', 'سب کام')),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+
+        if (pendingJobs.isEmpty && activeJobs.isEmpty)
+          AppCard(
+            child: EmptyState(
+              icon: Icons.assignment_outlined,
+              title: workerProvider.hasProfile
+                  ? loc.t('No new requests right now', 'ابھی کوئی نئی درخواست نہیں')
+                  : loc.t('Complete your profile first', 'پہلے اپنا پروفائل بنائیں'),
+              subtitle: workerProvider.hasProfile
+                  ? loc.t(
+                      'Incoming booking requests from customers will appear here.',
+                      'گاہکوں کی بکنگ درخواستیں یہاں نظر آئیں گی۔',
+                    )
+                  : loc.t(
+                      'Set up your trade, area, skills, and starting rate in 3 steps.',
+                      'تین آسان مراحل میں اپنا پروفائل مکمل کریں۔',
+                    ),
+              actionLabel:
+                  workerProvider.hasProfile ? null : 'Start Profile Setup',
+              onAction: workerProvider.hasProfile ? null : _openProfileWizard,
+            ),
+          )
+        else ...[
+          for (final job in pendingJobs) ...[
+            _W6IncomingRequestCard(
+              booking: job,
+              isUrdu: loc.isUrdu,
+              isUpdating: bookingProvider.updatingBookingId == job.id,
+              onListen: () => _speakText(
+                loc.isUrdu
+                    ? '${job.customerName} نے ${job.address} سے درخواست بھیجی ہے: ${job.description}'
+                    : 'New request from ${job.customerName} at ${job.address}: ${job.description}',
+                loc,
+              ),
+              onAccept: () => _handleJobStatusChange(job, BookingStatus.accepted),
+              onDecline: () => _handleJobStatusChange(job, BookingStatus.declined),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (activeJobs.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              loc.t('Accepted jobs', 'قبول شدہ کام'),
+              style: theme.textTheme.headlineSmall,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            for (final job in activeJobs) ...[
+              BookingCard(
+                booking: job,
+                isWorkerView: true,
+                isUpdating: bookingProvider.updatingBookingId == job.id,
+                onComplete: () =>
+                    _handleJobStatusChange(job, BookingStatus.completed),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+          ],
+        ],
+      ],
+    );
+  }
+
+  Widget _buildJobsTab(
+    BuildContext context,
+    WorkerProvider workerProvider,
+    BookingProvider bookingProvider,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final semantic = context.semanticColors;
+
+    final filteredJobs = _jobFilter == 'all'
+        ? bookingProvider.incomingBookings
+        : bookingProvider.incomingBookings
+            .where((b) => b.status.apiValue == _jobFilter)
+            .toList();
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.screenPadding),
+      children: [
+        if (!workerProvider.isVerified) ...[
+          UnverifiedNoticeBanner(
+            hasProfile: workerProvider.hasProfile,
+            status: workerProvider.verification.status,
+            onActionTap: workerProvider.hasProfile
+                ? _openVerificationForm
+                : _openProfileWizard,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: _jobFilters.map((entry) {
+              final selected = _jobFilter == entry.$1;
+              return Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.xs),
+                child: ChoiceChip(
+                  label: Text(entry.$2),
+                  selected: selected,
+                  selectedColor: colors.primary,
+                  labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color:
+                            selected ? colors.onPrimary : semantic.textPrimary,
+                      ),
+                  side: BorderSide(
+                    color: selected ? colors.primary : semantic.border,
+                  ),
+                  onSelected: (_) => setState(() => _jobFilter = entry.$1),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (bookingProvider.isLoadingIncoming &&
+            bookingProvider.incomingBookings.isEmpty) ...[
+          ShimmerLoader.workerCard(),
+          const SizedBox(height: AppSpacing.sm),
+          ShimmerLoader.workerCard(),
+        ] else if (bookingProvider.incomingError != null &&
+            bookingProvider.incomingBookings.isEmpty) ...[
+          ErrorState(
+            isOffline: bookingProvider.isOffline,
+            message: bookingProvider.incomingError!,
+            onRetry: bookingProvider.loadIncomingBookings,
+          ),
+        ] else if (filteredJobs.isEmpty) ...[
+          AppCard(
+            child: EmptyState(
+              icon: Icons.assignment_outlined,
+              title: workerProvider.hasProfile
+                  ? (_jobFilter == 'all'
+                      ? 'No incoming job requests yet'
+                      : 'No $_jobFilter jobs')
+                  : 'Complete your profile to receive jobs',
+              subtitle: workerProvider.hasProfile
+                  ? 'Customer booking requests will appear here. Pull down to refresh.'
+                  : 'Set up your skills, area, and starting rate in 3 quick steps so customers can discover you.',
+              actionLabel:
+                  workerProvider.hasProfile ? null : 'Start Profile Setup',
+              onAction: workerProvider.hasProfile ? null : _openProfileWizard,
+            ),
+          ),
+        ] else ...[
+          for (int i = 0; i < filteredJobs.length; i++) ...[
+            BookingCard(
+              booking: filteredJobs[i],
+              isWorkerView: true,
+              isUpdating:
+                  bookingProvider.updatingBookingId == filteredJobs[i].id,
+              onAccept: () => _handleJobStatusChange(
+                filteredJobs[i],
+                BookingStatus.accepted,
+              ),
+              onDecline: () => _handleJobStatusChange(
+                filteredJobs[i],
+                BookingStatus.declined,
+              ),
+              onComplete: () => _handleJobStatusChange(
+                filteredJobs[i],
+                BookingStatus.completed,
+              ),
+            ),
+            if (i < filteredJobs.length - 1)
+              const SizedBox(height: AppSpacing.sm),
+          ],
+        ],
+      ],
+    );
+  }
+
+  Widget _buildProfileTab(BuildContext context, WorkerProvider workerProvider) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final semantic = context.semanticColors;
+    final user = context.watch<AuthProvider>().user;
+    final profile = workerProvider.profile;
+    final rateFormat = NumberFormat('#,##0', 'en_US');
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.screenPadding),
+      children: [
+        if (!workerProvider.isVerified) ...[
+          UnverifiedNoticeBanner(
+            hasProfile: workerProvider.hasProfile,
+            status: workerProvider.verification.status,
+            onActionTap: workerProvider.hasProfile
+                ? _openVerificationForm
+                : _openProfileWizard,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (profile == null) ...[
+          AppCard(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.engineering_rounded,
+                    size: 32,
+                    color: colors.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'Set Up Your Kaarigar Profile',
+                  style: theme.textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Choose your trade, Islamabad/Rawalpindi area, skills, and starting rate in PKR to start receiving customer bookings.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                AppButton(
+                  label: 'Start 3-Step Profile Wizard',
+                  icon: Icons.auto_fix_high_rounded,
+                  onPressed: _openProfileWizard,
+                ),
+              ],
+            ),
+          ),
+        ] else ...[
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: AppColors.avatarBg,
+                      child: Text(
+                        (user?.name.isNotEmpty == true ? user!.name[0] : 'W')
+                            .toUpperCase(),
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: AppColors.avatarText,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: AppSpacing.xs,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                user?.name ?? 'Worker',
+                                style: theme.textTheme.titleLarge,
+                              ),
+                              if (profile.isVerified) const VerifiedBadge(),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${profile.category.label} · ${profile.area}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            user?.phone ?? '',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Edit Profile',
+                      onPressed: _openEditProfile,
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Divider(color: semantic.border, height: 1),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Starting Rate',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: semantic.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Rs. ${rateFormat.format(profile.rate)} / visit',
+                            style: theme.textTheme.titleLarge,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    AppButton(
+                      label: 'Edit Profile',
+                      icon: Icons.edit_outlined,
+                      variant: AppButtonVariant.outline,
+                      size: AppButtonSize.medium,
+                      fullWidth: false,
+                      onPressed: _openEditProfile,
+                    ),
+                  ],
+                ),
+                if (profile.skills.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Text('Skills', style: theme.textTheme.labelMedium),
+                  const SizedBox(height: AppSpacing.xs),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: profile.skills.map((skill) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xxs + 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: semantic.lavenderSurface,
+                          borderRadius: AppSpacing.borderRadiusSm,
+                        ),
+                        child: Text(
+                          skill,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: semantic.textPrimary,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+                if (profile.bio.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Text('About', style: theme.textTheme.labelMedium),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(profile.bio, style: theme.textTheme.bodyMedium),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          VerificationStatusCard(
+            verification: workerProvider.verification,
+            resolveDocumentUrl: workerProvider.resolveDocumentUrl,
+            onApplyTap: _openVerificationForm,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildReviewsTab(
+    BuildContext context,
+    WorkerProvider workerProvider,
+    LocaleProvider loc,
+  ) {
+    final theme = Theme.of(context);
+    final semantic = context.semanticColors;
+    final feedback = context.watch<FeedbackProvider>();
+    final summary = feedback.workerReviews;
+    final dateFormat = DateFormat('dd MMM yyyy');
+
+    if (feedback.isLoadingWorkerReviews && summary.reviews.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.screenPadding),
+        children: [
+          ShimmerLoader.box(height: 150, borderRadius: AppSpacing.radiusLg),
+          const SizedBox(height: AppSpacing.sm),
+          ShimmerLoader.workerCard(),
+        ],
+      );
+    }
+
+    if (feedback.workerReviewsError != null && summary.reviews.isEmpty) {
+      return ErrorState(
+        isOffline: feedback.isOffline,
+        message: feedback.workerReviewsError!,
+        onRetry: feedback.loadWorkerReviews,
+      );
+    }
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.screenPadding),
+      children: [
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        summary.avgRating.toStringAsFixed(1),
+                        style: theme.textTheme.displayLarge,
+                      ),
+                      const SizedBox(height: 2),
+                      RatingStars(
+                        rating: summary.avgRating,
+                        reviewCount: summary.reviewCount,
+                        showNumeric: false,
+                        starSize: 18,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${summary.reviewCount} verified review(s)',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(
+                    child: Column(
+                      children: [5, 4, 3, 2, 1].map((star) {
+                        final count = summary.distribution[star] ?? 0;
+                        final ratio = summary.reviewCount > 0
+                            ? count / summary.reviewCount
+                            : 0.0;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 16,
+                                child: Text(
+                                  '$star',
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                              ),
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 12,
+                                color: AppColors.accent,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: ClipRRect(
+                                  borderRadius: AppSpacing.borderRadiusPill,
+                                  child: LinearProgressIndicator(
+                                    value: ratio,
+                                    minHeight: 6,
+                                    backgroundColor: semantic.surfaceSubtle,
+                                    valueColor:
+                                        const AlwaysStoppedAnimation<Color>(
+                                      AppColors.accent,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              SizedBox(
+                                width: 20,
+                                child: Text(
+                                  '$count',
+                                  textAlign: TextAlign.right,
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              ),
+              if (workerProvider.isVerified) ...[
+                const SizedBox(height: AppSpacing.sm),
+                const VerifiedBadge(),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        const SectionHeader(
+          title: 'Reviews Received',
+          subtitle: 'Submitted by customers on completed jobs',
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        if (summary.reviews.isEmpty)
+          const AppCard(
+            child: EmptyState(
+              icon: Icons.reviews_outlined,
+              title: 'No customer reviews yet',
+              subtitle:
+                  'Customers can rate and review your work once a booking is marked Completed.',
+            ),
+          )
+        else
+          for (final review in summary.reviews) ...[
+            AppCard(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          review.customerName,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      Text(
+                        dateFormat.format(review.createdAt.toLocal()),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        tooltip: 'Listen to review',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.volume_up_outlined, size: 18),
+                        onPressed: () => _speakText(
+                          '${review.customerName} rated ${review.rating} stars: ${review.comment}',
+                          loc,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  RatingStars(
+                    rating: review.rating.toDouble(),
+                    showNumeric: false,
+                    starSize: 15,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(review.comment, style: theme.textTheme.bodyMedium),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+      ],
+    );
+  }
+}
+
+class _W6StatTile extends StatelessWidget {
+  const _W6StatTile({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = context.semanticColors;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        color: semantic.creamCard,
+        borderRadius: AppSpacing.borderRadiusMd,
+        border: Border.all(color: semantic.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: semantic.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleLarge,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// W6-style incoming request card with Listen TTS button, Navy Accept, and Red X Decline.
+class _W6IncomingRequestCard extends StatelessWidget {
+  const _W6IncomingRequestCard({
+    required this.booking,
+    required this.isUrdu,
+    required this.isUpdating,
+    required this.onListen,
+    required this.onAccept,
+    required this.onDecline,
+  });
+
+  final BookingModel booking;
+  final bool isUrdu;
+  final bool isUpdating;
+  final VoidCallback onListen;
+  final VoidCallback onAccept;
+  final VoidCallback onDecline;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = context.semanticColors;
+    final dateFormat = DateFormat('EEE, dd MMM · hh:mm a');
+
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: booking.category.tileBg,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  booking.category.icon,
+                  color: booking.category.tileFg,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      booking.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${booking.customerName} · ${booking.address}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              ListenButton(
+                compact: true,
+                isUrdu: isUrdu,
+                onTap: onListen,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Icon(Icons.schedule_rounded, size: 15, color: semantic.textMuted),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  dateFormat.format(booking.scheduledDate.toLocal()),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              Text(
+                'Rs ${booking.workerRate}',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: isUrdu ? 'قبول کریں' : 'Accept',
+                  icon: Icons.check_rounded,
+                  size: AppButtonSize.medium,
+                  isLoading: isUpdating,
+                  onPressed: isUpdating ? null : onAccept,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Material(
+                color: semantic.errorSurface,
+                borderRadius: AppSpacing.borderRadiusMd,
+                child: InkWell(
+                  borderRadius: AppSpacing.borderRadiusMd,
+                  onTap: isUpdating ? null : onDecline,
+                  child: const SizedBox(
+                    width: 48,
+                    height: 44,
+                    child: Icon(
+                      Icons.close_rounded,
+                      color: AppColors.error,
+                      size: 22,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
