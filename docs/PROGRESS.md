@@ -52,3 +52,19 @@ Assumptions & environment notes:
 - Persisted EN/Urdu choice in `SecureStorageService` (`LocaleProvider.loadSavedLanguage()`) and added Noto Nastaliq Urdu typography (`AppTypography.textTheme(isUrdu: true)` with `height: 1.88`) so Urdu RTL glyphs never clip at `1.3x` text scale.
 - Added `PermissionHelper` (friendly Urdu/English runtime explanation sheets via `permission_handler`) and extended `VoiceBookingIntent` with `intent: book | search | diagnose` across all 6 trades.
 - Added `test/v3_widgets_and_a11y_test.dart` covering `CounterPriceSheet` (360×640 Urdu RTL at 1.3x scale), `ChatBubble`, `WeeklyTradeChart`, and `LocaleProvider`; verified `flutter analyze` (0 issues) and 35/35 Flutter tests.
+
+
+## Phase 9: Security, tests, docs, final check
+- Completed security audit: added root `.gitignore` (`.env`, `kaarigar-api/uploads/*`), updated `.env.example` (`GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_DAILY_QUOTA_PER_USER`, `UPLOAD_MAX_MB`), verified zero `passwordHash` leaks and zero client-side API keys via `tests/phase9_security_e2e.test.js`.
+- Wrote `docs/DESIGN_DIFF.md` (full `M1`–`M8`, `CM1`–`CM8`, `W1`–`W9`, `WM1`–`WM6`, `A1`–`A5` mapping), refreshed `README.md`, `docs/DEMO_SCRIPT.md`, and `docs/TEST_CASES.md`.
+- Final verification green: **9/9** backend API & security tests passed, **`flutter analyze` = 0 issues**, **35/35** Flutter unit & widget tests passed.
+
+### Final Run Commands
+- **DB:** `cd kaarigar-api && npm run db:local`
+- **API:** `cd kaarigar-api && npx prisma migrate deploy && npm run db:seed && npm run dev`
+- **Flutter (Android Emulator — auto `http://10.0.2.2:5000`):** `cd kaarigar-app && flutter run`
+- **Flutter (Chrome Web — `http://localhost:5000`, responsive Admin at `>=900px`):** `cd kaarigar-app && flutter run -d chrome`
+
+### Known Gaps / Hardware Notes
+- No local Android SDK/AVD is installed in this Windows workspace, so Android runtime verification was performed via Flutter widget tests, static analysis, and live PostgreSQL + Express API integration tests; run `flutter run` on an Android device/emulator to test hardware camera OCR, mic recording, and `tel:` dialer intents on-device.
+- If `GEMINI_API_KEY` is left blank in `kaarigar-api/.env`, all AI endpoints automatically operate in deterministic bilingual fallback mode (`source: "fallback"`).

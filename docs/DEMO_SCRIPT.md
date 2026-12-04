@@ -1,78 +1,53 @@
-# Kaarigar — Live Presentation Demo Script (Proposal Section 15)
+# Kaarigar v3 — 10-Minute End-to-End Live Demo Script (`docs/DEMO_SCRIPT.md`)
 
-**Total Estimated Time:** 7–9 minutes
-**Target Environment:** Local `kaarigar-api` (`http://localhost:5000`) + PostgreSQL (`npm run db:local`) + `kaarigar-app` on Android Emulator or Chrome Mobile View (`390×844`).
+**Preparation before starting (2 minutes):**
+1. Terminal 1: `cd kaarigar-api && npm run db:local` (keep running on port `51214`).
+2. Terminal 2: `cd kaarigar-api && npm run db:migrate && npm run db:seed && npm run dev` (verify `http://localhost:5000/health`).
+3. Terminal 3: `cd kaarigar-app && flutter run -d chrome` (or `flutter run` on Android emulator — automatically uses `http://10.0.2.2:5000`).
 
----
-
-## Pre-Demo Checklist (2 Minutes Before Presenting)
-
-1. Start PostgreSQL (`cd kaarigar-api && npm run db:local`).
-2. Start Express API (`cd kaarigar-api && npm run dev`) and confirm `http://localhost:5000/health` returns `"database": "connected"`.
-3. Optionally reset seed state if rehearsed earlier (`npm run db:seed`).
-4. Launch `kaarigar-app` (`flutter run` on emulator or `flutter run -d chrome` in DevTools phone view).
-5. Keep Postman open with `docs/kaarigar-api.postman_collection.json` ready for quick security/RBAC proof.
+**Demo Accounts (seeded in PostgreSQL):**
+- **Customer:** `sara.ahmed@demo.kaarigar.pk` / `Kaarigar!Demo#2026`
+- **Verified AC Worker:** `bilal.ac@demo.kaarigar.pk` / `Kaarigar!Demo#2026`
+- **Unverified Worker (for Admin approval):** `salman.electrician@demo.kaarigar.pk` / `Kaarigar!Demo#2026`
+- **Admin:** `admin@kaarigar.pk` / `Kaarigar!Admin#2026`
 
 ---
 
-## Act 1 — First Launch, Onboarding & Auth Security (1.5 min)
+## Minute-by-Minute Walkthrough
 
-1. **Splash & Onboarding**:
-   - Launch the app fresh → show animated Kaarigar logo → walk through the 3 onboarding slides highlighting Islamabad/Rawalpindi verification, upfront PKR rates, and authentic reviews.
-   - Tap **Get Started** → lands on **Role Choice** (point out **Admin** cannot be self-registered).
-2. **Client & Server Validation**:
-   - Navigate to **Sign In** → tap **Sign In** with empty fields to show inline Dart validation.
-   - Enter `areeba.khan@demo.kaarigar.pk` + wrong password → show live `401` mapped banner `"Invalid email or password"` with loading spinner disabling the CTA.
-   - *(Optional)* Long-press the Kaarigar brand logo to briefly show the hidden **Design Gallery** toggling **Light / Dark** themes.
+### 0:00 – 1:30 · Auth & Role-Based Routing
+1. Open the app → Splash logo animation → Onboarding / Role Choice (`W1`).
+2. Try wrong password → show clean inline error (`Invalid email or password`).
+3. Sign in as **Customer** (`sara.ahmed@demo.kaarigar.pk`) → lands on `M1` Home with Navy hero, 6 trade tiles (`Electrician, Plumber, AC, Carpenter, Mechanic, Painter`), EN/اردو toggle, and Notification bell.
 
----
+### 1:30 – 3:00 · AI Problem Diagnosis (`M2` / `CM2`) & Search (`M3` / `M4`)
+1. Tap the **Camera / AI Diagnosis** button on `M1` Home.
+2. Type `"AC chal raha hai lekin thandi hawa nahi aa rahi aur paani tapak raha hai"` (or attach a photo) → tap **Diagnose Problem**.
+3. Show AI-pink result card: **Issue title**, **Confidence bar**, **Trade: AC Technician**, **Fair Price PKR range (Rs 2,200 – 4,000)**, **Urdu brief + Listen TTS**, and Urgency pills (`Right now`).
+4. Tap **See available AC Technicians** → `M3` Search filtered to verified & available AC technicians with distance/ETA.
+5. Open **Bilal AC Expert** (`M4`) → show **Rating | Jobs | On-time %**, **AI Review Summary pink card**, **Recent Work Photos**, and tap **Request**.
 
-## Act 2 — Worker Profile Setup & Verification Submission (2 min)
+### 3:00 – 4:30 · Booking Request (`CM3`) & Double-Booking Guard (`CM6`)
+1. In `BookingFormScreen`, show pre-filled AI diagnosis & fair price range, pick `Right now`, enter address `House 12, St 5, G-10/2`, submit → `CM5` Booking Confirmed → tap **Track** (`M6`).
+2. Note the live 5-step tracker (`Requested`).
 
-1. Tap **Create Account** → pick **Worker** → fill name, email, Pakistani mobile (`0300-1234567`), password (show live **Password Strength Meter** reaching `Strong`), confirm password, accept Terms → **Create Worker Account**.
-2. Lands on **Worker Profile** tab showing the amber **Complete Your Profile to Get Verified** banner (emphasize business rule: unverified workers are NOT visible as Verified).
-3. Tap **Start 3-Step Profile Wizard**:
-   - **Step 1**: Choose `Electrician` and area `F-8`.
-   - **Step 2**: Pick skills (`UPS Installation`, `House Wiring`) and rate `Rs. 1500`.
-   - **Step 3**: Add short bio, inspect live `WorkerCard` preview, tap **Save Profile**.
-4. Tap **Apply for Verification**:
-   - Point out the modular **Scan ID with OCR (Coming Soon)** hook (`IdScannerService`) designed for future CNIC OCR.
-   - Pick an ID photo via **Choose Photo**, enter CNIC & skill experience, tap **Submit Verification Request**.
-   - Show the **Verification Status Tracker** switch to **Pending Review** (with uploaded photo preview and duplicate-request lock).
-5. Sign out.
+### 4:30 – 7:00 · Worker Urdu-First Flow (`W6`, `WM1`, `W7`, `W8`, `W9`)
+1. Sign in as **Bilal AC Expert** (`bilal.ac@demo.kaarigar.pk`), switch language to **اردو** (RTL + Noto Nastaliq Urdu + Listen TTS button).
+2. Show the Navy `"میں کام کے لیے تیار ہوں"` Available switch and incoming booking request (or `WM1` 45s call alert with ringtone + Urdu read-out).
+3. Tap **Accept** → worker is automatically marked **Busy** in a DB transaction (`FOR UPDATE` lock prevents double-booking!).
+4. Open **Chat** (`W7`) → send Urdu quick reply (`جی میں آ رہا ہوں` → auto-translated to English) and open `WM3` **Counter-Price Sheet** (`+/- Rs 100` steps) to send `Rs 3,200`.
+5. On Customer (`M6`), show the big **4-digit Start Code** card (`XXXX`).
+6. On Worker (`W8` Active Job), tap **I'm on the way (~15 min)**, then enter the customer's **4-digit Start Code** → job transitions to `In Progress`.
+7. Tap **Mark Job Complete** (`WM5` cash received + optional photo) → `W9` **Job Done** → tap **Go available again**.
 
----
+### 7:00 – 8:00 · 4-Aspect & Voice Review (`M7`)
+1. Back on Customer (`M8` Completed tab), tap **Leave Review**.
+2. Rate overall stars + 4 aspects (`Quality`, `On time`, `Fair price`, `Behaviour`), tap quick tags, optionally attach a voice review, and submit.
+3. Point out that attempting to review an incomplete booking is rejected with `400` ("only after Completed").
 
-## Act 3 — Admin Dashboard & Transactional Verification Approval (1.5 min)
-
-1. Sign in as **Admin**: `admin@kaarigar.pk` / `Kaarigar!Admin#2026`.
-2. Show **Admin Dashboard**: live PostgreSQL stat cards (`Total Users`, `Workers`, `Pending Reviews`, `Bookings`, `Open Complaints`) + **Recent Activity** feed.
-3. Open **Verifications** tab (note the live pending badge) → filter `Pending` → tap the newly submitted worker.
-4. Review worker profile, credentials, and zoomable ID photo → tap **Approve** → enter admin remark in bottom sheet → confirm in dialog.
-5. Point out that approval runs inside `prisma.$transaction`, atomically setting `verification_requests.status = approved` AND `worker_profiles.isVerified = true`.
-6. Sign out.
-
----
-
-## Act 4 — Customer Discovery, Booking, Completion & Review (2.5 min)
-
-1. Sign in as **Customer**: `areeba.khan@demo.kaarigar.pk` / `Kaarigar!Demo#2026`.
-2. **Home Discovery**:
-   - Show greeting, search bar, 4 category tiles, and **Top-Rated Verified** carousel.
-   - Tap the **Filter** button → filter by `F-8`, `Verified Workers Only`, `Sort: Top Rated` → tap **Apply Filters**.
-3. **Worker Detail & Booking**:
-   - Tap the newly verified worker (show smooth Hero avatar + page transition, emerald **Verified** badge, skills, PKR rate).
-   - Tap sticky **Book Now** → enter description, Islamabad address, pick a future date & time → tap **Confirm Booking Request** → show **Booking Request Sent!** confirmation → tap **View My Bookings** (`Active` tab shows `Pending` pill — note there is NO review button yet).
-4. **Worker Accepts & Completes**:
-   - Sign in as the worker → **Jobs** tab shows pending request badge → tap **Accept** (`Pending` → `Accepted`) → tap **Mark Complete** + confirm (`Accepted` → `Completed`).
-5. **Customer Reviews & Files Complaint**:
-   - Sign back in as Customer (`areeba.khan@demo.kaarigar.pk`) → **Bookings → Completed** → tap **Leave Review**, select 5 stars, write review, submit → flips to **Reviewed**.
-   - Tap the flag icon → select reason chip (`Late / No-Show`), enter details, submit complaint → open **Profile → My Complaints** showing `Open`.
-
----
-
-## Act 5 — Admin Complaint Resolution, Security & Offline Proof (1 min)
-
-1. Sign in as **Admin** (`admin@kaarigar.pk`) → **Complaints** tab → tap **Resolve**, enter resolution remark, confirm → status updates to `Resolved`.
-2. **Offline Resilience Proof**: Stop the Express API (`Ctrl+C`) and pull-to-refresh in the app → show friendly **Server Unreachable** error state with **Try Again** button (zero crash).
-3. **Automated Quality Summary**: Mention `flutter analyze` (`0` issues), `flutter test` (`25/25` passing), and Postman RBAC `403` / `401` / rate-limit protection.
+### 8:00 – 10:00 · Responsive Admin Console (`A1`–`A5`) & Security
+1. Sign in as **Admin** (`admin@kaarigar.pk`) — resize Chrome wide (`>= 900px`) to show the dark-navy **`NavigationRail`** console (`A1`–`A5`).
+2. **A1 Overview**: Stat cards, `WeeklyTradeChart` (`CustomPainter`), Live Worker Status (`Free / Busy / Offline`), and **`0 double-bookings`** verified check.
+3. **A2 Workers & A5 Verification**: Open `Salman Raza` pending verification → show CNIC image + ML Kit OCR Extracted Text panel → Approve! Also toggle **All Workers** to show Suspend/Unsuspend.
+4. **A3 Bookings**: Show live booking list with worker live status & `Code verified ✓` timestamps.
+5. **A4 Reviews & Flags**: Show AI-flagged review card → demonstrate `Keep` / `Remove` / `Message user` + Trust Score panel.

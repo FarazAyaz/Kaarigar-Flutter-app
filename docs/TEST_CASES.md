@@ -145,3 +145,21 @@ Executed across live `kaarigar-api` + PostgreSQL (`verify_phase1..8` scripts) an
 | **Booking Status Update** | Worker transitions `Pending -> Accepted -> Completed` and `Pending -> Declined`; attempt invalid `Pending -> Completed` | Valid transitions return HTTP `200` and update `StatusPill`; invalid transitions return HTTP `400` | All valid transitions persisted & updated UI immediately; invalid transitions (`pending -> completed`, `accepted -> declined`) rejected with HTTP `400` | Verified in `verify_phase6_api.js` & `test/customer_booking_test.dart` | **PASS** |
 | **Server Unavailable (Offline)** | Trigger Login, Splash session restore, or directory load while API is unreachable | App catches `ClientException`/timeout, displays friendly `"Server Unreachable"` / offline message with **Try Again** CTA, zero crash | Friendly `ErrorState` and `InlineErrorBanner` displayed with working Retry button; stored token preserved on Splash offline retry | Verified in `test/polish_and_models_test.dart` & `test/widget_test.dart` | **PASS** |
 | **Small Screen, Large Font & Dark Mode** | Render screens at `320×568` with `1.35x` text scaling and Dark Theme | Zero `RenderFlex` overflow exceptions and high contrast readability | `0` overflow exceptions across `320×568`, `1.35x` text scale, and Dark theme | Verified in `test/polish_and_models_test.dart` & Design Gallery visual review | **PASS** |
+
+
+---
+
+## Kaarigar v3 Extended Verification Matrix (Automated & Live Verified)
+
+| ID | Category | Test Case | Expected Result | Actual Result | Status |
+|---|---|---|---|---|---|
+| **V3-01** | Booking Engine | `GET /workers?availableNow=true&category=ac&fromArea=G-10&sort=distance` | Returns only available verified AC techs with `distanceKm`, `etaMinutes`, `startingPrice` | Passed in `tests/phase2_booking_engine.test.js` | **PASS** |
+| **V3-02** | Availability | Unverified worker calls `PATCH /workers/me/availability {isAvailable:true}` | Rejected with HTTP `400` | HTTP `400` returned | **PASS** |
+| **V3-03** | Double-Booking | Customer 2 books worker who just accepted Customer 1's job | HTTP `409` with `code: "WORKER_BUSY"` and `data.alternatives[]` | HTTP `409 WORKER_BUSY` + alternatives list returned | **PASS** |
+| **V3-04** | Start Code | Worker sees `startCode: null`; customer sees 4-digit code; 5 wrong attempts lock (`429 START_CODE_LOCKED`); correct code -> `in_progress` | Security & lockout enforced | Verified in `tests/phase2_booking_engine.test.js` | **PASS** |
+| **V3-05** | Offers | Worker creates price offer -> Customer accepts -> `agreedPrice` updated | `201` offer, `200` accept, `agreedPrice` updated | Verified in `tests/phase2_booking_engine.test.js` | **PASS** |
+| **V3-06** | Polling Chat | Text message EN↔UR auto-translation, `?after=` incremental polling, `PATCH /read`, multipart WAV voice upload, `403` for outsiders, `400` for non-audio | All checks pass | Verified in `tests/phase3_chat_uploads.test.js` | **PASS** |
+| **V3-07** | AI & Cache | `POST /ai/diagnose` returns grounded PKR range + `source`, second call hits `AiCache` (`cached: true`); `/ai/translate`, `/ai/worker-profile-from-voice`, `/workers/:id/review-summary`, `/ai/worker-job-line`, 6-trade `/agent/parse` | All endpoints succeed with AI or deterministic fallback | Verified in `tests/phase4_ai_service.test.js` | **PASS** |
+| **V3-08** | Admin RBAC | Customer calls `/admin/overview`, `/admin/workers`, `/admin/bookings`, `/admin/flags`, `/admin/trust`; Admin succeeds & toggles suspend/unsuspend | `403` for customer; `200` with `doubleBookingCount: 0` for admin | Verified in `tests/phase7_admin_console.test.js` | **PASS** |
+| **V3-09** | Security Audit | Invalid login `401`, duplicate register `409`, invalid JWT `401`, early review on pending booking `400`, zero `passwordHash` in any response, zero `GEMINI_API_KEY` in `kaarigar-app/lib` | Zero leaks, all guards enforced | Verified in `tests/phase9_security_e2e.test.js` | **PASS** |
+| **V3-10** | Flutter UI & A11y | `CounterPriceSheet` (360×640, Urdu RTL, `1.3x` text scale), `ChatBubble`, `WeeklyTradeChart`, `LocaleProvider` Urdu `height >= 1.8`, plus all 31 core auth/customer/worker/admin/OCR/voice tests | 35/35 Flutter tests passing, `flutter analyze` 0 issues | Verified via `flutter test` & `flutter analyze` | **PASS** |
