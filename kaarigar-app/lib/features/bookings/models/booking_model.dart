@@ -10,7 +10,20 @@ class BookingModel {
     required this.address,
     required this.scheduledDate,
     required this.status,
+    this.urgency = BookingUrgency.today,
+    this.priceMin,
+    this.priceMax,
+    this.agreedPrice,
+    this.startCode,
+    this.etaMinutes,
+    this.requestExpiresAt,
     this.declineReason,
+    this.declineReasonCode,
+    this.cancelReason,
+    this.cashReceived,
+    this.completionPhotoUrl,
+    this.aiDiagnosis,
+    this.photoUrls = const [],
     required this.createdAt,
     required this.workerName,
     required this.workerPhone,
@@ -30,7 +43,20 @@ class BookingModel {
   final String address;
   final DateTime scheduledDate;
   final BookingStatus status;
+  final BookingUrgency urgency;
+  final int? priceMin;
+  final int? priceMax;
+  final int? agreedPrice;
+  final String? startCode;
+  final int? etaMinutes;
+  final DateTime? requestExpiresAt;
   final String? declineReason;
+  final String? declineReasonCode;
+  final String? cancelReason;
+  final int? cashReceived;
+  final String? completionPhotoUrl;
+  final String? aiDiagnosis;
+  final List<String> photoUrls;
   final DateTime createdAt;
 
   final String workerName;
@@ -44,7 +70,17 @@ class BookingModel {
   final bool hasReview;
 
   bool get isActive =>
-      status == BookingStatus.pending || status == BookingStatus.accepted;
+      status == BookingStatus.pending ||
+      status == BookingStatus.accepted ||
+      status == BookingStatus.onTheWay ||
+      status == BookingStatus.inProgress;
+
+  bool get isCancelledOrClosed =>
+      status == BookingStatus.declined ||
+      status == BookingStatus.cancelled ||
+      status == BookingStatus.expired;
+
+  int get effectivePrice => agreedPrice ?? cashReceived ?? workerRate;
 
   factory BookingModel.fromJson(Map<String, dynamic> json) {
     final worker = json['worker'] is Map<String, dynamic>
@@ -56,6 +92,7 @@ class BookingModel {
     final customer = json['customer'] is Map<String, dynamic>
         ? json['customer'] as Map<String, dynamic>
         : const <String, dynamic>{};
+    final rawPhotos = json['photoUrls'];
 
     return BookingModel(
       id: json['id']?.toString() ?? '',
@@ -69,7 +106,24 @@ class BookingModel {
           DateTime.tryParse(json['scheduledDate']?.toString() ?? '') ??
               DateTime.now(),
       status: BookingStatus.fromApi(json['status']?.toString()),
+      urgency: BookingUrgency.fromApi(json['urgency']?.toString()),
+      priceMin: (json['priceMin'] as num?)?.toInt(),
+      priceMax: (json['priceMax'] as num?)?.toInt(),
+      agreedPrice: (json['agreedPrice'] as num?)?.toInt(),
+      startCode: json['startCode']?.toString(),
+      etaMinutes: (json['etaMinutes'] as num?)?.toInt(),
+      requestExpiresAt: json['requestExpiresAt'] != null
+          ? DateTime.tryParse(json['requestExpiresAt'].toString())
+          : null,
       declineReason: json['declineReason']?.toString(),
+      declineReasonCode: json['declineReasonCode']?.toString(),
+      cancelReason: json['cancelReason']?.toString(),
+      cashReceived: (json['cashReceived'] as num?)?.toInt(),
+      completionPhotoUrl: json['completionPhotoUrl']?.toString(),
+      aiDiagnosis: json['aiDiagnosis']?.toString(),
+      photoUrls: rawPhotos is List
+          ? rawPhotos.map((e) => e.toString()).toList()
+          : const [],
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
           DateTime.now(),
       workerName: workerUser['name']?.toString() ?? 'Kaarigar Worker',

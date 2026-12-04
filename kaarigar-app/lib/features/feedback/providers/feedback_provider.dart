@@ -49,6 +49,13 @@ class FeedbackProvider extends ChangeNotifier {
     required String bookingId,
     required int rating,
     required String comment,
+    int? qualityRating,
+    int? punctualityRating,
+    int? priceRating,
+    int? behaviourRating,
+    List<String> tags = const [],
+    Uint8List? voiceBytes,
+    String? voiceFileName,
   }) async {
     _isSubmitting = true;
     _actionError = null;
@@ -59,6 +66,13 @@ class FeedbackProvider extends ChangeNotifier {
         bookingId: bookingId,
         rating: rating,
         comment: comment,
+        qualityRating: qualityRating,
+        punctualityRating: punctualityRating,
+        priceRating: priceRating,
+        behaviourRating: behaviourRating,
+        tags: tags,
+        voiceBytes: voiceBytes,
+        voiceFileName: voiceFileName,
       );
       return true;
     } on ApiException catch (e) {

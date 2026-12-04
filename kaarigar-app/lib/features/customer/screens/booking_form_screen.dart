@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/feedback_helpers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/widgets/inline_error_banner.dart';
 import '../../bookings/providers/booking_provider.dart';
@@ -32,10 +34,12 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   final _addressController = TextEditingController();
 
   PublicWorkerModel? _worker;
+  BookingUrgency _urgency = BookingUrgency.today;
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _selectedTime = const TimeOfDay(hour: 11, minute: 0);
   String? _dateError;
   bool _prefilledFromVoice = false;
+  AiDiagnosisModel? _diagnosis;
 
   static final _dateFormat = DateFormat('EEE, dd MMM yyyy');
   static final _rateFormat = NumberFormat('#,##0', 'en_US');
@@ -68,6 +72,19 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
         _prefilledFromVoice = true;
       }
     }
+
+    // Apply active AI diagnosis draft if available
+    try {
+      final diag = context.read<CustomerProvider>().activeDiagnosis;
+      if (diag != null) {
+        _diagnosis = diag;
+        _urgency = diag.urgencySuggestion;
+        if (_descriptionController.text.trim().isEmpty) {
+          _descriptionController.text =
+              '${diag.issueTitle}. ${diag.explanation}'.trim();
+        }
+      }
+    } catch (_) {}
 
     if (_worker == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -125,12 +142,14 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
     }
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit({String? overrideWorkerId}) async {
     FocusScope.of(context).unfocus();
     final formValid = _formKey.currentState?.validate() ?? false;
 
-    final scheduled = _scheduledDateTime;
-    if (!scheduled.isAfter(DateTime.now())) {
+    final scheduled = _urgency == BookingUrgency.now
+        ? DateTime.now().add(const Duration(minutes: 20))
+        : _scheduledDateTime;
+    if (_urgency != BookingUrgency.now && !scheduled.isAfter(DateTime.now())) {
       setState(() {
         _dateError = 'Please choose a future date and time.';
       });
@@ -142,22 +161,83 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
 
     final bookingProvider = context.read<BookingProvider>();
     final created = await bookingProvider.createBooking(
-      workerId: widget.workerId,
+      workerId: overrideWorkerId ?? widget.workerId,
       description: _descriptionController.text,
       address: _addressController.text,
       scheduledDate: scheduled,
+      urgency: _urgency,
+      priceMin: _diagnosis?.priceMin,
+      priceMax: _diagnosis?.priceMax,
+      aiDiagnosis: _diagnosis?.issueTitle,
+      photoUrls: _diagnosis?.photoUrls ?? const [],
     );
 
     if (!mounted) return;
     if (created != null) {
       try {
         context.read<VoiceAgentProvider>().clearActivePrefill();
+        context.read<CustomerProvider>().clearActiveDiagnosis();
       } catch (_) {}
       Navigator.of(context).pushReplacementNamed(
         AppRoutes.customerBookingConfirmed,
         arguments: created,
       );
+      return;
     }
+
+    // CM6 — Worker just became busy: offer instant alternatives sheet
+    if (bookingProvider.busyAlternatives.isNotEmpty) {
+      final picked = await _showPickAnotherWorkerSheet(
+        bookingProvider.busyAlternatives,
+      );
+      if (picked != null && mounted) {
+        setState(() => _worker = picked);
+        await _submit(overrideWorkerId: picked.id);
+      }
+    }
+  }
+
+  /// CM6 — Pick Another Available Worker bottom sheet on 409 WORKER_BUSY.
+  Future<PublicWorkerModel?> _showPickAnotherWorkerSheet(
+    List<PublicWorkerModel> alternatives,
+  ) {
+    return showAppBottomSheet<PublicWorkerModel>(
+      context,
+      title: 'Worker just became busy',
+      subtitle: 'Pick another verified & available Kaarigar nearby',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: alternatives.map((alt) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: AppSpacing.borderRadiusMd,
+                side: BorderSide(color: context.semanticColors.border),
+              ),
+              leading: CircleAvatar(
+                backgroundColor: AppColors.avatarBg,
+                child: Text(
+                  alt.name.isNotEmpty ? alt.name[0].toUpperCase() : 'K',
+                  style: const TextStyle(
+                    color: AppColors.avatarText,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              title: Text(alt.name),
+              subtitle: Text(
+                '${alt.area} · Rs ${_rateFormat.format(alt.rate)} · ${alt.avgRating > 0 ? '${alt.avgRating.toStringAsFixed(1)}★' : 'Verified'}',
+              ),
+              trailing: FilledButton(
+                onPressed: () => Navigator.of(context).pop(alt),
+                child: const Text('Select'),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
   }
 
   @override
@@ -305,6 +385,62 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                             return null;
                           },
                         ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          'When do you need help?',
+                          style: theme.textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: BookingUrgency.values.map((u) {
+                            final sel = _urgency == u;
+                            return ChoiceChip(
+                              label: Text(u.label),
+                              selected: sel,
+                              selectedColor: AppColors.primary,
+                              labelStyle: TextStyle(
+                                color: sel ? Colors.white : semantic.textPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              onSelected: bookingProvider.isCreating
+                                  ? null
+                                  : (_) => setState(() => _urgency = u),
+                            );
+                          }).toList(),
+                        ),
+                        if (_diagnosis != null) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.aiPink,
+                              borderRadius: AppSpacing.borderRadiusMd,
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.auto_awesome_rounded,
+                                  size: 16,
+                                  color: AppColors.aiPinkInk,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'AI fair price estimate: Rs ${_rateFormat.format(_diagnosis!.priceMin)} – ${_rateFormat.format(_diagnosis!.priceMax)}',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: AppColors.aiPinkInk,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: AppSpacing.md),
                         Text(
                           'Preferred Date & Time',

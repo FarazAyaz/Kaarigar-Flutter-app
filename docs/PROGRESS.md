@@ -28,3 +28,9 @@ Assumptions & environment notes:
 - Built modular server-only AI stack under `src/services/ai/` (`fairPrice.js`, `geminiProvider.js` with 12s timeout + 5xx retry + 429 fallback, `fallbackProvider.js`, and `aiService.js` with `AiCache` PostgreSQL caching & per-user daily quota).
 - Exposed `/ai/diagnose`, `/ai/transcribe`, `/ai/translate`, `/ai/worker-profile-from-voice`, `/ai/worker-job-line`, `GET /workers/:id/review-summary`, upgraded `/agent/parse` to 6 trades + `intent`, and upgraded `POST /reviews` with 4 aspect ratings, voice review upload, `trustScore` updates, and automatic `ReviewFlag` creation.
 - Documented architecture in `docs/AI.md` and verified `phase4_ai_service.test.js` (2/2 passing).
+
+
+## Phase 5: Customer app (match M1–M8, CM2–CM8)
+- Extended `BookingModel`, `BookingRepository`, `BookingProvider`, `PublicWorkerModel`, `CustomerRepository`, `CustomerProvider`, and `FeedbackRepository`/`FeedbackProvider` for v3 urgency, fair price range, 4-digit `startCode`, `etaMinutes`, `409 WORKER_BUSY` alternatives, AI diagnosis, and 4-aspect + voice reviews.
+- Built `AiDiagnosisScreen` (M2/CM2 photo/voice/text diagnosis -> trade, confidence bar, PKR fair price, Urdu TTS brief, urgency pills) and upgraded `CustomerShellScreen` (M1 6-trade grid + enabled camera & notification bell, M3 Available now / Under 3 km chips + nearest sort, M8 Chat button).
+- Upgraded `WorkerDetailScreen` (M4 AI review summary pink card, work photos gallery, on-time %, Call action), `BookingFormScreen` (CM3 urgency + CM6 Pick Another Worker sheet on busy), `BookingTrackerScreen` (M6 5-step polled tracker, 4-digit Start Code card, Call/Chat, CM7 cancel reason sheet), and `ReviewFormSheetContent` (M7 4 aspects + optional voice review).

@@ -11,6 +11,7 @@ import '../../features/auth/screens/splash_screen.dart';
 import '../../features/bookings/models/booking_model.dart';
 import '../../features/chat/screens/chat_screen.dart';
 import '../../features/customer/models/public_worker_model.dart';
+import '../../features/customer/screens/ai_diagnosis_screen.dart';
 import '../../features/customer/screens/booking_confirmation_screen.dart';
 import '../../features/customer/screens/booking_form_screen.dart';
 import '../../features/customer/screens/booking_tracker_screen.dart';
@@ -192,6 +193,17 @@ class AppRouter {
 
     if (path == AppRoutes.customerComplaints) {
       return _fadeSlideRoute(settings, const MyComplaintsScreen());
+    }
+
+    if (path == AppRoutes.customerAiDiagnosis) {
+      final mapArgs = args is Map<String, dynamic> ? args : null;
+      return _fadeSlideRoute(
+        settings,
+        AiDiagnosisScreen(
+          initialText: mapArgs?['initialText'] as String?,
+          autoPickPhoto: mapArgs?['autoPickPhoto'] == true,
+        ),
+      );
     }
 
     if (path == AppRoutes.customerBookingConfirmed) {

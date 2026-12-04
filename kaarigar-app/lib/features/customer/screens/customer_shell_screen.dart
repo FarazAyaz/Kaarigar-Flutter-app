@@ -13,6 +13,8 @@ import '../../../core/widgets/widgets.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/providers/booking_provider.dart';
+import '../../chat/providers/chat_provider.dart';
+import '../../chat/screens/chat_screen.dart';
 import '../../feedback/providers/feedback_provider.dart';
 import '../../feedback/widgets/complaint_bottom_sheet.dart';
 import '../../feedback/widgets/review_bottom_sheet.dart';
@@ -50,6 +52,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<CustomerProvider>().loadInitial(force: true);
       context.read<BookingProvider>().loadCustomerBookings();
+      context.read<ChatProvider>().loadThreads();
     });
   }
 
@@ -205,6 +208,79 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
         type: AppSnackBarType.success,
       );
     }
+  }
+
+  Future<void> _openAiDiagnosis({bool autoPickPhoto = false}) async {
+    final result = await Navigator.of(context).pushNamed(
+      AppRoutes.customerAiDiagnosis,
+      arguments: <String, dynamic>{
+        'initialText': _searchController.text.trim(),
+        'autoPickPhoto': autoPickPhoto,
+      },
+    );
+    if (result == true && mounted) {
+      setState(() => _currentIndex = 1);
+    }
+  }
+
+  Future<void> _openNotificationsSheet() async {
+    final chatProvider = context.read<ChatProvider>();
+    await chatProvider.loadThreads();
+    if (!mounted) return;
+    await showAppBottomSheet<void>(
+      context,
+      title: 'Updates & Messages',
+      subtitle: 'Recent booking conversations and status updates',
+      child: chatProvider.threads.isEmpty
+          ? const EmptyState(
+              icon: Icons.notifications_none_rounded,
+              title: 'No recent messages',
+              subtitle: 'Start a booking to chat with your verified Kaarigar.',
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: chatProvider.threads.take(6).map((t) {
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.avatarBg,
+                    child: Text(
+                      t.counterpartName.isNotEmpty
+                          ? t.counterpartName[0].toUpperCase()
+                          : 'K',
+                      style: const TextStyle(
+                        color: AppColors.avatarText,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  title: Text(t.counterpartName),
+                  subtitle: Text(
+                    t.lastMessage?.body?.isNotEmpty == true
+                        ? t.lastMessage!.body!
+                        : t.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: t.unreadCount > 0
+                      ? Badge(label: Text('${t.unreadCount}'))
+                      : const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).pushNamed(
+                      AppRoutes.bookingChat,
+                      arguments: ChatScreenArgs(
+                        bookingId: t.bookingId,
+                        counterpartName: t.counterpartName,
+                        counterpartPhone: t.counterpartPhone,
+                        initialRate: t.agreedPrice ?? 1000,
+                      ),
+                    );
+                  },
+                );
+              }).toList(),
+            ),
+    );
   }
 
   Future<void> _openVoiceAssistant() async {
@@ -447,7 +523,23 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                           isUrdu: loc.isUrdu,
                           onChanged: loc.setUrdu,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 2),
+                        Consumer<ChatProvider>(
+                          builder: (_, chatProv, _) => IconButton(
+                            tooltip: 'Notifications & Messages',
+                            visualDensity: VisualDensity.compact,
+                            color: Colors.white,
+                            onPressed: _openNotificationsSheet,
+                            icon: Badge(
+                              isLabelVisible: chatProv.totalUnreadCount > 0,
+                              label: Text('${chatProv.totalUnreadCount}'),
+                              child: const Icon(
+                                Icons.notifications_none_rounded,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                        ),
                         IconButton(
                           tooltip: themeProvider.isDark
                               ? 'Switch to Light'
@@ -476,20 +568,60 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    // M1 SearchBarWithActions (Mic enabled for Voice Agent!)
+                    // M1 SearchBarWithActions (Mic + Camera AI Diagnosis enabled!)
                     SearchBarWithActions(
                       controller: _searchController,
                       hintText: loc.t(
-                        'Fan not working, pipe leak, G-10...',
-                        'پنکھا خراب ہے، نل لیک ہے، G-10...',
+                        'AC not cooling, fan noise, pipe leak...',
+                        'اے سی ٹھنڈا نہیں، پنکھا خراب، نل لیک...',
                       ),
                       micEnabled: true,
-                      cameraEnabled: false,
+                      cameraEnabled: true,
                       onMicTap: _openVoiceAssistant,
+                      onCameraTap: () => _openAiDiagnosis(),
                       onSubmit: (query) {
                         customerProvider.updateSearchQuery(query);
                         setState(() => _currentIndex = 1);
                       },
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    InkWell(
+                      onTap: _openAiDiagnosis,
+                      borderRadius: AppSpacing.borderRadiusPill,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          borderRadius: AppSpacing.borderRadiusPill,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.photo_camera_outlined,
+                              size: 15,
+                              color: AppColors.accent,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                loc.t(
+                                  'Snap a photo for AI Diagnosis & Fair Price →',
+                                  'تصویر سے AI تشخیص اور مناسب قیمت جانیں ←',
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -550,16 +682,16 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   const SizedBox(height: AppSpacing.md),
                 ],
 
-                // M1 "What do you need?" 4 Trade Tiles (Proposal's 4 trades)
+                // M1 "What do you need?" 6 Trade Tiles (3x2 grid)
                 SectionHeader(
                   title: loc.t('What do you need?', 'آپ کو کون سی سروس چاہیے؟'),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 GridView.count(
-                  crossAxisCount: 2,
+                  crossAxisCount: 3,
                   mainAxisSpacing: AppSpacing.sm,
                   crossAxisSpacing: AppSpacing.sm,
-                  childAspectRatio: 1.48,
+                  childAspectRatio: 0.96,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   children: ServiceCategory.values.map((cat) {
@@ -703,11 +835,46 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
           ),
           const SizedBox(height: AppSpacing.sm),
 
-          // M3 Quick Filter Chips (Verified only, Area, 4+ stars, Category)
+          // M3 Quick Filter Chips (Available now, Under 3 km, Verified only, Area, 4+ stars, Category)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                FilterChip(
+                  label: const Text('Available now'),
+                  selected: filters.availableNow,
+                  selectedColor: colors.primary,
+                  checkmarkColor: colors.onPrimary,
+                  labelStyle: theme.textTheme.labelSmall?.copyWith(
+                    color: filters.availableNow
+                        ? colors.onPrimary
+                        : semantic.textPrimary,
+                  ),
+                  onSelected: (v) => customerProvider.applyFilters(
+                    filters.copyWith(availableNow: v),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                FilterChip(
+                  label: const Text('Under 3 km'),
+                  selected: filters.maxDistanceKm == 3,
+                  selectedColor: colors.primary,
+                  checkmarkColor: colors.onPrimary,
+                  labelStyle: theme.textTheme.labelSmall?.copyWith(
+                    color: filters.maxDistanceKm == 3
+                        ? colors.onPrimary
+                        : semantic.textPrimary,
+                  ),
+                  onSelected: (v) => customerProvider.applyFilters(
+                    v
+                        ? filters.copyWith(
+                            maxDistanceKm: 3,
+                            fromArea: filters.area ?? 'G-10',
+                          )
+                        : filters.copyWith(clearMaxDistance: true),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
                 FilterChip(
                   label: const Text('Verified only'),
                   selected: filters.verifiedOnly,
@@ -776,18 +943,28 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 ),
               ),
               DropdownButton<String>(
-                value: filters.sort == 'rate' ? 'rate' : 'rating',
+                value: const {'rating', 'rate', 'distance'}.contains(filters.sort)
+                    ? filters.sort
+                    : 'rating',
                 underline: const SizedBox.shrink(),
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: colors.primary,
                 ),
                 items: const [
                   DropdownMenuItem(value: 'rating', child: Text('Best match')),
+                  DropdownMenuItem(value: 'distance', child: Text('Nearest')),
                   DropdownMenuItem(value: 'rate', child: Text('Lowest rate')),
                 ],
                 onChanged: (val) {
                   if (val != null) {
-                    customerProvider.applyFilters(filters.copyWith(sort: val));
+                    customerProvider.applyFilters(
+                      filters.copyWith(
+                        sort: val,
+                        fromArea: val == 'distance'
+                            ? (filters.area ?? 'G-10')
+                            : filters.fromArea,
+                      ),
+                    );
                   }
                 },
               ),
@@ -981,6 +1158,15 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                                     AppRoutes.customerBookingTracker,
                                     arguments: booking,
                                   ),
+                                  onChat: () => Navigator.of(context).pushNamed(
+                                    AppRoutes.bookingChat,
+                                    arguments: ChatScreenArgs(
+                                      bookingId: booking.id,
+                                      counterpartName: booking.workerName,
+                                      counterpartPhone: booking.workerPhone,
+                                      initialRate: booking.effectivePrice,
+                                    ),
+                                  ),
                                   onReview: () => _openReviewSheet(booking),
                                   onBookAgain: () => Navigator.of(context)
                                       .pushNamed(
@@ -1122,6 +1308,7 @@ class _M8BookingCard extends StatelessWidget {
   const _M8BookingCard({
     required this.booking,
     required this.onTrack,
+    required this.onChat,
     required this.onReview,
     required this.onBookAgain,
     required this.onReport,
@@ -1129,6 +1316,7 @@ class _M8BookingCard extends StatelessWidget {
 
   final BookingModel booking;
   final VoidCallback onTrack;
+  final VoidCallback onChat;
   final VoidCallback onReview;
   final VoidCallback onBookAgain;
   final VoidCallback onReport;
@@ -1234,15 +1422,13 @@ class _M8BookingCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.xs),
               if (booking.isActive) ...[
-                if (booking.status == BookingStatus.accepted) ...[
-                  IconButton.outlined(
-                    tooltip: 'Report an issue',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onReport,
-                    icon: const Icon(Icons.flag_outlined, size: 18),
-                  ),
-                  const SizedBox(width: 4),
-                ],
+                IconButton.outlined(
+                  tooltip: 'Chat',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onChat,
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                ),
+                const SizedBox(width: 4),
                 FilledButton(
                   onPressed: onTrack,
                   style: FilledButton.styleFrom(

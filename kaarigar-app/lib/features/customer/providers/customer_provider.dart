@@ -12,6 +12,7 @@ class CustomerProvider extends ChangeNotifier {
   List<PublicWorkerModel> _topVerifiedWorkers = const [];
   List<PublicWorkerModel> _workers = const [];
   WorkerFilters _filters = const WorkerFilters();
+  AiDiagnosisModel? _activeDiagnosis;
 
   int _page = 1;
   int _total = 0;
@@ -25,6 +26,7 @@ class CustomerProvider extends ChangeNotifier {
   List<PublicWorkerModel> get topVerifiedWorkers => _topVerifiedWorkers;
   List<PublicWorkerModel> get workers => _workers;
   WorkerFilters get filters => _filters;
+  AiDiagnosisModel? get activeDiagnosis => _activeDiagnosis;
   int get total => _total;
   bool get hasMore => _hasMore;
   bool get isLoading => _isLoading;
@@ -138,13 +140,29 @@ class CustomerProvider extends ChangeNotifier {
   }
 
   Future<WorkerDetailModel> fetchWorkerDetail(String workerId) {
-    return _repository.fetchWorkerDetail(workerId);
+    return _repository.fetchWorkerDetail(workerId, fromArea: _filters.area);
+  }
+
+  Future<String?> fetchWorkerReviewSummary(String workerId) {
+    return _repository.fetchWorkerReviewSummary(workerId);
+  }
+
+  void setActiveDiagnosis(AiDiagnosisModel? diagnosis) {
+    _activeDiagnosis = diagnosis;
+    notifyListeners();
+  }
+
+  void clearActiveDiagnosis() {
+    if (_activeDiagnosis == null) return;
+    _activeDiagnosis = null;
+    notifyListeners();
   }
 
   void reset() {
     _topVerifiedWorkers = const [];
     _workers = const [];
     _filters = const WorkerFilters();
+    _activeDiagnosis = null;
     _page = 1;
     _total = 0;
     _hasMore = false;

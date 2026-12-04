@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../models/complaint_model.dart';
@@ -12,13 +14,52 @@ class FeedbackRepository {
     required String bookingId,
     required int rating,
     required String comment,
+    int? qualityRating,
+    int? punctualityRating,
+    int? priceRating,
+    int? behaviourRating,
+    List<String> tags = const [],
+    Uint8List? voiceBytes,
+    String? voiceFileName,
   }) async {
+    if (voiceBytes != null && voiceBytes.isNotEmpty) {
+      await _apiClient.sendMultipart(
+        'POST',
+        '/reviews',
+        fields: {
+          'bookingId': bookingId,
+          'rating': rating.toString(),
+          'comment': comment.trim(),
+          if (qualityRating != null) 'qualityRating': qualityRating.toString(),
+          if (punctualityRating != null)
+            'punctualityRating': punctualityRating.toString(),
+          if (priceRating != null) 'priceRating': priceRating.toString(),
+          if (behaviourRating != null)
+            'behaviourRating': behaviourRating.toString(),
+          if (tags.isNotEmpty) 'tags': jsonEncode(tags),
+        },
+        files: [
+          MultipartUploadFile(
+            field: 'voice',
+            bytes: voiceBytes,
+            fileName: voiceFileName ?? 'review.m4a',
+          ),
+        ],
+      );
+      return;
+    }
+
     await _apiClient.post(
       '/reviews',
       body: {
         'bookingId': bookingId,
         'rating': rating,
         'comment': comment.trim(),
+        'qualityRating': ?qualityRating,
+        'punctualityRating': ?punctualityRating,
+        'priceRating': ?priceRating,
+        'behaviourRating': ?behaviourRating,
+        if (tags.isNotEmpty) 'tags': tags,
       },
     );
   }

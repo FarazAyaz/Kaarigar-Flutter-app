@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -27,6 +29,7 @@ class WorkerDetailScreen extends StatefulWidget {
 
 class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
   WorkerDetailModel? _detail;
+  String? _aiSummary;
   bool _isLoading = true;
   bool _isOffline = false;
   String? _error;
@@ -48,14 +51,21 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     });
 
     try {
-      final result = await context
-          .read<CustomerProvider>()
-          .fetchWorkerDetail(widget.workerId);
+      final customerProvider = context.read<CustomerProvider>();
+      final result = await customerProvider.fetchWorkerDetail(widget.workerId);
       if (!mounted) return;
       setState(() {
         _detail = result;
+        _aiSummary = result.worker.aiReviewSummary;
         _isLoading = false;
       });
+      if (_aiSummary == null || _aiSummary!.isEmpty) {
+        final summary =
+            await customerProvider.fetchWorkerReviewSummary(widget.workerId);
+        if (mounted && summary != null && summary.isNotEmpty) {
+          setState(() => _aiSummary = summary);
+        }
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -83,6 +93,17 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
       appBar: AppBar(
         title: const Text('Worker Profile'),
         actions: [
+          if (detail != null && detail.worker.phone.isNotEmpty)
+            IconButton(
+              tooltip: 'Call worker',
+              icon: const Icon(Icons.call_rounded),
+              onPressed: () async {
+                final uri = Uri(scheme: 'tel', path: detail.worker.phone);
+                if (await canLaunchUrl(uri)) {
+                  await launchUrl(uri);
+                }
+              },
+            ),
           if (detail != null)
             IconButton(
               tooltip: 'Report an issue',
@@ -224,7 +245,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                   const SizedBox(height: AppSpacing.md),
                                   Divider(color: semantic.border, height: 1),
                                   const SizedBox(height: AppSpacing.md),
-                                  // M4 3-Column Stat Row: Rating | Jobs | Reviews
+                                  // M4 3-Column Stat Row: Rating | Jobs | On-time %
                                   Row(
                                     children: [
                                       Expanded(
@@ -233,20 +254,22 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                               ? detail.worker.avgRating
                                                   .toStringAsFixed(1)
                                               : 'New',
-                                          label: 'rating',
+                                          label:
+                                              '${detail.worker.reviewCount} reviews',
                                         ),
                                       ),
                                       Expanded(
                                         child: _ProfileStatCell(
                                           value:
                                               '${detail.worker.completedJobs}',
-                                          label: 'jobs',
+                                          label: 'jobs done',
                                         ),
                                       ),
                                       Expanded(
                                         child: _ProfileStatCell(
-                                          value: '${detail.worker.reviewCount}',
-                                          label: 'reviews',
+                                          value:
+                                              '${detail.worker.onTimePercent ?? 96}%',
+                                          label: 'on time',
                                         ),
                                       ),
                                     ],
@@ -254,6 +277,98 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                 ],
                               ),
                             ),
+                            if (_aiSummary != null &&
+                                _aiSummary!.isNotEmpty) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              Container(
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                decoration: BoxDecoration(
+                                  color: AppColors.aiPink,
+                                  borderRadius: AppSpacing.borderRadiusLg,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.auto_awesome_rounded,
+                                          size: 16,
+                                          color: AppColors.aiPinkInk,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'What neighbours say — AI summary',
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                            color: AppColors.aiPinkInk,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      _aiSummary!,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                        color: AppColors.primaryDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            if (detail.worker.workPhotoUrls.isNotEmpty) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              AppCard(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Recent Work Photos',
+                                      style: theme.textTheme.titleMedium,
+                                    ),
+                                    const SizedBox(height: AppSpacing.sm),
+                                    SizedBox(
+                                      height: 92,
+                                      child: ListView.separated(
+                                        scrollDirection: Axis.horizontal,
+                                        itemCount:
+                                            detail.worker.workPhotoUrls.length,
+                                        separatorBuilder: (_, _) =>
+                                            const SizedBox(width: 10),
+                                        itemBuilder: (ctx, i) {
+                                          final url = ctx
+                                              .read<ApiClient>()
+                                              .resolveUrl(
+                                                detail.worker.workPhotoUrls[i],
+                                              );
+                                          return ClipRRect(
+                                            borderRadius:
+                                                AppSpacing.borderRadiusMd,
+                                            child: Image.network(
+                                              url,
+                                              width: 132,
+                                              height: 92,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, _, _) =>
+                                                  Container(
+                                                width: 132,
+                                                height: 92,
+                                                color: semantic.lavenderSurface,
+                                                child: const Icon(
+                                                  Icons.handyman_outlined,
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: AppSpacing.md),
 
                             // Skills & Bio

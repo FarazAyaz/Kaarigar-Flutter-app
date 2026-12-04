@@ -1,19 +1,25 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/router/app_routes.dart';
+import '../../../core/services/polling_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/feedback_helpers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/providers/booking_provider.dart';
+import '../../chat/screens/chat_screen.dart';
 import '../../feedback/providers/feedback_provider.dart';
 import '../../feedback/widgets/complaint_bottom_sheet.dart';
 import '../../feedback/widgets/review_bottom_sheet.dart';
 
-/// M6-style Booking Status Tracker (Pending -> Accepted -> Completed, or Declined with reason).
-/// Live GPS map is out of scope per proposal; focuses on clear status stepper & actions.
+/// M6 & CM7 — Live Polled Booking Status Tracker (5-step stepper, ETA pill,
+/// 4-digit Start Code card, Call & Chat buttons, and CM7 Cancel reason sheet).
 class BookingTrackerScreen extends StatefulWidget {
   const BookingTrackerScreen({super.key, required this.booking});
 
@@ -25,14 +31,49 @@ class BookingTrackerScreen extends StatefulWidget {
 
 class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
   late BookingModel _booking;
+  late final PollingService _poller;
 
   static final _dateFormat = DateFormat('EEE, dd MMM yyyy · hh:mm a');
   static final _rateFormat = NumberFormat('#,##0', 'en_US');
+
+  static const _cancelReasons = [
+    'Found another worker',
+    'Worker taking too long',
+    'Price too high',
+    'Changed my mind / problem fixed',
+  ];
 
   @override
   void initState() {
     super.initState();
     _booking = widget.booking;
+    _poller = PollingService(
+      baseInterval: const Duration(seconds: 4),
+      onPoll: _refreshBooking,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_refreshBooking());
+      if (_booking.isActive) {
+        _poller.start();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _poller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshBooking() async {
+    if (!mounted) return;
+    final fresh =
+        await context.read<BookingProvider>().fetchBookingById(_booking.id);
+    if (!mounted || fresh == null) return;
+    setState(() => _booking = fresh);
+    if (!fresh.isActive) {
+      _poller.stop();
+    }
   }
 
   int get _stepIndex => switch (_booking.status) {
@@ -50,7 +91,9 @@ class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
   String get _headline => switch (_booking.status) {
         BookingStatus.pending => 'Waiting for ${_booking.workerName}',
         BookingStatus.accepted => '${_booking.workerName} accepted your request',
-        BookingStatus.onTheWay => '${_booking.workerName} is on the way',
+        BookingStatus.onTheWay => _booking.etaMinutes != null
+            ? '${_booking.workerName} is ~${_booking.etaMinutes} min away'
+            : '${_booking.workerName} is on the way',
         BookingStatus.inProgress => 'Work is in progress',
         BookingStatus.completed => 'Job completed!',
         BookingStatus.declined => 'Request declined',
@@ -58,35 +101,108 @@ class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
         BookingStatus.expired => 'Request expired',
       };
 
-  Future<void> _handleCancel() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cancel Booking?'),
-        content: const Text(
-          'Cancel this pending request? You can book another verified Kaarigar anytime.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep Request'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Cancel Booking'),
-          ),
-        ],
+  bool get _canCancel =>
+      _booking.status == BookingStatus.pending ||
+      _booking.status == BookingStatus.accepted ||
+      _booking.status == BookingStatus.onTheWay;
+
+  bool get _showStartCode =>
+      (_booking.status == BookingStatus.accepted ||
+          _booking.status == BookingStatus.onTheWay) &&
+      _booking.startCode != null &&
+      _booking.startCode!.isNotEmpty;
+
+  Future<void> _callWorker() async {
+    final phone = _booking.workerPhone.trim();
+    if (phone.isEmpty) {
+      showAppSnackBar(
+        context,
+        message: 'Phone number not available.',
+        type: AppSnackBarType.info,
+      );
+      return;
+    }
+    final uri = Uri(scheme: 'tel', path: phone);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else if (mounted) {
+      showAppSnackBar(
+        context,
+        message: 'Call $phone',
+        type: AppSnackBarType.info,
+      );
+    }
+  }
+
+  void _openChat() {
+    Navigator.of(context).pushNamed(
+      AppRoutes.bookingChat,
+      arguments: ChatScreenArgs(
+        bookingId: _booking.id,
+        counterpartName: _booking.workerName,
+        counterpartPhone: _booking.workerPhone,
+        initialRate: _booking.effectivePrice,
       ),
     );
-    if (confirmed != true || !mounted) return;
+  }
+
+  /// CM7 — Cancel Booking Sheet with reason chips
+  Future<void> _handleCancel() async {
+    String selectedReason = _cancelReasons.first;
+    final reason = await showAppBottomSheet<String>(
+      context,
+      title: 'Cancel Booking?',
+      subtitle: 'Tell us why so we can improve Kaarigar',
+      child: StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _cancelReasons.map((r) {
+                  final sel = selectedReason == r;
+                  return ChoiceChip(
+                    label: Text(r),
+                    selected: sel,
+                    selectedColor: AppColors.primary,
+                    labelStyle: TextStyle(
+                      color: sel
+                          ? Colors.white
+                          : ctx.semanticColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    onSelected: (_) => setSheetState(() => selectedReason = r),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AppButton(
+                label: 'Confirm Cancel',
+                icon: Icons.close_rounded,
+                onPressed: () => Navigator.of(ctx).pop(selectedReason),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              AppButton(
+                label: 'Keep Request',
+                variant: AppButtonVariant.outline,
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (reason == null || !mounted) return;
 
     final updated = await context
         .read<BookingProvider>()
-        .cancelCustomerBooking(_booking.id);
+        .cancelCustomerBooking(_booking.id, reason: reason);
     if (!mounted) return;
     if (updated != null) {
       setState(() => _booking = updated);
+      _poller.stop();
       showAppSnackBar(
         context,
         message: 'Booking cancelled.',
@@ -107,16 +223,8 @@ class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
       ),
     );
     if (submitted == true && mounted) {
-      await context.read<BookingProvider>().loadCustomerBookings();
+      await _refreshBooking();
       if (!mounted) return;
-      final refreshed = context
-          .read<BookingProvider>()
-          .customerBookings
-          .where((b) => b.id == _booking.id)
-          .firstOrNull;
-      if (refreshed != null) {
-        setState(() => _booking = refreshed);
-      }
       showAppSnackBar(
         context,
         message: 'Thank you! Your verified review has been published.',
@@ -165,6 +273,11 @@ class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
         title: const Text('Booking Status'),
         actions: [
           IconButton(
+            tooltip: 'Chat with worker',
+            icon: const Icon(Icons.chat_bubble_outline_rounded),
+            onPressed: _openChat,
+          ),
+          IconButton(
             tooltip: 'Report an issue',
             icon: const Icon(Icons.flag_outlined),
             onPressed: _openComplaint,
@@ -172,19 +285,12 @@ class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () async {
-          await bookingProvider.loadCustomerBookings();
-          if (!mounted) return;
-          final refreshed = bookingProvider.customerBookings
-              .where((b) => b.id == _booking.id)
-              .firstOrNull;
-          if (refreshed != null) setState(() => _booking = refreshed);
-        },
+        onRefresh: _refreshBooking,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
           children: [
-            // M6 Status Header + Horizontal Progress Stepper
+            // M6 Status Header + 5-step Progress Stepper
             AppCard(
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
@@ -202,15 +308,51 @@ class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
                       StatusPill(status: _booking.status),
                     ],
                   ),
+                  if (_booking.status == BookingStatus.onTheWay &&
+                      _booking.etaMinutes != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentSoftLight,
+                        borderRadius: AppSpacing.borderRadiusPill,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.directions_bike_rounded,
+                            size: 16,
+                            color: AppColors.accentDark,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Arriving in ~${_booking.etaMinutes} min',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: AppColors.accentDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   ProgressStepper(
-                    steps: const ['Pending', 'Accepted', 'Completed'],
+                    steps: const [
+                      'Requested',
+                      'Accepted',
+                      'On way',
+                      'Working',
+                      'Done',
+                    ],
                     currentIndex: _stepIndex,
-                    isDeclined: _booking.status == BookingStatus.declined,
+                    isDeclined: _booking.isCancelledOrClosed,
                   ),
-                  if (_booking.status == BookingStatus.declined &&
-                      _booking.declineReason != null &&
-                      _booking.declineReason!.trim().isNotEmpty) ...[
+                  if (_booking.isCancelledOrClosed &&
+                      (_booking.declineReason ?? _booking.cancelReason) != null) ...[
                     const SizedBox(height: AppSpacing.md),
                     Container(
                       width: double.infinity,
@@ -233,7 +375,7 @@ class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
                           const SizedBox(width: AppSpacing.xs),
                           Expanded(
                             child: Text(
-                              'Reason: ${_booking.declineReason}',
+                              'Reason: ${_booking.declineReason ?? _booking.cancelReason}',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: AppColors.error,
                                 fontWeight: FontWeight.w600,
@@ -247,60 +389,178 @@ class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
 
-            // Worker Summary Card (M6)
-            AppCard(
-              backgroundColor: semantic.creamCard,
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 26,
-                    backgroundColor: AppColors.avatarBg,
-                    child: Text(
-                      initials,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: AppColors.avatarText,
-                        fontWeight: FontWeight.w800,
+            // M6 Big 4-Digit Start Code Card (shown when Accepted / On the way)
+            if (_showStartCode) ...[
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: AppSpacing.borderRadiusLg,
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.verified_user_outlined,
+                          color: AppColors.accent,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'JOB START CODE',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: AppColors.accent,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: _booking.startCode!.split('').map((digit) {
+                        return Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 5),
+                          width: 48,
+                          height: 54,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            borderRadius: AppSpacing.borderRadiusSm,
+                            border: Border.all(
+                              color: AppColors.accent.withValues(alpha: 0.55),
+                            ),
+                          ),
+                          child: Text(
+                            digit,
+                            style: theme.textTheme.headlineLarge?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Share this 4-digit code with ${_booking.workerName} when they arrive to begin work.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.white70,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm + 2),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: () {
+                        Clipboard.setData(
+                          ClipboardData(text: _booking.startCode!),
+                        );
+                        showAppSnackBar(
+                          context,
+                          message: 'Start code copied',
+                          type: AppSnackBarType.info,
+                        );
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.accent,
+                      ),
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: const Text('Copy code'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            const SizedBox(height: AppSpacing.md),
+
+            // Worker Summary Card + Call & Chat buttons
+            AppCard(
+              backgroundColor: semantic.creamCard,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 26,
+                        backgroundColor: AppColors.avatarBg,
+                        child: Text(
+                          initials,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: AppColors.avatarText,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm + 2),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Flexible(
-                              child: Text(
-                                _booking.workerName,
-                                style: theme.textTheme.titleMedium,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    _booking.workerName,
+                                    style: theme.textTheme.titleMedium,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (_booking.isWorkerVerified) ...[
+                                  const SizedBox(width: 5),
+                                  const VerifiedBadge(compact: true),
+                                ],
+                              ],
                             ),
-                            if (_booking.isWorkerVerified) ...[
-                              const SizedBox(width: 5),
-                              const VerifiedBadge(compact: true),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${_booking.category.label} · Rs ${_rateFormat.format(_booking.effectivePrice)} cash',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            if (_booking.workerPhone.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                _booking.workerPhone,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: AppColors.primary,
+                                ),
+                              ),
                             ],
                           ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${_booking.category.label} · Rs ${_rateFormat.format(_booking.workerRate)} cash',
-                          style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _callWorker,
+                          icon: const Icon(Icons.call_rounded, size: 18),
+                          label: const Text('Call'),
                         ),
-                        if (_booking.workerPhone.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            _booking.workerPhone,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: AppColors.primary,
-                            ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: _openChat,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
                           ),
-                        ],
-                      ],
-                    ),
+                          icon: const Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 18,
+                          ),
+                          label: const Text('Chat & Price'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -331,12 +591,21 @@ class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
                     label: 'Scheduled',
                     value: _dateFormat.format(_booking.scheduledDate.toLocal()),
                   ),
+                  if (_booking.priceMin != null && _booking.priceMax != null) ...[
+                    const SizedBox(height: AppSpacing.xs + 2),
+                    _InfoRow(
+                      icon: Icons.auto_awesome_rounded,
+                      label: 'Fair range',
+                      value:
+                          'Rs ${_rateFormat.format(_booking.priceMin)} – ${_rateFormat.format(_booking.priceMax)}',
+                    ),
+                  ],
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
 
-            if (_booking.status == BookingStatus.pending)
+            if (_canCancel)
               AppButton(
                 label: 'Cancel Booking',
                 icon: Icons.close_rounded,

@@ -4,10 +4,12 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/widgets/inline_error_banner.dart';
+import '../../chat/widgets/voice_record_sheet.dart';
 import '../providers/feedback_provider.dart';
 
-/// M7-style Review Form with big 5-star rating, quick tag chips that append to comment,
-/// comment field, and Navy Submit Review button.
+/// M7 & CM8 — Review Form with overall 5-star rating, 4 aspect ratings
+/// (Quality, On time, Fair price, Behaviour), quick tags, optional voice review,
+/// comment field, and CM8 confirmation state.
 class ReviewFormSheetContent extends StatefulWidget {
   const ReviewFormSheetContent({
     super.key,
@@ -27,6 +29,11 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
   final _commentController = TextEditingController();
   final Set<String> _selectedTags = {};
   int _rating = 5;
+  int _quality = 5;
+  int _punctuality = 5;
+  int _fairPrice = 5;
+  int _behaviour = 5;
+  RecordedVoiceNote? _voiceNote;
 
   static const _ratingLabels = {
     1: 'Poor',
@@ -66,6 +73,13 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
     });
   }
 
+  Future<void> _recordVoiceReview() async {
+    final recorded = await VoiceRecordSheet.show(context);
+    if (recorded != null && mounted) {
+      setState(() => _voiceNote = recorded);
+    }
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
@@ -75,6 +89,13 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
       bookingId: widget.bookingId,
       rating: _rating,
       comment: _commentController.text,
+      qualityRating: _quality,
+      punctualityRating: _punctuality,
+      priceRating: _fairPrice,
+      behaviourRating: _behaviour,
+      tags: _selectedTags.toList(),
+      voiceBytes: _voiceNote?.bytes,
+      voiceFileName: _voiceNote?.fileName,
     );
 
     if (!mounted) return;
@@ -153,6 +174,38 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
+          // M7 4 Aspect Ratings
+          Text('Rate by aspect', style: theme.textTheme.labelLarge),
+          const SizedBox(height: AppSpacing.xs),
+          _AspectRow(
+            label: 'Quality',
+            value: _quality,
+            onChanged: feedback.isSubmitting
+                ? null
+                : (v) => setState(() => _quality = v),
+          ),
+          _AspectRow(
+            label: 'On time',
+            value: _punctuality,
+            onChanged: feedback.isSubmitting
+                ? null
+                : (v) => setState(() => _punctuality = v),
+          ),
+          _AspectRow(
+            label: 'Fair price',
+            value: _fairPrice,
+            onChanged: feedback.isSubmitting
+                ? null
+                : (v) => setState(() => _fairPrice = v),
+          ),
+          _AspectRow(
+            label: 'Behaviour',
+            value: _behaviour,
+            onChanged: feedback.isSubmitting
+                ? null
+                : (v) => setState(() => _behaviour = v),
+          ),
+          const SizedBox(height: AppSpacing.sm),
           // M7 Quick Tag Chips ("What stood out?")
           Text('What stood out?', style: theme.textTheme.labelLarge),
           const SizedBox(height: AppSpacing.xs),
@@ -177,6 +230,21 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
             }).toList(),
           ),
           const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            onPressed: feedback.isSubmitting ? null : _recordVoiceReview,
+            icon: Icon(
+              _voiceNote != null
+                  ? Icons.check_circle_rounded
+                  : Icons.mic_none_rounded,
+              color: _voiceNote != null ? semantic.success : null,
+            ),
+            label: Text(
+              _voiceNote != null
+                  ? 'Voice review attached (${_voiceNote!.durationSec}s) — tap to re-record'
+                  : 'Add optional voice review (Urdu / English)',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
           AppTextField(
             label: 'Your Review',
             hint: 'Share punctuality, cleanliness, and quality of work...',
@@ -196,6 +264,57 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
             icon: Icons.check_rounded,
             isLoading: feedback.isSubmitting,
             onPressed: feedback.isSubmitting ? null : _submit,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AspectRow extends StatelessWidget {
+  const _AspectRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final int value;
+  final ValueChanged<int>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 92,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: List.generate(5, (i) {
+                final star = i + 1;
+                return InkWell(
+                  onTap: onChanged == null ? null : () => onChanged!(star),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Icon(
+                      star <= value
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      size: 22,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                );
+              }),
+            ),
           ),
         ],
       ),
