@@ -10,3 +10,9 @@ Assumptions & environment notes:
 - Added additive migration `20261205005500_v3_core_schema` extending `Category` (6 trades), `BookingStatus` (8 states), `WorkerProfile`, `Booking`, `Review`, and adding `PriceOffer`, `Message`, `ReviewFlag`, `AiCache`, and `src/utils/areaGeo.js` Haversine utility.
 - Updated idempotent `prisma/seed.js` with 5 customers, 12 workers (2 per trade across all 6 trades), local PNG seed images in `uploads/seed/`, multi-aspect reviews, and 1 open `ReviewFlag`.
 - Updated Flutter `ServiceCategory` (6 trades with Urdu labels & pastel tints), `BookingStatus` (8 states), `BookingUrgency`, `AppColors` (AI pink `#FDE7EF`), `StatusPill`, and `SkillsSelector`.
+
+
+## Phase 2: Booking engine (API)
+- Implemented full v3 booking lifecycle (`accept` with `FOR UPDATE` double-booking lock & 4-digit `startCode`, `decline` with reason codes, `on-the-way` with ETA, `start` with 5-attempt lockout, `complete` updating `jobsCompleted`/`onTimePercent`, `cancel` freeing worker) plus price offers (`/bookings/:id/offers`, `/offers/:id`) and 5s stale-request expiry timer.
+- Added `GET/PATCH /workers/me/availability` with unverified/suspended/active-job guards and extended `GET /workers` with `availableNow`, `fromArea`, Haversine `distanceKm`/`etaMinutes`, and `sort=distance|rating|price`.
+- Verified live API with `kaarigar-api/tests/phase2_booking_engine.test.js` (4/4 passing) and `flutter analyze` (0 issues).

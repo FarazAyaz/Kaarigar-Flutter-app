@@ -1,13 +1,22 @@
+const { BookingStatus } = require('@prisma/client');
 const prisma = require('../utils/prisma');
 const AppError = require('../utils/AppError');
+const { calculateAreaDistanceKm, estimateEtaMinutes } = require('../utils/areaGeo');
+
+const ACTIVE_JOB_STATUSES = [
+  BookingStatus.accepted,
+  BookingStatus.on_the_way,
+  BookingStatus.in_progress,
+];
 
 function computeRatingStats(reviews) {
-  const reviewCount = reviews.length;
+  const visible = reviews.filter((r) => !r.isHidden);
+  const reviewCount = visible.length;
   const avgRating =
     reviewCount > 0
       ? Number(
           (
-            reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
+            visible.reduce((sum, r) => sum + r.rating, 0) / reviewCount
           ).toFixed(1)
         )
       : 0;
@@ -18,8 +27,11 @@ async function listWorkers(filters = {}) {
   const {
     category,
     area,
+    fromArea,
     q,
     verified,
+    availableNow,
+    maxDistanceKm,
     minRating,
     maxRate,
     sort,
@@ -27,10 +39,14 @@ async function listWorkers(filters = {}) {
     limit = 10,
   } = filters;
 
-  const where = {};
+  const where = { isSuspended: false };
   if (category) where.category = category;
   if (typeof verified === 'boolean') where.isVerified = verified;
-  if (area) {
+  if (availableNow === true) {
+    where.isAvailable = true;
+    where.isVerified = true;
+  }
+  if (area && !maxDistanceKm) {
     where.area = { contains: area, mode: 'insensitive' };
   }
   if (typeof maxRate === 'number') {
@@ -48,28 +64,57 @@ async function listWorkers(filters = {}) {
         },
       },
       reviews: {
-        select: { rating: true },
+        select: { rating: true, isHidden: true },
       },
       bookings: {
-        where: { status: 'completed' },
-        select: { id: true },
+        where: {
+          status: { in: [...ACTIVE_JOB_STATUSES, BookingStatus.completed] },
+        },
+        select: { id: true, status: true },
       },
     },
   });
 
+  const referenceArea = fromArea || area || 'G-10';
   const queryLower = q ? q.toLowerCase() : null;
 
   let enriched = records.map((item) => {
     const { avgRating, reviewCount } = computeRatingStats(item.reviews);
-    const completedJobs = item.bookings.length;
+    const hasActiveJob = item.bookings.some((b) =>
+      ACTIVE_JOB_STATUSES.includes(b.status)
+    );
+    const completedInDb = item.bookings.filter(
+      (b) => b.status === BookingStatus.completed
+    ).length;
+    const jobsCompleted = Math.max(item.jobsCompleted || 0, completedInDb);
+    const effectiveAvailable = Boolean(item.isAvailable && !hasActiveJob && item.isVerified);
+    const distanceKm = calculateAreaDistanceKm(referenceArea, item.area);
+    const etaMinutes = estimateEtaMinutes(distanceKm);
+
     const { reviews: _reviews, bookings: _bookings, ...profile } = item;
     return {
       ...profile,
+      isAvailable: effectiveAvailable,
+      hasActiveJob,
+      startingPrice: profile.rate,
       avgRating,
       reviewCount,
-      completedJobs,
+      completedJobs: jobsCompleted,
+      jobsCompleted,
+      distanceKm,
+      etaMinutes,
     };
   });
+
+  if (availableNow === true) {
+    enriched = enriched.filter((w) => w.isAvailable);
+  }
+
+  if (typeof maxDistanceKm === 'number') {
+    enriched = enriched.filter(
+      (w) => w.distanceKm !== null && w.distanceKm <= maxDistanceKm
+    );
+  }
 
   if (queryLower) {
     enriched = enriched.filter((w) => {
@@ -88,7 +133,12 @@ async function listWorkers(filters = {}) {
   }
 
   enriched.sort((a, b) => {
-    if (sort === 'rate') {
+    if (sort === 'distance') {
+      const da = a.distanceKm ?? 999;
+      const db = b.distanceKm ?? 999;
+      return da - db || b.avgRating - a.avgRating;
+    }
+    if (sort === 'price' || sort === 'rate') {
       return a.rate - b.rate || b.avgRating - a.avgRating;
     }
     if (sort === 'rate_desc') {
@@ -98,12 +148,13 @@ async function listWorkers(filters = {}) {
       return (
         b.avgRating - a.avgRating ||
         b.reviewCount - a.reviewCount ||
+        Number(b.isAvailable) - Number(a.isAvailable) ||
         Number(b.isVerified) - Number(a.isVerified) ||
         a.rate - b.rate
       );
     }
-    // Default marketplace ordering: verified first, then top-rated, then review count.
     return (
+      Number(b.isAvailable) - Number(a.isAvailable) ||
       Number(b.isVerified) - Number(a.isVerified) ||
       b.avgRating - a.avgRating ||
       b.reviewCount - a.reviewCount ||
@@ -128,7 +179,7 @@ async function listWorkers(filters = {}) {
   };
 }
 
-async function getWorkerById(id) {
+async function getWorkerById(id, { fromArea } = {}) {
   const profile = await prisma.workerProfile.findUnique({
     where: { id },
     include: {
@@ -141,6 +192,7 @@ async function getWorkerById(id) {
         },
       },
       reviews: {
+        where: { isHidden: false },
         orderBy: { createdAt: 'desc' },
         include: {
           customer: {
@@ -152,8 +204,10 @@ async function getWorkerById(id) {
         },
       },
       bookings: {
-        where: { status: 'completed' },
-        select: { id: true },
+        where: {
+          status: { in: [...ACTIVE_JOB_STATUSES, BookingStatus.completed] },
+        },
+        select: { id: true, status: true },
       },
     },
   });
@@ -163,13 +217,27 @@ async function getWorkerById(id) {
   }
 
   const { avgRating, reviewCount } = computeRatingStats(profile.reviews);
-  const completedJobs = profile.bookings.length;
+  const hasActiveJob = profile.bookings.some((b) =>
+    ACTIVE_JOB_STATUSES.includes(b.status)
+  );
+  const completedInDb = profile.bookings.filter(
+    (b) => b.status === BookingStatus.completed
+  ).length;
+  const jobsCompleted = Math.max(profile.jobsCompleted || 0, completedInDb);
+  const distanceKm = calculateAreaDistanceKm(fromArea || 'G-10', profile.area);
   const { bookings: _bookings, ...rest } = profile;
+
   return {
     ...rest,
+    isAvailable: Boolean(profile.isAvailable && !hasActiveJob && profile.isVerified && !profile.isSuspended),
+    hasActiveJob,
+    startingPrice: profile.rate,
     avgRating,
     reviewCount,
-    completedJobs,
+    completedJobs: jobsCompleted,
+    jobsCompleted,
+    distanceKm,
+    etaMinutes: estimateEtaMinutes(distanceKm),
   };
 }
 
@@ -184,11 +252,17 @@ async function getMyProfile(userId) {
           email: true,
           phone: true,
           role: true,
+          languagePref: true,
           createdAt: true,
         },
       },
       reviews: {
-        select: { rating: true },
+        where: { isHidden: false },
+        select: { rating: true, isHidden: true },
+      },
+      bookings: {
+        where: { status: { in: ACTIVE_JOB_STATUSES } },
+        select: { id: true, status: true },
       },
       verificationRequests: {
         orderBy: { createdAt: 'desc' },
@@ -204,15 +278,16 @@ async function getMyProfile(userId) {
     },
   });
 
-  if (!profile) {
-    return null;
-  }
+  if (!profile) return null;
 
   const { avgRating, reviewCount } = computeRatingStats(profile.reviews);
+  const activeBooking = profile.bookings[0] || null;
+  const { reviews: _reviews, bookings: _bookings, verificationRequests, ...rest } = profile;
 
-  const { reviews: _reviews, verificationRequests, ...rest } = profile;
   return {
     ...rest,
+    hasActiveJob: Boolean(activeBooking),
+    activeBookingId: activeBooking?.id || null,
     reviewCount,
     ratingAverage: avgRating,
     avgRating,
@@ -221,9 +296,25 @@ async function getMyProfile(userId) {
 }
 
 async function upsertMyProfile(userId, payload) {
-  const { category, skills, rate, area, bio } = payload;
+  const {
+    category,
+    skills,
+    rate,
+    area,
+    bio,
+    experienceYears,
+    profilePhotoUrl,
+    workPhotoUrls,
+    languagePref,
+  } = payload;
 
-  // isVerified is strictly controlled by admin approval.
+  const optionalUpdate = {
+    ...(experienceYears !== undefined ? { experienceYears } : {}),
+    ...(profilePhotoUrl !== undefined ? { profilePhotoUrl } : {}),
+    ...(workPhotoUrls !== undefined ? { workPhotoUrls } : {}),
+    ...(languagePref !== undefined ? { languagePref } : {}),
+  };
+
   const profile = await prisma.workerProfile.upsert({
     where: { userId },
     create: {
@@ -234,6 +325,8 @@ async function upsertMyProfile(userId, payload) {
       area,
       bio: bio || '',
       isVerified: false,
+      isAvailable: false,
+      ...optionalUpdate,
     },
     update: {
       category,
@@ -241,6 +334,7 @@ async function upsertMyProfile(userId, payload) {
       rate,
       area,
       bio: bio || '',
+      ...optionalUpdate,
     },
     include: {
       user: {
@@ -256,7 +350,91 @@ async function upsertMyProfile(userId, payload) {
     },
   });
 
+  if (languagePref) {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { languagePref },
+    });
+  }
+
   return profile;
+}
+
+async function getMyAvailability(userId) {
+  const profile = await prisma.workerProfile.findUnique({
+    where: { userId },
+    select: {
+      id: true,
+      isAvailable: true,
+      isVerified: true,
+      isSuspended: true,
+      bookings: {
+        where: { status: { in: ACTIVE_JOB_STATUSES } },
+        select: { id: true, status: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!profile) {
+    throw new AppError('Please complete your worker profile first.', 404);
+  }
+
+  const activeJob = profile.bookings[0] || null;
+  return {
+    isAvailable: Boolean(profile.isAvailable && !activeJob && profile.isVerified && !profile.isSuspended),
+    isVerified: profile.isVerified,
+    isSuspended: profile.isSuspended,
+    hasActiveJob: Boolean(activeJob),
+    activeBookingId: activeJob?.id || null,
+  };
+}
+
+async function setMyAvailability(userId, isAvailable) {
+  const profile = await prisma.workerProfile.findUnique({
+    where: { userId },
+    select: {
+      id: true,
+      isVerified: true,
+      isSuspended: true,
+      bookings: {
+        where: { status: { in: ACTIVE_JOB_STATUSES } },
+        select: { id: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!profile) {
+    throw new AppError('Please complete your worker profile first.', 404);
+  }
+
+  if (isAvailable) {
+    if (profile.isSuspended) {
+      throw new AppError('Your account is suspended and cannot go available.', 403);
+    }
+    if (!profile.isVerified) {
+      throw new AppError(
+        'Only verified workers can switch to Available. Please complete admin verification first.',
+        400
+      );
+    }
+    if (profile.bookings.length > 0) {
+      throw new AppError(
+        'You have an active job in progress. Finish it before going Available again.',
+        409,
+        undefined,
+        { code: 'ACTIVE_JOB_EXISTS' }
+      );
+    }
+  }
+
+  await prisma.workerProfile.update({
+    where: { id: profile.id },
+    data: { isAvailable },
+  });
+
+  return getMyAvailability(userId);
 }
 
 module.exports = {
@@ -264,4 +442,6 @@ module.exports = {
   getWorkerById,
   getMyProfile,
   upsertMyProfile,
+  getMyAvailability,
+  setMyAvailability,
 };

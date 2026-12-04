@@ -17,6 +17,12 @@ function errorHandler(err, _req, res, _next) {
       success: false,
       message: err.message,
     };
+    if (err.code) {
+      payload.code = err.code;
+    }
+    if (err.data !== undefined) {
+      payload.data = err.data;
+    }
     if (err.errors && err.errors.length > 0) {
       payload.errors = err.errors;
     }

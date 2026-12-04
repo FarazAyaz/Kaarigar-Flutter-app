@@ -557,3 +557,23 @@ Parses a customer's spoken English, Urdu, or Roman-Urdu home-service request int
   }
   ```
 - **Low-Confidence Handling**: When `confidence < 0.65` or neither `category` nor `area` can be determined, returns `lowConfidence: true` and a clarifying `replyText` so the app highlights editable review fields before applying.
+
+
+---
+
+## Phase 2 (v3) — Booking Engine, Availability, Start Code & Price Offers
+
+- `GET /workers` — Extended query params: `availableNow=true|false`, `fromArea`, `maxDistanceKm`, `minRating`, `category` (6 trades: `electrician|plumber|ac|carpenter|mechanic|painter`), `sort=distance|rating|price|rate`. Returns `distanceKm`, `etaMinutes`, `startingPrice`, `isAvailable`, `jobsCompleted`, `onTimePercent`, `experienceYears`, `trustScore`, `aiReviewSummary`, `profilePhotoUrl`, `workPhotoUrls`.
+- `GET /workers/me/availability` — Worker availability & active job status.
+- `PATCH /workers/me/availability` — Toggle `{ isAvailable: boolean }` (blocked if unverified `400`, suspended `403`, or active job `409`).
+- `POST /bookings` — Extended with `urgency (now|today|scheduled)`, `priceMin`, `priceMax`, `photoUrls[]`, `voiceNoteUrl`, `voiceTranscript`, `aiDiagnosis`. Returns `409` with `code: "WORKER_BUSY"` and `data.alternatives[]` when the worker is unavailable or busy. Sets `requestExpiresAt` (+45s for `now`, +10min otherwise).
+- `GET /bookings/me?tab=active|past|cancelled` — Customer bookings by tab.
+- `GET /bookings/incoming?onlyPending=true` — Worker incoming bookings (auto-expires stale pending requests).
+- `GET /bookings/:id` — Single booking detail; strips `startCode` for workers.
+- `PATCH /bookings/:id/accept` — Atomic transaction (`FOR UPDATE` row lock) preventing double-booking, generates 4-digit `startCode`, sets `worker.isAvailable = false`.
+- `PATCH /bookings/:id/decline` — Body `{ declineReasonCode: too_far|busy|wrong_trade|price_low|other, declineReason? }`. Never penalizes rating/trust score.
+- `PATCH /bookings/:id/on-the-way` — Body `{ etaMinutes? }`. Transitions `accepted -> on_the_way`.
+- `POST /bookings/:id/start` — Body `{ code: "1234" }`. Verifies 4-digit start code (max 5 failed attempts -> `429 START_CODE_LOCKED`), transitions `accepted|on_the_way -> in_progress`.
+- `PATCH /bookings/:id/complete` — Body `{ cashReceived?, completionPhotoUrl? }`. Transitions `in_progress -> completed`, increments `jobsCompleted`, updates `onTimePercent`.
+- `PATCH /bookings/:id/cancel` — Customer cancel in `pending|accepted|on_the_way`, freeing worker if no other active job.
+- `POST /bookings/:id/offers` & `PATCH /offers/:id` — Create/accept/reject/counter price offers; auto-creates `ReviewFlag` when offer is >40% above fair max.

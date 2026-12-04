@@ -8,8 +8,23 @@ async function listWorkers(req, res) {
 }
 
 async function getWorkerById(req, res) {
-  const worker = await workerService.getWorkerById(req.params.id);
+  const fromArea =
+    typeof req.query.fromArea === 'string' ? req.query.fromArea : undefined;
+  const worker = await workerService.getWorkerById(req.params.id, { fromArea });
   return sendSuccess(res, { worker }, 200);
+}
+
+async function getMyAvailability(req, res) {
+  const availability = await workerService.getMyAvailability(req.user.id);
+  return sendSuccess(res, availability, 200);
+}
+
+async function updateMyAvailability(req, res) {
+  const availability = await workerService.setMyAvailability(
+    req.user.id,
+    req.body.isAvailable
+  );
+  return sendSuccess(res, availability, 200);
 }
 
 async function getMyProfile(req, res) {
@@ -40,4 +55,6 @@ module.exports = {
   getWorkerById,
   getMyProfile,
   upsertMyProfile,
+  getMyAvailability,
+  updateMyAvailability,
 };

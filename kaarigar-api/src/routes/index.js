@@ -8,6 +8,7 @@ const bookingRoutes = require('./booking.routes');
 const reviewRoutes = require('./review.routes');
 const complaintRoutes = require('./complaint.routes');
 const agentRoutes = require('./agent.routes');
+const offerRoutes = require('./offer.routes');
 
 const router = express.Router();
 
@@ -16,6 +17,7 @@ router.use('/auth', authRoutes);
 router.use('/workers', workerRoutes);
 router.use('/verification', verificationRoutes);
 router.use('/bookings', bookingRoutes);
+router.use('/offers', offerRoutes);
 router.use('/reviews', reviewRoutes);
 router.use('/complaints', complaintRoutes);
 router.use('/admin', adminRoutes);

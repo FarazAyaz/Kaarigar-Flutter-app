@@ -7,6 +7,12 @@ const {
   createBookingSchema,
   listBookingsQuerySchema,
   updateBookingStatusSchema,
+  declineBookingSchema,
+  onTheWaySchema,
+  startBookingSchema,
+  completeBookingSchema,
+  cancelBookingSchema,
+  createOfferSchema,
 } = require('../validators/booking.validator');
 
 const router = express.Router();
@@ -35,19 +41,64 @@ router.get(
   bookingController.getIncomingBookings
 );
 
-router.get(
-  '/:id',
+router.get('/:id', authenticate, bookingController.getBookingById);
+
+router.patch(
+  '/:id/accept',
   authenticate,
-  bookingController.getBookingById
+  authorize(Role.worker),
+  bookingController.acceptBooking
+);
+
+router.patch(
+  '/:id/decline',
+  authenticate,
+  authorize(Role.worker),
+  validate(declineBookingSchema),
+  bookingController.declineBooking
+);
+
+router.patch(
+  '/:id/on-the-way',
+  authenticate,
+  authorize(Role.worker),
+  validate(onTheWaySchema),
+  bookingController.markOnTheWay
+);
+
+router.post(
+  '/:id/start',
+  authenticate,
+  authorize(Role.worker),
+  validate(startBookingSchema),
+  bookingController.startBooking
+);
+
+router.patch(
+  '/:id/complete',
+  authenticate,
+  authorize(Role.worker),
+  validate(completeBookingSchema),
+  bookingController.completeBooking
 );
 
 router.patch(
   '/:id/cancel',
   authenticate,
   authorize(Role.customer),
+  validate(cancelBookingSchema),
   bookingController.cancelBooking
 );
 
+router.post(
+  '/:id/offers',
+  authenticate,
+  authorize(Role.customer, Role.worker),
+  validate(createOfferSchema),
+  bookingController.createOffer
+);
+
+// Backward-compatible status update endpoint
 router.patch(
   '/:id/status',
   authenticate,

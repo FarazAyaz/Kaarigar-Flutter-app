@@ -49,24 +49,40 @@ const upsertWorkerProfileSchema = z.object({
     .max(600, 'Bio must be at most 600 characters')
     .optional()
     .default(''),
+  experienceYears: z.coerce.number().int().min(0).max(60).optional(),
+  profilePhotoUrl: z.string().trim().max(500).nullable().optional(),
+  workPhotoUrls: z.array(z.string().trim().max(500)).max(6).optional(),
+  languagePref: z.enum(['en', 'ur']).optional(),
+});
+
+const updateAvailabilitySchema = z.object({
+  isAvailable: z.boolean({ error: 'isAvailable must be a boolean' }),
 });
 
 const listWorkersQuerySchema = z.object({
   category: z.enum(VALID_CATEGORIES).optional(),
   area: z.string().trim().max(80).optional(),
+  fromArea: z.string().trim().max(80).optional(),
   q: z.string().trim().max(100).optional(),
   verified: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional(),
+  availableNow: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  maxDistanceKm: z.coerce.number().min(0.5).max(100).optional(),
   minRating: z.coerce.number().min(0).max(5).optional(),
   maxRate: z.coerce.number().int().min(0).optional(),
-  sort: z.enum(['rating', 'rate', 'rate_desc']).optional(),
+  sort: z.enum(['distance', 'rating', 'price', 'rate', 'rate_desc']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 
 module.exports = {
+  VALID_CATEGORIES,
   upsertWorkerProfileSchema,
+  updateAvailabilitySchema,
   listWorkersQuerySchema,
 };
