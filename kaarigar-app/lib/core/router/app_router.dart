@@ -20,10 +20,12 @@ import '../../features/customer/screens/worker_detail_screen.dart';
 import '../../features/design_gallery/screens/design_gallery_screen.dart';
 import '../../features/feedback/screens/my_complaints_screen.dart';
 import '../../features/worker/screens/verification_form_screen.dart';
+import '../../features/worker/screens/worker_active_job_screen.dart';
 import '../../features/worker/screens/worker_job_done_screen.dart';
 import '../../features/worker/screens/worker_profile_edit_screen.dart';
 import '../../features/worker/screens/worker_profile_wizard_screen.dart';
 import '../../features/worker/screens/worker_shell_screen.dart';
+import '../../features/worker/screens/worker_voice_onboarding_screen.dart';
 import '../constants/app_constants.dart';
 import 'app_routes.dart';
 
@@ -269,6 +271,17 @@ class AppRouter {
     }
     if (path == AppRoutes.workerProfileSetup) {
       return _fadeSlideRoute(settings, const WorkerProfileWizardScreen());
+    }
+    if (path == AppRoutes.workerVoiceOnboarding) {
+      return _fadeSlideRoute(settings, const WorkerVoiceOnboardingScreen());
+    }
+    if (path == AppRoutes.workerActiveJob) {
+      return _fadeSlideRoute(
+        settings,
+        args is BookingModel
+            ? WorkerActiveJobScreen(booking: args)
+            : const WorkerShellScreen(),
+      );
     }
     if (path == AppRoutes.workerEditProfile) {
       return _fadeSlideRoute(settings, const WorkerProfileEditScreen());

@@ -304,6 +304,28 @@ void main() {
               200,
             );
           }
+          if (request.url.path == '/bookings/bk-job-1/accept' &&
+              request.method == 'PATCH') {
+            bookingStatus = 'accepted';
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': {'booking': buildBooking()},
+              }),
+              200,
+            );
+          }
+          if (request.url.path == '/bookings/bk-job-1/complete' &&
+              request.method == 'PATCH') {
+            bookingStatus = 'completed';
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': {'booking': buildBooking()},
+              }),
+              200,
+            );
+          }
           if (request.url.path == '/bookings/bk-job-1/status' &&
               request.method == 'PATCH') {
             final body = jsonDecode(request.body) as Map<String, dynamic>;

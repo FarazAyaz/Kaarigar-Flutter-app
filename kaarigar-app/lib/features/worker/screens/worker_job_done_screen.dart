@@ -8,6 +8,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../voice_agent/models/voice_intent_model.dart';
 import '../../voice_agent/providers/voice_agent_provider.dart';
+import '../providers/worker_provider.dart';
 
 /// W9-style Job Done celebration screen after a worker marks a job completed.
 class WorkerJobDoneScreen extends StatelessWidget {
@@ -76,7 +77,7 @@ class WorkerJobDoneScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'Rs ${_rateFormat.format(booking.workerRate)} · ${loc.t('Cash after job', 'نقد وصول')}',
+                    'Rs ${_rateFormat.format(booking.effectivePrice)} · ${loc.t('Cash after job', 'نقد وصول')}',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       color: AppColors.primary,
@@ -143,8 +144,22 @@ class WorkerJobDoneScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   AppButton(
+                    label: loc.t('Go available again', 'دوبارہ دستیاب ہوں'),
+                    icon: Icons.bolt_rounded,
+                    onPressed: () async {
+                      await context
+                          .read<WorkerProvider>()
+                          .toggleAvailability(true);
+                      if (context.mounted) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  AppButton(
                     label: loc.t('Back to Home', 'گھر جائیں'),
                     icon: Icons.home_outlined,
+                    variant: AppButtonVariant.outline,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],

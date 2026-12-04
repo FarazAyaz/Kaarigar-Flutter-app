@@ -21,6 +21,8 @@ class WorkerProvider extends ChangeNotifier {
   bool _hasLoadedOnce = false;
   bool _isSavingProfile = false;
   bool _isSubmittingVerification = false;
+  bool _isTogglingAvailability = false;
+  bool _isUploadingPhotos = false;
   String? _loadError;
   bool _isOfflineError = false;
   String? _actionError;
@@ -31,12 +33,16 @@ class WorkerProvider extends ChangeNotifier {
   bool get hasLoadedOnce => _hasLoadedOnce;
   bool get isSavingProfile => _isSavingProfile;
   bool get isSubmittingVerification => _isSubmittingVerification;
+  bool get isTogglingAvailability => _isTogglingAvailability;
+  bool get isUploadingPhotos => _isUploadingPhotos;
   String? get loadError => _loadError;
   bool get isOfflineError => _isOfflineError;
   String? get actionError => _actionError;
 
   bool get hasProfile => _profile != null;
   bool get isVerified => _profile?.isVerified == true || _verification.isVerified;
+  bool get isAvailable => _profile?.isAvailable == true;
+  bool get isSuspended => _profile?.isSuspended == true;
 
   String resolveDocumentUrl(String path) => _repository.resolveDocumentUrl(path);
 
@@ -78,6 +84,7 @@ class WorkerProvider extends ChangeNotifier {
     required int rate,
     required String area,
     required String bio,
+    int? experienceYears,
   }) async {
     _isSavingProfile = true;
     _actionError = null;
@@ -90,6 +97,7 @@ class WorkerProvider extends ChangeNotifier {
         rate: rate,
         area: area,
         bio: bio,
+        experienceYears: experienceYears,
       );
       _profile = updated;
       _hasLoadedOnce = true;
@@ -107,6 +115,78 @@ class WorkerProvider extends ChangeNotifier {
     } finally {
       _isSavingProfile = false;
       notifyListeners();
+    }
+  }
+
+  Future<bool> toggleAvailability(bool nextValue) async {
+    _isTogglingAvailability = true;
+    _actionError = null;
+    notifyListeners();
+    try {
+      final confirmed = await _repository.updateAvailability(nextValue);
+      if (_profile != null) {
+        _profile = _profile!.copyWith(isAvailable: confirmed);
+      }
+      return true;
+    } on ApiException catch (e) {
+      _actionError = e.message;
+      return false;
+    } catch (_) {
+      _actionError = 'Could not update availability right now.';
+      return false;
+    } finally {
+      _isTogglingAvailability = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> uploadPhotos({
+    ({Uint8List bytes, String fileName})? profilePhoto,
+    List<({Uint8List bytes, String fileName})> workPhotos = const [],
+  }) async {
+    _isUploadingPhotos = true;
+    _actionError = null;
+    notifyListeners();
+    try {
+      _profile = await _repository.uploadMyPhotos(
+        profilePhoto: profilePhoto,
+        workPhotos: workPhotos,
+      );
+      return true;
+    } on ApiException catch (e) {
+      _actionError = e.message;
+      return false;
+    } catch (_) {
+      _actionError = 'Could not upload photos.';
+      return false;
+    } finally {
+      _isUploadingPhotos = false;
+      notifyListeners();
+    }
+  }
+
+  Future<ExtractedVoiceProfile?> extractProfileFromVoice({
+    String transcript = '',
+    List<String> answers = const [],
+    Uint8List? audioBytes,
+    String? audioFileName,
+  }) async {
+    _actionError = null;
+    try {
+      return await _repository.extractProfileFromVoice(
+        transcript: transcript,
+        answers: answers,
+        audioBytes: audioBytes,
+        audioFileName: audioFileName,
+      );
+    } on ApiException catch (e) {
+      _actionError = e.message;
+      notifyListeners();
+      return null;
+    } catch (_) {
+      _actionError = 'Could not extract profile from voice.';
+      notifyListeners();
+      return null;
     }
   }
 

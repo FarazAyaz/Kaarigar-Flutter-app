@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/localization/locale_provider.dart';
 import '../../../core/router/app_routes.dart';
+import '../../../core/services/polling_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_provider.dart';
@@ -17,6 +19,7 @@ import '../../feedback/providers/feedback_provider.dart';
 import '../../voice_agent/models/voice_intent_model.dart';
 import '../../voice_agent/providers/voice_agent_provider.dart';
 import '../providers/worker_provider.dart';
+import '../widgets/incoming_call_alert_sheet.dart';
 import '../widgets/unverified_notice_banner.dart';
 import '../widgets/verification_status_card.dart';
 import '../widgets/worker_job_sheets.dart';
@@ -33,6 +36,9 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
   int _currentIndex = 0;
   bool _initialTabChosen = false;
   String _jobFilter = 'all';
+  late final PollingService _poller;
+  final Set<String> _alertedBookingIds = {};
+  bool _alertShowing = false;
 
   static const _jobFilters = [
     ('all', 'All'),
@@ -45,6 +51,10 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
   @override
   void initState() {
     super.initState();
+    _poller = PollingService(
+      baseInterval: const Duration(seconds: 4),
+      onPoll: _pollIncomingRequests,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final workerProvider = context.read<WorkerProvider>();
       final bookingProvider = context.read<BookingProvider>();
@@ -54,12 +64,53 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
         bookingProvider.loadIncomingBookings(),
         feedbackProvider.loadWorkerReviews(),
       ]);
-      if (!mounted || _initialTabChosen) return;
+      if (!mounted) return;
+      for (final b in bookingProvider.incomingBookings) {
+        _alertedBookingIds.add(b.id);
+      }
+      _poller.start();
+      if (_initialTabChosen) return;
       _initialTabChosen = true;
       setState(() {
         _currentIndex = workerProvider.hasProfile ? 0 : 3;
       });
     });
+  }
+
+  @override
+  void dispose() {
+    _poller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pollIncomingRequests() async {
+    if (!mounted || _alertShowing) return;
+    final bookingProvider = context.read<BookingProvider>();
+    await bookingProvider.loadIncomingBookings(silent: true);
+    if (!mounted || _alertShowing) return;
+
+    final freshUrgent = bookingProvider.pendingIncomingBookings
+        .where(
+          (b) =>
+              b.urgency == BookingUrgency.now &&
+              !_alertedBookingIds.contains(b.id),
+        )
+        .firstOrNull;
+    if (freshUrgent != null) {
+      _alertedBookingIds.add(freshUrgent.id);
+      _alertShowing = true;
+      final choice = await IncomingCallAlertSheet.show(
+        context,
+        booking: freshUrgent,
+      );
+      _alertShowing = false;
+      if (!mounted) return;
+      if (choice == IncomingAlertChoice.accept) {
+        await _handleJobStatusChange(freshUrgent, BookingStatus.accepted);
+      } else if (choice == IncomingAlertChoice.decline) {
+        await _handleJobStatusChange(freshUrgent, BookingStatus.declined);
+      }
+    }
   }
 
   void _speakText(String text, LocaleProvider loc) {
@@ -130,6 +181,35 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
     }
   }
 
+  String _mapDeclineReasonCode(String? reason) {
+    final lower = (reason ?? '').toLowerCase();
+    if (lower.contains('far')) return 'too_far';
+    if (lower.contains('busy')) return 'busy';
+    if (lower.contains('trade')) return 'wrong_trade';
+    if (lower.contains('budget') || lower.contains('price')) return 'price_low';
+    return 'other';
+  }
+
+  Future<void> _openVoiceOnboarding() async {
+    final saved =
+        await Navigator.of(context).pushNamed(AppRoutes.workerVoiceOnboarding);
+    if (saved == true && mounted) {
+      await context.read<WorkerProvider>().loadWorkspace(force: true);
+    }
+  }
+
+  Future<void> _openActiveJob(BookingModel booking) async {
+    await Navigator.of(context).pushNamed(
+      AppRoutes.workerActiveJob,
+      arguments: booking,
+    );
+    if (!mounted) return;
+    await Future.wait([
+      context.read<WorkerProvider>().loadWorkspace(force: true),
+      context.read<BookingProvider>().loadIncomingBookings(silent: true),
+    ]);
+  }
+
   Future<void> _handleJobStatusChange(
     BookingModel booking,
     BookingStatus nextStatus,
@@ -157,22 +237,46 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
     }
 
     final bookingProvider = context.read<BookingProvider>();
-    final ok = await bookingProvider.updateIncomingStatus(
-      bookingId: booking.id,
-      status: nextStatus,
-      declineReason: declineReason,
-    );
+    BookingModel? updated;
+    if (nextStatus == BookingStatus.accepted) {
+      updated = await bookingProvider.acceptIncomingBooking(booking.id);
+    } else if (nextStatus == BookingStatus.declined) {
+      updated = await bookingProvider.declineIncomingBooking(
+        booking.id,
+        declineReasonCode: _mapDeclineReasonCode(declineReason),
+        declineReason: declineReason,
+      );
+    } else if (nextStatus == BookingStatus.completed) {
+      updated = await bookingProvider.completeIncomingBooking(
+        booking.id,
+        cashReceived: booking.effectivePrice,
+      );
+    } else {
+      final ok = await bookingProvider.updateIncomingStatus(
+        bookingId: booking.id,
+        status: nextStatus,
+        declineReason: declineReason,
+      );
+      if (ok) {
+        updated = bookingProvider.incomingBookings
+            .where((b) => b.id == booking.id)
+            .firstOrNull;
+      }
+    }
 
     if (!mounted) return;
-    if (ok) {
+    if (updated != null) {
+      unawaited(context.read<WorkerProvider>().loadWorkspace(force: true));
       if (nextStatus == BookingStatus.completed) {
-        final updated = bookingProvider.incomingBookings
-            .where((b) => b.id == booking.id)
-            .firstOrNull ??
-            booking;
         Navigator.of(context).pushNamed(
           AppRoutes.workerJobDone,
           arguments: updated,
+        );
+      } else if (nextStatus == BookingStatus.accepted) {
+        showAppSnackBar(
+          context,
+          message: 'Job accepted! Tap the Active Job banner for ETA & Start Code.',
+          type: AppSnackBarType.success,
         );
       } else {
         showAppSnackBar(
@@ -346,11 +450,20 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
         .where((b) => b.status == BookingStatus.pending)
         .toList();
     final activeJobs = bookingProvider.incomingBookings
-        .where((b) => b.status == BookingStatus.accepted)
+        .where(
+          (b) =>
+              b.status == BookingStatus.accepted ||
+              b.status == BookingStatus.onTheWay ||
+              b.status == BookingStatus.inProgress,
+        )
         .toList();
-    final completedCount = bookingProvider.incomingBookings
+    final completedJobs = bookingProvider.incomingBookings
         .where((b) => b.status == BookingStatus.completed)
-        .length;
+        .toList();
+    final completedCount = completedJobs.length;
+    final totalEarnings =
+        completedJobs.fold<int>(0, (sum, b) => sum + b.effectivePrice);
+    final activeJob = bookingProvider.activeWorkerJob;
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -401,7 +514,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
         ),
         const SizedBox(height: AppSpacing.md),
 
-        // Navy Hero Status Card (W6)
+        // Navy Hero Available / Busy Switch Card (W6)
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
@@ -414,12 +527,16 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: workerProvider.isAvailable
+                      ? AppColors.accent
+                      : Colors.white,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
-                  profile?.category.icon ?? Icons.verified_user_rounded,
-                  color: AppColors.primary,
+                  workerProvider.isAvailable
+                      ? Icons.bolt_rounded
+                      : (profile?.category.icon ?? Icons.verified_user_rounded),
+                  color: AppColors.primaryDark,
                   size: 24,
                 ),
               ),
@@ -429,27 +546,44 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      workerProvider.isVerified
-                          ? loc.t('Verified & ready for jobs', 'تصدیق شدہ کاریگر')
-                          : loc.t(
-                              'Verification required to receive bookings',
-                              'کام حاصل کرنے کے لیے تصدیق مکمل کریں',
-                            ),
+                      !workerProvider.isVerified
+                          ? loc.t(
+                              'Verification required to go online',
+                              'آن لائن ہونے کے لیے تصدیق مکمل کریں',
+                            )
+                          : activeJob != null
+                              ? loc.t('Busy on active job', 'جاری کام میں مصروف')
+                              : workerProvider.isAvailable
+                                  ? loc.t(
+                                      'I\'m ready for work',
+                                      'میں کام کے لیے تیار ہوں',
+                                    )
+                                  : loc.t('Offline / Busy', 'آف لائن / مصروف'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      workerProvider.isVerified
+                      !workerProvider.isVerified
                           ? loc.t(
-                              'Customers in ${profile?.area ?? 'Islamabad & Rawalpindi'} can find and book you.',
-                              'گاہک آپ کو تلاش کر کے بک کر سکتے ہیں۔',
-                            )
-                          : loc.t(
                               'Submit your CNIC & skills to earn the Verified shield.',
                               'شناختی کارڈ اور مہارت کی تفصیلات جمع کروائیں۔',
-                            ),
+                            )
+                          : activeJob != null
+                              ? loc.t(
+                                  'Tap your active job card below to continue.',
+                                  'جاری کام مکمل کرنے کے لیے نیچے ٹیپ کریں۔',
+                                )
+                              : workerProvider.isAvailable
+                                  ? loc.t(
+                                      'Customers in ${profile?.area ?? 'Islamabad'} can book you now.',
+                                      'گاہک آپ کو ابھی بک کر سکتے ہیں۔',
+                                    )
+                                  : loc.t(
+                                      'Switch on to appear in Available Now search.',
+                                      'نئی درخواستیں لینے کے لیے آن کریں۔',
+                                    ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: Colors.white.withValues(alpha: 0.78),
                       ),
@@ -474,10 +608,77 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                     ),
                   ),
                   child: Text(workerProvider.hasProfile ? 'Verify' : 'Setup'),
+                )
+              else
+                Switch(
+                  value: workerProvider.isAvailable,
+                  activeThumbColor: AppColors.accent,
+                  onChanged: (workerProvider.isTogglingAvailability ||
+                          activeJob != null)
+                      ? null
+                      : (val) async {
+                          final ok =
+                              await workerProvider.toggleAvailability(val);
+                          if (!ok &&
+                              context.mounted &&
+                              workerProvider.actionError != null) {
+                            showAppSnackBar(
+                              context,
+                              message: workerProvider.actionError!,
+                              type: AppSnackBarType.warning,
+                            );
+                          }
+                        },
                 ),
             ],
           ),
         ),
+        if (activeJob != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          AppCard(
+            onTap: () => _openActiveJob(activeJob),
+            backgroundColor: AppColors.accentSoftLight,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.handyman_rounded,
+                  color: AppColors.primaryDark,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        loc.t(
+                          'Active job: ${activeJob.customerName}',
+                          'جاری کام: ${activeJob.customerName}',
+                        ),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                      Text(
+                        loc.t(
+                          'Tap to update ETA, enter start code, or complete',
+                          'راستہ، اسٹارٹ کوڈ یا کام مکمل کرنے کے لیے ٹیپ کریں',
+                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 16,
+                  color: AppColors.primaryDark,
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
 
         // W6 3 Warm Cream Stat Tiles
@@ -485,10 +686,12 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
           children: [
             Expanded(
               child: _W6StatTile(
-                label: loc.t('Rate', 'ریٹ'),
-                value: profile != null
-                    ? 'Rs ${rateFormat.format(profile.rate)}'
-                    : '—',
+                label: loc.t('Earnings', 'کمائی'),
+                value: totalEarnings > 0
+                    ? 'Rs ${rateFormat.format(totalEarnings)}'
+                    : (profile != null
+                        ? 'Rs ${rateFormat.format(profile.rate)}'
+                        : '—'),
               ),
             ),
             const SizedBox(width: AppSpacing.xs + 2),
@@ -934,6 +1137,13 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
             verification: workerProvider.verification,
             resolveDocumentUrl: workerProvider.resolveDocumentUrl,
             onApplyTap: _openVerificationForm,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppButton(
+            label: 'Voice Profile & Work Photos (AI)',
+            icon: Icons.mic_rounded,
+            variant: AppButtonVariant.outline,
+            onPressed: _openVoiceOnboarding,
           ),
         ],
       ],
