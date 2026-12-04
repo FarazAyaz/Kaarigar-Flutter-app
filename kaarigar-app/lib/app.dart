@@ -12,6 +12,8 @@ import 'features/admin/providers/admin_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/bookings/data/booking_repository.dart';
 import 'features/bookings/providers/booking_provider.dart';
+import 'features/chat/data/chat_repository.dart';
+import 'features/chat/providers/chat_provider.dart';
 import 'features/customer/data/customer_repository.dart';
 import 'features/customer/providers/customer_provider.dart';
 import 'features/feedback/data/feedback_repository.dart';
@@ -62,6 +64,8 @@ class _KaarigarAppState extends State<KaarigarApp> {
   late final CustomerProvider _customerProvider;
   late final BookingRepository _bookingRepository;
   late final BookingProvider _bookingProvider;
+  late final ChatRepository _chatRepository;
+  late final ChatProvider _chatProvider;
   late final FeedbackRepository _feedbackRepository;
   late final FeedbackProvider _feedbackProvider;
   late final VoiceAgentRepository _voiceAgentRepository;
@@ -91,6 +95,8 @@ class _KaarigarAppState extends State<KaarigarApp> {
     _customerProvider = CustomerProvider(repository: _customerRepository);
     _bookingRepository = BookingRepository(widget.apiClient);
     _bookingProvider = BookingProvider(repository: _bookingRepository);
+    _chatRepository = ChatRepository(widget.apiClient);
+    _chatProvider = ChatProvider(repository: _chatRepository);
     _feedbackRepository = FeedbackRepository(widget.apiClient);
     _feedbackProvider = FeedbackProvider(repository: _feedbackRepository);
     _voiceAgentRepository = VoiceAgentRepository(widget.apiClient);
@@ -114,6 +120,7 @@ class _KaarigarAppState extends State<KaarigarApp> {
     _adminProvider.dispose();
     _customerProvider.dispose();
     _bookingProvider.dispose();
+    _chatProvider.dispose();
     _feedbackProvider.dispose();
     _voiceAgentProvider.dispose();
     super.dispose();
@@ -131,6 +138,7 @@ class _KaarigarAppState extends State<KaarigarApp> {
         Provider<AdminRepository>.value(value: _adminRepository),
         Provider<CustomerRepository>.value(value: _customerRepository),
         Provider<BookingRepository>.value(value: _bookingRepository),
+        Provider<ChatRepository>.value(value: _chatRepository),
         Provider<FeedbackRepository>.value(value: _feedbackRepository),
         Provider<VoiceAgentRepository>.value(value: _voiceAgentRepository),
         ChangeNotifierProvider<ThemeProvider>.value(
@@ -148,6 +156,7 @@ class _KaarigarAppState extends State<KaarigarApp> {
           value: _customerProvider,
         ),
         ChangeNotifierProvider<BookingProvider>.value(value: _bookingProvider),
+        ChangeNotifierProvider<ChatProvider>.value(value: _chatProvider),
         ChangeNotifierProvider<FeedbackProvider>.value(
           value: _feedbackProvider,
         ),

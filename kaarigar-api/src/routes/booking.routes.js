@@ -1,8 +1,11 @@
 const express = require('express');
 const { Role } = require('@prisma/client');
 const bookingController = require('../controllers/booking.controller');
+const chatController = require('../controllers/chat.controller');
 const validate = require('../middleware/validate');
 const { authenticate, authorize } = require('../middleware/auth');
+const { chatRateLimiter } = require('../middleware/rateLimiter');
+const { voiceUpload, completionUpload } = require('../middleware/upload');
 const {
   createBookingSchema,
   listBookingsQuerySchema,
@@ -14,6 +17,10 @@ const {
   cancelBookingSchema,
   createOfferSchema,
 } = require('../validators/booking.validator');
+const {
+  listMessagesQuerySchema,
+  sendMessageSchema,
+} = require('../validators/chat.validator');
 
 const router = express.Router();
 
@@ -78,6 +85,7 @@ router.patch(
   '/:id/complete',
   authenticate,
   authorize(Role.worker),
+  completionUpload.single('completionPhoto'),
   validate(completeBookingSchema),
   bookingController.completeBooking
 );
@@ -96,6 +104,31 @@ router.post(
   authorize(Role.customer, Role.worker),
   validate(createOfferSchema),
   bookingController.createOffer
+);
+
+// Booking chat & voice notes (polling-based, participant-only)
+router.get(
+  '/:id/messages',
+  authenticate,
+  validate(listMessagesQuerySchema, 'query'),
+  chatController.listMessages
+);
+
+router.post(
+  '/:id/messages',
+  authenticate,
+  authorize(Role.customer, Role.worker),
+  chatRateLimiter,
+  voiceUpload.single('audio'),
+  validate(sendMessageSchema),
+  chatController.sendMessage
+);
+
+router.patch(
+  '/:id/messages/read',
+  authenticate,
+  authorize(Role.customer, Role.worker),
+  chatController.markRead
 );
 
 // Backward-compatible status update endpoint

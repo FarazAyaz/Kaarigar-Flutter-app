@@ -177,11 +177,77 @@ class ApiClient {
     }
   }
 
+  /// Generic multipart request supporting POST/PATCH and multiple named files.
+  Future<ApiResponse> sendMultipart(
+    String method,
+    String path, {
+    Map<String, String> fields = const {},
+    List<MultipartUploadFile> files = const [],
+    bool authenticated = true,
+    Duration? timeout,
+  }) async {
+    final uri = _buildUri(path, null);
+    final request = http.MultipartRequest(method, uri);
+    request.headers['Accept'] = 'application/json';
+    request.fields.addAll(fields);
+
+    String? token;
+    if (authenticated) {
+      token = await _storage.readToken();
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+    }
+
+    for (final file in files) {
+      if (file.bytes.isEmpty) continue;
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          file.field,
+          file.bytes,
+          filename: file.fileName,
+          contentType: file.contentType ?? _inferMediaType(file.fileName),
+        ),
+      );
+    }
+
+    final effectiveTimeout = timeout ?? const Duration(seconds: 25);
+
+    try {
+      final streamed = await _httpClient.send(request).timeout(effectiveTimeout);
+      final response =
+          await http.Response.fromStream(streamed).timeout(effectiveTimeout);
+      return _handleResponse(response, hadAuthToken: token != null);
+    } on TimeoutException {
+      throw ApiException.timeout();
+    } on http.ClientException {
+      throw ApiException.offline();
+    } on ApiException {
+      rethrow;
+    } catch (error) {
+      final raw = error.toString().toLowerCase();
+      if (raw.contains('socketexception') ||
+          raw.contains('failed host lookup') ||
+          raw.contains('connection refused') ||
+          raw.contains('network is unreachable')) {
+        throw ApiException.offline();
+      }
+      throw ApiException.unexpected();
+    }
+  }
+
   MediaType _inferMediaType(String fileName) {
     final lower = fileName.toLowerCase();
     if (lower.endsWith('.png')) return MediaType('image', 'png');
     if (lower.endsWith('.webp')) return MediaType('image', 'webp');
     if (lower.endsWith('.pdf')) return MediaType('application', 'pdf');
+    if (lower.endsWith('.m4a')) return MediaType('audio', 'mp4');
+    if (lower.endsWith('.mp4')) return MediaType('audio', 'mp4');
+    if (lower.endsWith('.mp3')) return MediaType('audio', 'mpeg');
+    if (lower.endsWith('.aac')) return MediaType('audio', 'aac');
+    if (lower.endsWith('.wav')) return MediaType('audio', 'wav');
+    if (lower.endsWith('.ogg')) return MediaType('audio', 'ogg');
+    if (lower.endsWith('.webm')) return MediaType('audio', 'webm');
     return MediaType('image', 'jpeg');
   }
 
@@ -303,6 +369,8 @@ class ApiClient {
     throw ApiException(
       message: message,
       statusCode: statusCode,
+      code: decoded?['code'] as String?,
+      data: decoded?['data'],
       fieldErrors: fieldErrors,
     );
   }
@@ -329,4 +397,18 @@ class ApiClient {
   void dispose() {
     _httpClient.close();
   }
+}
+
+class MultipartUploadFile {
+  const MultipartUploadFile({
+    required this.field,
+    required this.bytes,
+    required this.fileName,
+    this.contentType,
+  });
+
+  final String field;
+  final Uint8List bytes;
+  final String fileName;
+  final MediaType? contentType;
 }

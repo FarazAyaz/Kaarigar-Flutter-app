@@ -2,6 +2,8 @@ class ApiException implements Exception {
   const ApiException({
     required this.message,
     this.statusCode,
+    this.code,
+    this.data,
     this.fieldErrors = const {},
     this.isNetworkError = false,
     this.isTimeout = false,
@@ -9,12 +11,15 @@ class ApiException implements Exception {
 
   final String message;
   final int? statusCode;
+  final String? code;
+  final dynamic data;
   final Map<String, String> fieldErrors;
   final bool isNetworkError;
   final bool isTimeout;
 
   bool get isUnauthorized => statusCode == 401;
   bool get isForbidden => statusCode == 403;
+  bool get isWorkerBusy => statusCode == 409 && code == 'WORKER_BUSY';
 
   factory ApiException.offline() => const ApiException(
         message:

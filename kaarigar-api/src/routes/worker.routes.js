@@ -3,6 +3,7 @@ const { Role } = require('@prisma/client');
 const workerController = require('../controllers/worker.controller');
 const validate = require('../middleware/validate');
 const { authenticate, authorize } = require('../middleware/auth');
+const { workerPhotoUpload } = require('../middleware/upload');
 const {
   upsertWorkerProfileSchema,
   updateAvailabilitySchema,
@@ -25,6 +26,17 @@ router.put(
   authorize(Role.worker),
   validate(upsertWorkerProfileSchema),
   workerController.upsertMyProfile
+);
+
+router.post(
+  '/me/photos',
+  authenticate,
+  authorize(Role.worker),
+  workerPhotoUpload.fields([
+    { name: 'profilePhoto', maxCount: 1 },
+    { name: 'workPhotos', maxCount: 4 },
+  ]),
+  workerController.uploadMyPhotos
 );
 
 router.get(

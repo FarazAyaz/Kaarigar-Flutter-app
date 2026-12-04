@@ -50,11 +50,29 @@ async function upsertMyProfile(req, res) {
   return sendSuccess(res, { profile }, 200);
 }
 
+async function uploadMyPhotos(req, res) {
+  const files = req.files || {};
+  const profileFile = Array.isArray(files.profilePhoto) ? files.profilePhoto[0] : null;
+  const workFiles = Array.isArray(files.workPhotos) ? files.workPhotos : [];
+
+  const profilePhotoUrl = profileFile
+    ? `/uploads/workers/${profileFile.filename}`
+    : undefined;
+  const workPhotoUrls = workFiles.map((f) => `/uploads/workers/${f.filename}`);
+
+  const profile = await workerService.updateMyPhotos(req.user.id, {
+    profilePhotoUrl,
+    workPhotoUrls,
+  });
+  return sendSuccess(res, { profile }, 200);
+}
+
 module.exports = {
   listWorkers,
   getWorkerById,
   getMyProfile,
   upsertMyProfile,
+  uploadMyPhotos,
   getMyAvailability,
   updateMyAvailability,
 };

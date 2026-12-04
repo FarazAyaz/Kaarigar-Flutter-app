@@ -2,12 +2,8 @@ const rateLimit = require('express-rate-limit');
 
 const isTestMode = process.env.NODE_ENV === 'test';
 
-/**
- * Strict rate limiter for authentication endpoints (login & register)
- * to protect against brute-force and credential stuffing attacks.
- */
 const authRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
+  windowMs: 15 * 60 * 1000,
   limit: Number.parseInt(process.env.AUTH_RATE_LIMIT_MAX || '25', 10),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
@@ -21,12 +17,9 @@ const authRateLimiter = rateLimit({
   },
 });
 
-/**
- * General API rate limiter across all routes.
- */
 const apiRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: Number.parseInt(process.env.API_RATE_LIMIT_MAX || '300', 10),
+  windowMs: 15 * 60 * 1000,
+  limit: Number.parseInt(process.env.API_RATE_LIMIT_MAX || '900', 10),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skip: () => isTestMode,
@@ -38,12 +31,23 @@ const apiRateLimiter = rateLimit({
   },
 });
 
-/**
- * Dedicated rate limiter for the LLM-backed voice parsing endpoint.
- */
+const chatRateLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  limit: Number.parseInt(process.env.CHAT_RATE_LIMIT_MAX || '80', 10),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => isTestMode,
+  handler: (_req, res) => {
+    return res.status(429).json({
+      success: false,
+      message: 'Too many chat messages sent in a short time. Please pause briefly.',
+    });
+  },
+});
+
 const agentRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: Number.parseInt(process.env.AGENT_RATE_LIMIT_MAX || '40', 10),
+  limit: Number.parseInt(process.env.AGENT_RATE_LIMIT_MAX || '60', 10),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skip: () => isTestMode,
@@ -51,7 +55,7 @@ const agentRateLimiter = rateLimit({
     return res.status(429).json({
       success: false,
       message:
-        'Too many voice assistant requests right now. Please wait a few minutes and try again.',
+        'Too many AI assistant requests right now. Please wait a few minutes and try again.',
     });
   },
 });
@@ -59,5 +63,6 @@ const agentRateLimiter = rateLimit({
 module.exports = {
   authRateLimiter,
   apiRateLimiter,
+  chatRateLimiter,
   agentRateLimiter,
 };

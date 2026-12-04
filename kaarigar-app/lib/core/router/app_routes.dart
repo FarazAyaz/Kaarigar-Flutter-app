@@ -16,8 +16,13 @@ class AppRoutes {
   static const String customerBookingTracker = '/customer/booking-tracker';
   static const String customerBookingConfirmed = '/customer/booking-confirmed';
   static const String customerComplaints = '/customer/complaints';
+  static const String customerAiDiagnosis = '/customer/ai-diagnosis';
+
+  static const String bookingChat = '/chat';
 
   static const String workerHome = '/worker';
+  static const String workerVoiceOnboarding = '/worker/voice-onboarding';
+  static const String workerActiveJob = '/worker/active-job';
   static const String workerProfileSetup = '/worker/setup';
   static const String workerEditProfile = '/worker/edit-profile';
   static const String workerVerification = '/worker/verification';

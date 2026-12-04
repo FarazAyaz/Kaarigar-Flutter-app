@@ -437,6 +437,33 @@ async function setMyAvailability(userId, isAvailable) {
   return getMyAvailability(userId);
 }
 
+async function updateMyPhotos(userId, { profilePhotoUrl, workPhotoUrls }) {
+  const existing = await prisma.workerProfile.findUnique({
+    where: { userId },
+  });
+  if (!existing) {
+    throw new AppError('Please save your worker profile before uploading photos.', 404);
+  }
+
+  const data = {};
+  if (profilePhotoUrl) {
+    data.profilePhotoUrl = profilePhotoUrl;
+  }
+  if (Array.isArray(workPhotoUrls) && workPhotoUrls.length > 0) {
+    const merged = [...(existing.workPhotoUrls || []), ...workPhotoUrls];
+    data.workPhotoUrls = merged.slice(-6);
+  }
+
+  if (Object.keys(data).length === 0) {
+    throw new AppError('Please attach a profile photo or at least one work photo.', 400);
+  }
+
+  return prisma.workerProfile.update({
+    where: { id: existing.id },
+    data,
+  });
+}
+
 module.exports = {
   listWorkers,
   getWorkerById,
@@ -444,4 +471,5 @@ module.exports = {
   upsertMyProfile,
   getMyAvailability,
   setMyAvailability,
+  updateMyPhotos,
 };

@@ -16,3 +16,9 @@ Assumptions & environment notes:
 - Implemented full v3 booking lifecycle (`accept` with `FOR UPDATE` double-booking lock & 4-digit `startCode`, `decline` with reason codes, `on-the-way` with ETA, `start` with 5-attempt lockout, `complete` updating `jobsCompleted`/`onTimePercent`, `cancel` freeing worker) plus price offers (`/bookings/:id/offers`, `/offers/:id`) and 5s stale-request expiry timer.
 - Added `GET/PATCH /workers/me/availability` with unverified/suspended/active-job guards and extended `GET /workers` with `availableNow`, `fromArea`, Haversine `distanceKm`/`etaMinutes`, and `sort=distance|rating|price`.
 - Verified live API with `kaarigar-api/tests/phase2_booking_engine.test.js` (4/4 passing) and `flutter analyze` (0 issues).
+
+
+## Phase 3: Chat (polling) and uploads
+- Extended `multer` upload middleware for `voice/`, `photos/`, `completions/`, `workers/`, and mixed diagnosis uploads; added participant-only polling chat API (`GET/POST /bookings/:id/messages`, `PATCH .../read`, `GET /messages/threads`) with rate limiting and bilingual translation fallback.
+- Added allowed Flutter packages (`record`, `audioplayers`, `permission_handler`, `url_launcher`), reusable `PollingService` (lifecycle pause + exponential backoff), `ChatProvider`, `ChatScreen` (M5/W7 with translated bubbles, voice playback, Urdu quick replies, `tel:` call), `CounterPriceSheet` (WM3), and `VoiceRecordSheet` (WM4).
+- Verified `phase3_chat_uploads.test.js` (100% passing), `flutter analyze` (0 issues), and `flutter test`.

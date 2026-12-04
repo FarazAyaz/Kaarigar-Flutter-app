@@ -9,6 +9,7 @@ import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/role_choice_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/bookings/models/booking_model.dart';
+import '../../features/chat/screens/chat_screen.dart';
 import '../../features/customer/models/public_worker_model.dart';
 import '../../features/customer/screens/booking_confirmation_screen.dart';
 import '../../features/customer/screens/booking_form_screen.dart';
@@ -230,6 +231,23 @@ class AppRouter {
       return _fadeSlideRoute(
         settings,
         WorkerDetailScreen(workerId: workerDetailMatch.group(1)!),
+      );
+    }
+
+    // Shared Booking Chat route (Customer & Worker)
+    if (path == AppRoutes.bookingChat) {
+      if (args is ChatScreenArgs) {
+        return _fadeSlideRoute(settings, ChatScreen(args: args));
+      }
+      final bookingId = uri.queryParameters['bookingId'] ?? '';
+      return _fadeSlideRoute(
+        settings,
+        ChatScreen(
+          args: ChatScreenArgs(
+            bookingId: bookingId,
+            counterpartName: uri.queryParameters['name'] ?? 'Kaarigar',
+          ),
+        ),
       );
     }
 

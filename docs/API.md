@@ -577,3 +577,15 @@ Parses a customer's spoken English, Urdu, or Roman-Urdu home-service request int
 - `PATCH /bookings/:id/complete` — Body `{ cashReceived?, completionPhotoUrl? }`. Transitions `in_progress -> completed`, increments `jobsCompleted`, updates `onTimePercent`.
 - `PATCH /bookings/:id/cancel` — Customer cancel in `pending|accepted|on_the_way`, freeing worker if no other active job.
 - `POST /bookings/:id/offers` & `PATCH /offers/:id` — Create/accept/reject/counter price offers; auto-creates `ReviewFlag` when offer is >40% above fair max.
+
+
+---
+
+## Phase 3 (v3) — Polling Chat, Voice Notes & Media Uploads
+
+- `GET /bookings/:id/messages?after=<iso>` — Poll messages for a booking (participant-only or admin). Returns `{ messages, offers, bookingStatus, agreedPrice, priceMin, priceMax, serverTime }`.
+- `POST /bookings/:id/messages` — Send text JSON `{ body }` or multipart voice note (`audio`, max 2 MB, audio MIME allow-list, saved under `/uploads/voice/`). Rate-limited (`chatRateLimiter`), participant-only (`403` for outsiders), auto-translates EN↔UR with graceful fallback.
+- `PATCH /bookings/:id/messages/read` — Marks counterpart messages as read (`readAt`).
+- `GET /messages/threads` — Lists authenticated user's booking chat threads with `unreadCount` and `lastMessage`.
+- `POST /workers/me/photos` — Multipart worker photo upload (`profilePhoto` + up to 4 `workPhotos`, saved under `/uploads/workers/`).
+- `PATCH /bookings/:id/complete` — Also accepts optional multipart `completionPhoto` (saved under `/uploads/completions/`).
