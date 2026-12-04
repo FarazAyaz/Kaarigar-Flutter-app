@@ -603,3 +603,16 @@ Parses a customer's spoken English, Urdu, or Roman-Urdu home-service request int
 - `POST /ai/worker-job-line` — `{ workerId }` -> `{ line, source, cached }`.
 - `POST /reviews` — Extended with `qualityRating`, `punctualityRating`, `priceRating`, `behaviourRating`, `tags[]`, optional multipart `voice` audio; recalculates `trustScore` and inserts `ReviewFlag` on abusive or burst spam reviews.
 - `POST /agent/parse` — Extended to all 6 categories (`electrician`, `plumber`, `ac`, `carpenter`, `mechanic`, `painter`) + `intent: "book" | "search" | "diagnose"`.
+
+
+---
+
+## Phase 7 (v3) — Responsive Admin Console (`A1`–`A5`)
+
+All routes strictly enforce `authenticate + authorize('admin')` (`403` for customers/workers):
+- `GET /admin/overview` — Live worker online/free/busy/offline counts, double-booking invariant count, 7-day stacked trade series (`weeklyByTrade`), recent bookings, and open AI alerts.
+- `GET /admin/workers?tab=all|waiting|free|busy|suspended&q=` — Searchable workers directory with live status & trust scores.
+- `PATCH /admin/workers/:id/suspend` & `PATCH /admin/workers/:id/unsuspend` — Suspend (forces offline) or restore a worker account.
+- `GET /admin/bookings?status=&category=&q=&page=` — Live bookings list with worker live status & start-code verification timestamp.
+- `GET /admin/flags?status=&type=` & `PATCH /admin/flags/:id` (`{ action: remove|keep|message, remark? }`) — AI moderation flags (`remove` hides review & recalculates `trustScore`; `message` sends system message).
+- `GET /admin/trust` — Worker trust-score buckets and weekly review moderation totals.

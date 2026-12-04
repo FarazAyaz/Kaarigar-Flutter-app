@@ -30,7 +30,15 @@ const reviewVerificationSchema = z
     }
   });
 
+const resolveFlagSchema = z.object({
+  action: z.enum(['remove', 'keep', 'message'], {
+    error: 'Action must be remove, keep, or message.',
+  }),
+  remark: z.string().trim().max(500).optional().default(''),
+});
+
 module.exports = {
   listVerificationsQuerySchema,
   reviewVerificationSchema,
+  resolveFlagSchema,
 };

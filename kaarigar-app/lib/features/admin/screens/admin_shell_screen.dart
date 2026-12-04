@@ -11,10 +11,15 @@ import '../../auth/providers/auth_provider.dart';
 import '../../feedback/models/complaint_model.dart';
 import '../../feedback/providers/feedback_provider.dart';
 import '../../feedback/widgets/complaint_card.dart';
+import '../models/admin_console_models.dart';
 import '../models/admin_stats_model.dart';
 import '../providers/admin_provider.dart';
+import '../widgets/admin_bookings_tab.dart';
+import '../widgets/admin_flags_tab.dart';
 import '../widgets/admin_stat_card.dart';
+import '../widgets/admin_workers_directory_section.dart';
 import '../widgets/verification_list_tile.dart';
+import '../widgets/weekly_trade_chart.dart';
 
 class AdminShellScreen extends StatefulWidget {
   const AdminShellScreen({super.key});
@@ -25,6 +30,7 @@ class AdminShellScreen extends StatefulWidget {
 
 class _AdminShellScreenState extends State<AdminShellScreen> {
   int _currentIndex = 0;
+  bool _showWorkersDirectory = false;
 
   static const _verificationFilters = [
     ('pending', 'Pending'),
@@ -176,12 +182,40 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     final feedbackProvider = context.watch<FeedbackProvider>();
     final pendingCount = adminProvider.stats?.pendingVerifications ?? 0;
     final openComplaints = adminProvider.stats?.openComplaints ?? 0;
+    final openFlags = adminProvider.overview?.openFlagsCount ?? 0;
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
 
     final titles = [
       'Admin Dashboard',
       'Worker Verifications',
       'Complaints',
+      'Bookings',
+      'Reviews & Flags',
     ];
+
+    void onSelectTab(int index) {
+      setState(() => _currentIndex = index);
+      if (index == 0) {
+        adminProvider.loadDashboard(force: true);
+      } else if (index == 1) {
+        adminProvider.loadVerifications();
+        adminProvider.loadWorkers();
+      } else if (index == 2) {
+        feedbackProvider.loadAdminComplaints();
+      } else if (index == 3) {
+        adminProvider.loadBookings();
+      } else if (index == 4) {
+        adminProvider.loadFlags();
+      }
+    }
+
+    final bodyContent = switch (_currentIndex) {
+      0 => _buildDashboardTab(context, adminProvider),
+      1 => _buildVerificationsTab(context, adminProvider),
+      2 => _buildComplaintsTab(context, feedbackProvider),
+      3 => const AdminBookingsTab(),
+      _ => const AdminFlagsTab(),
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -204,57 +238,146 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           ),
         ],
       ),
-      body: switch (_currentIndex) {
-        0 => _buildDashboardTab(context, adminProvider),
-        1 => _buildVerificationsTab(context, adminProvider),
-        _ => _buildComplaintsTab(context, feedbackProvider),
-      },
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() => _currentIndex = index);
-          if (index == 0) {
-            adminProvider.loadDashboard(force: true);
-          } else if (index == 1) {
-            adminProvider.loadVerifications();
-          } else if (index == 2) {
-            feedbackProvider.loadAdminComplaints();
-          }
-        },
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard_rounded),
-            label: 'Dashboard',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: pendingCount > 0,
-              label: Text('$pendingCount'),
-              child: const Icon(Icons.fact_check_outlined),
+      body: isWide
+          ? Row(
+              children: [
+                NavigationRail(
+                  backgroundColor: AppColors.primaryDark,
+                  selectedIndex: _currentIndex,
+                  onDestinationSelected: onSelectTab,
+                  extended: MediaQuery.sizeOf(context).width >= 1120,
+                  selectedIconTheme:
+                      const IconThemeData(color: AppColors.accent),
+                  unselectedIconTheme:
+                      const IconThemeData(color: Colors.white70),
+                  selectedLabelTextStyle: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  unselectedLabelTextStyle:
+                      const TextStyle(color: Colors.white70),
+                  indicatorColor: AppColors.primaryLight,
+                  leading: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: AppColors.accent,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.handyman_rounded,
+                            color: AppColors.primaryDark,
+                            size: 20,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  destinations: [
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.dashboard_outlined),
+                      selectedIcon: Icon(Icons.dashboard_rounded),
+                      label: Text('Dashboard'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Badge(
+                        isLabelVisible: pendingCount > 0,
+                        label: Text('$pendingCount'),
+                        child: const Icon(Icons.fact_check_outlined),
+                      ),
+                      selectedIcon: const Icon(Icons.fact_check_rounded),
+                      label: const Text('Verifications'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Badge(
+                        isLabelVisible: openComplaints > 0,
+                        label: Text('$openComplaints'),
+                        child: const Icon(Icons.report_gmailerrorred_outlined),
+                      ),
+                      selectedIcon: const Icon(Icons.report_rounded),
+                      label: const Text('Complaints'),
+                    ),
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.calendar_month_outlined),
+                      selectedIcon: Icon(Icons.calendar_month_rounded),
+                      label: Text('Bookings'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Badge(
+                        isLabelVisible: openFlags > 0,
+                        label: Text('$openFlags'),
+                        child: const Icon(Icons.flag_outlined),
+                      ),
+                      selectedIcon: const Icon(Icons.flag_rounded),
+                      label: const Text('Flags'),
+                    ),
+                  ],
+                ),
+                Expanded(child: bodyContent),
+              ],
+            )
+          : bodyContent,
+      bottomNavigationBar: isWide
+          ? null
+          : NavigationBar(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: onSelectTab,
+              destinations: [
+                const NavigationDestination(
+                  icon: Icon(Icons.dashboard_outlined),
+                  selectedIcon: Icon(Icons.dashboard_rounded),
+                  label: 'Dashboard',
+                ),
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: pendingCount > 0,
+                    label: Text('$pendingCount'),
+                    child: const Icon(Icons.fact_check_outlined),
+                  ),
+                  selectedIcon: Badge(
+                    isLabelVisible: pendingCount > 0,
+                    label: Text('$pendingCount'),
+                    child: const Icon(Icons.fact_check_rounded),
+                  ),
+                  label: 'Verifications',
+                ),
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: openComplaints > 0,
+                    label: Text('$openComplaints'),
+                    child: const Icon(Icons.report_gmailerrorred_outlined),
+                  ),
+                  selectedIcon: Badge(
+                    isLabelVisible: openComplaints > 0,
+                    label: Text('$openComplaints'),
+                    child: const Icon(Icons.report_rounded),
+                  ),
+                  label: 'Complaints',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.calendar_month_outlined),
+                  selectedIcon: Icon(Icons.calendar_month_rounded),
+                  label: 'Bookings',
+                ),
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: openFlags > 0,
+                    label: Text('$openFlags'),
+                    child: const Icon(Icons.flag_outlined),
+                  ),
+                  selectedIcon: Badge(
+                    isLabelVisible: openFlags > 0,
+                    label: Text('$openFlags'),
+                    child: const Icon(Icons.flag_rounded),
+                  ),
+                  label: 'Flags',
+                ),
+              ],
             ),
-            selectedIcon: Badge(
-              isLabelVisible: pendingCount > 0,
-              label: Text('$pendingCount'),
-              child: const Icon(Icons.fact_check_rounded),
-            ),
-            label: 'Verifications',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: openComplaints > 0,
-              label: Text('$openComplaints'),
-              child: const Icon(Icons.report_gmailerrorred_outlined),
-            ),
-            selectedIcon: Badge(
-              isLabelVisible: openComplaints > 0,
-              label: Text('$openComplaints'),
-              child: const Icon(Icons.report_rounded),
-            ),
-            label: 'Complaints',
-          ),
-        ],
-      ),
     );
   }
 
@@ -363,6 +486,11 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
+          // A1 — Live Worker Status + Double-Booking Invariant + Weekly Trade CustomPainter Chart
+          if (adminProvider.overview != null) ...[
+            _A1OverviewAnalyticsSection(overview: adminProvider.overview!),
+            const SizedBox(height: AppSpacing.md),
+          ],
           // A1-style Bookings by Category Bar Chart (pure Flutter widgets, live DB data)
           _BookingsByCategoryChartCard(
             bookingsByCategory: data.bookingsByCategory,
@@ -434,41 +562,86 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
 
     return Column(
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.screenPadding,
             AppSpacing.xs,
             AppSpacing.screenPadding,
-            AppSpacing.sm,
+            4,
           ),
           child: Row(
-            children: _verificationFilters.map((entry) {
-              final selected = adminProvider.selectedFilter == entry.$1;
-              return Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.xs),
-                child: ChoiceChip(
-                  label: Text(entry.$2),
-                  selected: selected,
-                  selectedColor: colors.primary,
-                  labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: selected
-                            ? colors.onPrimary
-                            : semantic.textPrimary,
-                      ),
-                  side: BorderSide(
-                    color: selected ? colors.primary : semantic.border,
-                  ),
-                  onSelected: (_) =>
-                      adminProvider.loadVerifications(status: entry.$1),
-                ),
-              );
-            }).toList(),
+            children: [
+              ChoiceChip(
+                label: const Text('Queue'),
+                selected: !_showWorkersDirectory,
+                onSelected: (_) =>
+                    setState(() => _showWorkersDirectory = false),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('All Workers'),
+                selected: _showWorkersDirectory,
+                onSelected: (_) {
+                  setState(() => _showWorkersDirectory = true);
+                  adminProvider.loadWorkers();
+                },
+              ),
+            ],
           ),
         ),
-        Expanded(
-          child: _buildVerificationsBody(context, adminProvider),
-        ),
+        if (_showWorkersDirectory)
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () => adminProvider.loadWorkers(),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                children: [
+                  AdminWorkersDirectorySection(
+                    onReviewVerification: _openVerificationDetail,
+                  ),
+                ],
+              ),
+            ),
+          )
+        else ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenPadding,
+              AppSpacing.xs,
+              AppSpacing.screenPadding,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: _verificationFilters.map((entry) {
+                final selected = adminProvider.selectedFilter == entry.$1;
+                return Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xs),
+                  child: ChoiceChip(
+                    label: Text(entry.$2),
+                    selected: selected,
+                    selectedColor: colors.primary,
+                    labelStyle:
+                        Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color: selected
+                                  ? colors.onPrimary
+                                  : semantic.textPrimary,
+                            ),
+                    side: BorderSide(
+                      color: selected ? colors.primary : semantic.border,
+                    ),
+                    onSelected: (_) =>
+                        adminProvider.loadVerifications(status: entry.$1),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          Expanded(
+            child: _buildVerificationsBody(context, adminProvider),
+          ),
+        ],
       ],
     );
   }
@@ -904,6 +1077,166 @@ class _BookingsByCategoryChartCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+class _A1OverviewAnalyticsSection extends StatelessWidget {
+  const _A1OverviewAnalyticsSection({required this.overview});
+
+  final AdminOverviewModel overview;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final sem = context.semanticColors;
+    final total = overview.totalWorkers.clamp(1, 999999);
+
+    return Column(
+      children: [
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Bookings this week',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: sem.lavenderSurface,
+                      borderRadius: AppSpacing.borderRadiusPill,
+                    ),
+                    child: Text(
+                      'By trade',
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              WeeklyTradeChart(points: overview.weeklyByTrade),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Live Worker Status', style: theme.textTheme.titleMedium),
+              const SizedBox(height: AppSpacing.sm),
+              _StatusBarRow(
+                label: 'Free',
+                count: overview.freeWorkers,
+                ratio: overview.freeWorkers / total,
+                color: AppColors.primary,
+              ),
+              const SizedBox(height: 8),
+              _StatusBarRow(
+                label: 'Busy (on a job)',
+                count: overview.busyWorkers,
+                ratio: overview.busyWorkers / total,
+                color: AppColors.accentDark,
+              ),
+              const SizedBox(height: 8),
+              _StatusBarRow(
+                label: 'Offline / Unverified',
+                count: overview.offlineWorkers,
+                ratio: overview.offlineWorkers / total,
+                color: AppColors.slate400,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: overview.doubleBookingCount == 0
+                      ? sem.lavenderSurface
+                      : sem.errorSurface,
+                  borderRadius: AppSpacing.borderRadiusMd,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      overview.doubleBookingCount == 0
+                          ? Icons.check_circle_outline_rounded
+                          : Icons.warning_amber_rounded,
+                      size: 18,
+                      color: overview.doubleBookingCount == 0
+                          ? AppColors.primary
+                          : sem.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        overview.doubleBookingCount == 0
+                            ? '0 double-bookings — every worker has at most 1 active job'
+                            : '${overview.doubleBookingCount} double-booking alerts detected!',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: overview.doubleBookingCount == 0
+                              ? sem.textPrimary
+                              : sem.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatusBarRow extends StatelessWidget {
+  const _StatusBarRow({
+    required this.label,
+    required this.count,
+    required this.ratio,
+    required this.color,
+  });
+
+  final String label;
+  final int count;
+  final double ratio;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final sem = context.semanticColors;
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: theme.textTheme.bodySmall),
+            Text('$count', style: theme.textTheme.titleSmall),
+          ],
+        ),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: AppSpacing.borderRadiusPill,
+          child: LinearProgressIndicator(
+            value: ratio.clamp(0.0, 1.0),
+            minHeight: 7,
+            backgroundColor: sem.creamCard,
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+        ),
+      ],
     );
   }
 }

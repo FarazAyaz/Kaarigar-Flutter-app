@@ -40,3 +40,9 @@ Assumptions & environment notes:
 - Extended `WorkerProfileModel`, `WorkerRepository`, and `WorkerProvider` with `isAvailable`, `experienceYears`, `jobsCompleted`, `onTimePercent`, `trustScore`, `uploadPhotos` (`/workers/me/photos`), `toggleAvailability` (`/workers/me/availability`), and `extractProfileFromVoice` (`/ai/worker-profile-from-voice`).
 - Built `WorkerVoiceOnboardingScreen` (W3–W5 voice intro -> AI extraction -> confirm/edit -> profile & work photos), `WorkerActiveJobScreen` (W8/WM5 auto-Busy banner, Call/Chat, ETA "On the way", 4-digit Start Code verification, cash stepper + completion photo), and `IncomingCallAlertSheet` (WM1 45s countdown + bundled `assets/audio/ring.wav` chime + Urdu/English TTS read-out).
 - Upgraded `WorkerShellScreen` (W6 Available/Busy Navy switch, active job banner, earnings tile, 4s polling for WM1 alerts, WM6 decline reason codes) and `WorkerJobDoneScreen` (W9 "Go available again" CTA); verified `flutter analyze` (0 issues) and 31/31 tests.
+
+
+## Phase 7: Responsive Admin (A1–A5 inside Flutter app)
+- Added admin-only backend routes (`GET /admin/overview`, `/admin/workers?tab=&q=`, `PATCH /admin/workers/:id/suspend|unsuspend`, `GET /admin/bookings`, `GET/PATCH /admin/flags`, `GET /admin/trust`) with 403 guards for non-admins.
+- Upgraded `AdminShellScreen` to responsive `NavigationRail` (>= 900px dark navy sidebar) + `NavigationBar` (mobile), added `WeeklyTradeChart` (`CustomPainter`), Live Worker Status bars + `0 double-bookings` check, `AdminWorkersDirectorySection` (A2), `AdminBookingsTab` (A3), and `AdminFlagsTab` (A4 with Remove/Keep/Message).
+- Verified `phase7_admin_console.test.js` (100% passing), `flutter analyze` (0 issues), and `flutter test` (31/31 passing).

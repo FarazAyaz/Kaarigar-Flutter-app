@@ -7,6 +7,7 @@ const { authenticate, authorize } = require('../middleware/auth');
 const {
   listVerificationsQuerySchema,
   reviewVerificationSchema,
+  resolveFlagSchema,
 } = require('../validators/admin.validator');
 const {
   listComplaintsQuerySchema,
@@ -19,8 +20,21 @@ const router = express.Router();
 router.use(authenticate, authorize(Role.admin));
 
 router.get('/stats', adminController.getStats);
+router.get('/overview', adminController.getOverview);
+router.get('/trust', adminController.getTrust);
 
 router.get('/workers', adminController.listWorkers);
+router.patch('/workers/:id/suspend', adminController.suspendWorker);
+router.patch('/workers/:id/unsuspend', adminController.unsuspendWorker);
+
+router.get('/bookings', adminController.listBookings);
+
+router.get('/flags', adminController.listFlags);
+router.patch(
+  '/flags/:id',
+  validate(resolveFlagSchema),
+  adminController.resolveFlag
+);
 
 router.get(
   '/verifications',

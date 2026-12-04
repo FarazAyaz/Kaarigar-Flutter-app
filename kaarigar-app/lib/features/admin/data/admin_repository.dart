@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../models/admin_console_models.dart';
 import '../models/admin_stats_model.dart';
 import '../models/admin_verification_model.dart';
 
@@ -18,6 +19,109 @@ class AdminRepository {
       return AdminStatsModel.fromJson(data);
     }
     throw ApiException.unexpected('Unexpected admin stats response.');
+  }
+
+  Future<AdminOverviewModel?> fetchOverview() async {
+    try {
+      final response = await _apiClient.get('/admin/overview');
+      if (response.data is Map<String, dynamic>) {
+        return AdminOverviewModel.fromJson(
+          response.data as Map<String, dynamic>,
+        );
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<List<AdminWorkerRow>> fetchWorkers({
+    String tab = 'all',
+    String query = '',
+  }) async {
+    final response = await _apiClient.get(
+      '/admin/workers',
+      queryParameters: {
+        if (tab != 'all') 'tab': tab,
+        if (query.trim().isNotEmpty) 'q': query.trim(),
+      },
+    );
+    final data = response.data;
+    if (data is Map<String, dynamic> && data['workers'] is List) {
+      return (data['workers'] as List)
+          .whereType<Map<String, dynamic>>()
+          .map(AdminWorkerRow.fromJson)
+          .toList();
+    }
+    return const [];
+  }
+
+  Future<void> setWorkerSuspended(String workerId, bool suspend) async {
+    final path = suspend
+        ? '/admin/workers/$workerId/suspend'
+        : '/admin/workers/$workerId/unsuspend';
+    await _apiClient.patch(path);
+  }
+
+  Future<({List<AdminBookingRow> bookings, Map<String, int> counts})>
+      fetchBookings({String? status}) async {
+    final response = await _apiClient.get(
+      '/admin/bookings',
+      queryParameters: {
+        if (status != null && status != 'all') 'status': status,
+      },
+    );
+    final data = (response.data as Map<String, dynamic>?) ?? const {};
+    final rawList = (data['bookings'] as List<dynamic>?) ?? const [];
+    final rawCounts = (data['counts'] as Map<String, dynamic>?) ?? const {};
+    return (
+      bookings: rawList
+          .whereType<Map<String, dynamic>>()
+          .map(AdminBookingRow.fromJson)
+          .toList(),
+      counts: rawCounts.map((k, v) => MapEntry(k, (v as num?)?.toInt() ?? 0)),
+    );
+  }
+
+  Future<List<AdminFlagItem>> fetchFlags({String status = 'open'}) async {
+    final response = await _apiClient.get(
+      '/admin/flags',
+      queryParameters: {
+        if (status != 'all') 'status': status,
+      },
+    );
+    final data = response.data;
+    if (data is Map<String, dynamic> && data['flags'] is List) {
+      return (data['flags'] as List)
+          .whereType<Map<String, dynamic>>()
+          .map(AdminFlagItem.fromJson)
+          .toList();
+    }
+    return const [];
+  }
+
+  Future<void> resolveFlag({
+    required String flagId,
+    required String action,
+    String remark = '',
+  }) async {
+    await _apiClient.patch(
+      '/admin/flags/$flagId',
+      body: {
+        'action': action,
+        'remark': remark,
+      },
+    );
+  }
+
+  Future<AdminTrustSummary?> fetchTrust() async {
+    try {
+      final response = await _apiClient.get('/admin/trust');
+      if (response.data is Map<String, dynamic>) {
+        return AdminTrustSummary.fromJson(
+          response.data as Map<String, dynamic>,
+        );
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<List<AdminVerificationItem>> fetchVerifications({
