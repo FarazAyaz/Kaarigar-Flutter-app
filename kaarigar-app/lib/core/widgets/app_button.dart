@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
-enum AppButtonVariant { primary, secondary, outline }
+enum AppButtonVariant { primary, secondary, outline, danger }
 
 enum AppButtonSize { medium, large }
 
@@ -15,6 +15,7 @@ class AppButton extends StatelessWidget {
     this.variant = AppButtonVariant.primary,
     this.size = AppButtonSize.large,
     this.icon,
+    this.trailingIcon,
     this.isLoading = false,
     this.fullWidth = true,
   });
@@ -24,6 +25,7 @@ class AppButton extends StatelessWidget {
   final AppButtonVariant variant;
   final AppButtonSize size;
   final IconData? icon;
+  final IconData? trailingIcon;
   final bool isLoading;
   final bool fullWidth;
 
@@ -49,19 +51,23 @@ class AppButton extends StatelessWidget {
         borderSide = null;
       case AppButtonVariant.secondary:
         backgroundColor = AppColors.accent;
-        foregroundColor = AppColors.slate950;
+        foregroundColor = AppColors.slate900;
+        borderSide = null;
+      case AppButtonVariant.danger:
+        backgroundColor = semantic.error;
+        foregroundColor = Colors.white;
         borderSide = null;
       case AppButtonVariant.outline:
         backgroundColor = Colors.transparent;
         foregroundColor = colors.primary;
         borderSide = BorderSide(
-          color: isEnabled ? colors.primary : semantic.border,
+          color: isEnabled ? colors.primary.withValues(alpha: 0.7) : semantic.border,
           width: 1.4,
         );
     }
 
     final shape = RoundedRectangleBorder(
-      borderRadius: AppSpacing.borderRadiusMd,
+      borderRadius: BorderRadius.circular(14),
       side: borderSide ?? BorderSide.none,
     );
 
@@ -79,7 +85,7 @@ class AppButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: size == AppButtonSize.large ? 20 : 18),
+                Icon(icon, size: size == AppButtonSize.large ? 19 : 17),
                 const SizedBox(width: AppSpacing.xs),
               ],
               Flexible(
@@ -89,10 +95,14 @@ class AppButton extends StatelessWidget {
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: foregroundColor,
                     fontSize: size == AppButtonSize.large ? 15 : 13.5,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
+              if (trailingIcon != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                Icon(trailingIcon, size: size == AppButtonSize.large ? 19 : 17),
+              ],
             ],
           );
 

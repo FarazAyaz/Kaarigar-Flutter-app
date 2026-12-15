@@ -16,8 +16,7 @@ import '../data/customer_repository.dart';
 import '../models/public_worker_model.dart';
 import '../providers/customer_provider.dart';
 
-/// M2 & CM2 — AI Diagnosis screen (text, up to 3 photos, or voice note ->
-/// trade match, confidence bar, grounded PKR fair price range, urgency pills).
+/// Redesigned AI Problem Diagnosis & Result screen matching the reference Deep Teal design.
 class AiDiagnosisScreen extends StatefulWidget {
   const AiDiagnosisScreen({
     super.key,
@@ -51,7 +50,8 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
       _textCtrl.text = widget.initialText!.trim();
     }
     if (widget.autoPickPhoto) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _pickPhoto(ImageSource.gallery));
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _pickPhoto(ImageSource.gallery));
     }
   }
 
@@ -95,7 +95,8 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
     final text = _textCtrl.text.trim();
     if (text.isEmpty && _photos.isEmpty && _voiceNote == null) {
       setState(() {
-        _error = 'Please describe the problem, add a photo, or record a voice note.';
+        _error =
+            'Please describe the problem, add a photo, or record a voice note.';
       });
       return;
     }
@@ -171,40 +172,47 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final sem = context.semanticColors;
     final loc = context.watch<LocaleProvider>();
     final isUrdu = loc.isUrdu;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isUrdu ? 'AI تشخیص' : 'AI Problem Diagnosis'),
+        title: Text(isUrdu ? 'AI تشخیص' : 'AI Diagnosis'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.screenPadding),
         children: [
-          // Header badge
           Row(
             children: [
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 decoration: BoxDecoration(
-                  color: AppColors.aiPink,
+                  color: sem.tealSurface,
                   borderRadius: AppSpacing.borderRadiusPill,
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: 0.25),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.auto_awesome_rounded,
                       size: 14,
-                      color: AppColors.aiPinkInk,
+                      color: colors.primary,
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      isUrdu ? 'AI تشخیص اور مناسب قیمت' : 'AI Diagnosis & Fair Price',
+                      isUrdu
+                          ? 'AI تشخیص اور مناسب قیمت'
+                          : 'AI Diagnosis & Fair Price',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.aiPinkInk,
+                        color: colors.primary,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -216,19 +224,222 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
           Text(
             _diagnosis == null
                 ? loc.t(
-                    'Tell us or snap a photo of what is broken',
-                    'خرابی کے بارے میں لکھیں، بولیں یا تصویر کھینچیں',
+                    'Describe your problem or upload a photo',
+                    'خرابی کے بارے میں لکھیں، بولیں یا تصویر اپلوڈ کریں',
                   )
-                : loc.t('Here is what we think is wrong', 'ہماری AI تشخیص'),
+                : loc.t('Diagnosis Result', 'AI تشخیص کا نتیجہ'),
             style: theme.textTheme.headlineMedium,
           ),
           const SizedBox(height: AppSpacing.md),
 
-          // Input card (always editable)
+          // Input Card: Photo Upload Box + Circular Voice Mic + Text Description
           AppCard(
+            borderRadius: 20,
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Photo upload container matching reference
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: sem.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: colors.primary.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: sem.tealSurface,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.camera_alt_rounded,
+                          color: colors.primary,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        loc.t(
+                          'Upload Photo or Take Photo',
+                          'تصویر اپلوڈ کریں یا کیمرے سے کھینچیں',
+                        ),
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        loc.t(
+                          'Up to 3 clear photos of the issue',
+                          'زیادہ سے زیادہ 3 واضح تصاویر',
+                        ),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _isAnalyzing || _photos.length >= 3
+                                  ? null
+                                  : () => _pickPhoto(ImageSource.camera),
+                              icon: const Icon(Icons.camera_alt_outlined, size: 17),
+                              label: Text(loc.t('Camera', 'کیمرہ')),
+                              style: OutlinedButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _isAnalyzing || _photos.length >= 3
+                                  ? null
+                                  : () => _pickPhoto(ImageSource.gallery),
+                              icon:
+                                  const Icon(Icons.photo_library_outlined, size: 17),
+                              label: Text(loc.t('Gallery', 'گیلری')),
+                              style: OutlinedButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                if (_photos.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(
+                    height: 76,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _photos.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        return Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.memory(
+                                _photos[index].bytes,
+                                width: 88,
+                                height: 76,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            Positioned(
+                              top: 3,
+                              right: 3,
+                              child: GestureDetector(
+                                onTap: () =>
+                                    setState(() => _photos.removeAt(index)),
+                                child: const CircleAvatar(
+                                  radius: 11,
+                                  backgroundColor: Colors.black54,
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 14,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: AppSpacing.md),
+
+                // Voice Input circular action row
+                InkWell(
+                  onTap: _isAnalyzing ? null : _recordVoice,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _voiceNote != null
+                          ? sem.successSurface
+                          : sem.tealSurface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: (_voiceNote != null ? sem.success : colors.primary)
+                            .withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: _voiceNote != null
+                                ? sem.success
+                                : colors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            _voiceNote != null
+                                ? Icons.check_rounded
+                                : Icons.mic_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _voiceNote != null
+                                    ? loc.t(
+                                        'Voice note attached (${_voiceNote!.durationSec}s)',
+                                        'آواز منسلک ہے (${_voiceNote!.durationSec}s)',
+                                      )
+                                    : loc.t(
+                                        'Or use voice input',
+                                        'یا آواز میں بیان کریں',
+                                      ),
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: _voiceNote != null
+                                      ? sem.success
+                                      : colors.primary,
+                                ),
+                              ),
+                              Text(
+                                loc.t(
+                                  'Speak in English or Urdu — transcribed automatically',
+                                  'اردو یا انگلش میں بولیں',
+                                ),
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: AppSpacing.md),
                 TextField(
                   controller: _textCtrl,
                   maxLines: 3,
@@ -240,8 +451,7 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                // Quick example chips
+                const SizedBox(height: AppSpacing.xs + 2),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
@@ -263,91 +473,6 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                       ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _isAnalyzing || _photos.length >= 3
-                            ? null
-                            : () => _pickPhoto(ImageSource.camera),
-                        icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                        label: Text(loc.t('Camera', 'کیمرہ')),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _isAnalyzing || _photos.length >= 3
-                            ? null
-                            : () => _pickPhoto(ImageSource.gallery),
-                        icon: const Icon(Icons.photo_library_outlined, size: 18),
-                        label: Text(loc.t('Gallery', 'گیلری')),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _isAnalyzing ? null : _recordVoice,
-                        icon: Icon(
-                          _voiceNote != null
-                              ? Icons.check_circle_rounded
-                              : Icons.mic_none_rounded,
-                          size: 18,
-                          color: _voiceNote != null ? sem.success : null,
-                        ),
-                        label: Text(
-                          _voiceNote != null
-                              ? '${_voiceNote!.durationSec}s'
-                              : loc.t('Voice', 'آواز'),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (_photos.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  SizedBox(
-                    height: 76,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _photos.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        return Stack(
-                          children: [
-                            ClipRRect(
-                              borderRadius: AppSpacing.borderRadiusSm,
-                              child: Image.memory(
-                                _photos[index].bytes,
-                                width: 88,
-                                height: 76,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                            Positioned(
-                              top: 2,
-                              right: 2,
-                              child: GestureDetector(
-                                onTap: () =>
-                                    setState(() => _photos.removeAt(index)),
-                                child: const CircleAvatar(
-                                  radius: 11,
-                                  backgroundColor: Colors.black54,
-                                  child: Icon(
-                                    Icons.close_rounded,
-                                    size: 14,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ],
                 if (_error != null) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -358,7 +483,7 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                 const SizedBox(height: AppSpacing.md),
                 AppButton(
                   label: _diagnosis == null
-                      ? loc.t('Diagnose Problem', 'مسئلہ چیک کریں')
+                      ? loc.t('Analyze with AI', 'AI سے تشخیص کریں')
                       : loc.t('Re-analyse', 'دوبارہ چیک کریں'),
                   icon: Icons.auto_awesome_rounded,
                   isLoading: _isAnalyzing,
@@ -368,15 +493,16 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
             ),
           ),
 
-          // CM2 Analysing State
+          // Analysing state card
           if (_isAnalyzing) ...[
             const SizedBox(height: AppSpacing.lg),
             AppCard(
-              backgroundColor: AppColors.aiPink,
+              backgroundColor: sem.tealSurface,
+              borderColor: colors.primary.withValues(alpha: 0.3),
               child: Column(
                 children: [
                   const SizedBox(height: 8),
-                  const CircularProgressIndicator(color: AppColors.aiPinkInk),
+                  CircularProgressIndicator(color: colors.primary),
                   const SizedBox(height: 14),
                   Text(
                     loc.t(
@@ -385,7 +511,7 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                     ),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleSmall?.copyWith(
-                      color: AppColors.aiPinkInk,
+                      color: colors.primary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -394,45 +520,54 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
             ),
           ],
 
-          // M2 Result Card
+          // Diagnosis Result Card matching reference Diagnosis Result screen
           if (_diagnosis != null && !_isAnalyzing) ...[
             const SizedBox(height: AppSpacing.lg),
             AppCard(
+              borderRadius: 22,
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        'LIKELY ISSUE',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          letterSpacing: 0.8,
-                          color: sem.textMuted,
-                        ),
+                  Center(
+                    child: Container(
+                      width: 62,
+                      height: 62,
+                      decoration: BoxDecoration(
+                        color: sem.successSurface,
+                        shape: BoxShape.circle,
                       ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.aiPink,
-                          borderRadius: AppSpacing.borderRadiusPill,
-                        ),
-                        child: Text(
-                          '${(_diagnosis!.confidence * 100).round()}% confident',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: AppColors.aiPinkInk,
-                          ),
-                        ),
+                      child: Icon(
+                        Icons.check_circle_rounded,
+                        size: 36,
+                        color: sem.success,
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.sm),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: sem.tealSurface,
+                        borderRadius: AppSpacing.borderRadiusPill,
+                      ),
+                      child: Text(
+                        'Confidence: ${(_diagnosis!.confidence * 100).round()}%',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
                     _diagnosis!.issueTitle,
+                    textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 8),
@@ -441,37 +576,39 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                     child: LinearProgressIndicator(
                       value: _diagnosis!.confidence.clamp(0.1, 1.0),
                       minHeight: 7,
-                      backgroundColor: AppColors.aiPink,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        AppColors.aiPinkInk,
-                      ),
+                      backgroundColor: sem.surfaceSubtle,
+                      valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
                     ),
                   ),
                   const SizedBox(height: 12),
                   Text(
                     _diagnosis!.explanation,
+                    textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  // Trade + Fair Price cards side by side
+                  // Trade + Estimated Fair Price side by side
                   Row(
                     children: [
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: _diagnosis!.category.tileBg,
-                            borderRadius: AppSpacing.borderRadiusMd,
+                            color: isDark
+                                ? _diagnosis!.category.tileFg
+                                    .withValues(alpha: 0.16)
+                                : _diagnosis!.category.tileBg,
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                loc.t('You need', 'مطلوبہ کاریگر'),
+                                loc.t('Recommended Trade', 'مطلوبہ کاریگر'),
                                 style: theme.textTheme.labelSmall,
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 5),
                               Row(
                                 children: [
                                   Icon(
@@ -485,7 +622,8 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                                       isUrdu
                                           ? _diagnosis!.category.urduLabel
                                           : _diagnosis!.category.label,
-                                      style: theme.textTheme.titleSmall?.copyWith(
+                                      style:
+                                          theme.textTheme.titleSmall?.copyWith(
                                         color: _diagnosis!.category.tileFg,
                                       ),
                                     ),
@@ -501,21 +639,21 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: sem.lavenderSurface,
-                            borderRadius: AppSpacing.borderRadiusMd,
+                            color: sem.tealSurface,
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                loc.t('Fair price nearby', 'مناسب قیمت'),
+                                loc.t('Estimated Cost', 'مناسب قیمت'),
                                 style: theme.textTheme.labelSmall,
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 5),
                               Text(
-                                'Rs ${_numFmt.format(_diagnosis!.priceMin)} – ${_numFmt.format(_diagnosis!.priceMax)}',
+                                'PKR ${_numFmt.format(_diagnosis!.priceMin)} – ${_numFmt.format(_diagnosis!.priceMax)}',
                                 style: theme.textTheme.titleSmall?.copyWith(
-                                  color: AppColors.primary,
+                                  color: colors.primary,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -527,13 +665,12 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  // What the worker hears (Urdu brief + Listen TTS)
                   if (_diagnosis!.urduBrief.isNotEmpty) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: sem.creamCard,
-                        borderRadius: AppSpacing.borderRadiusMd,
+                        color: sem.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: sem.border),
                       ),
                       child: Row(
@@ -567,8 +704,8 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                                   );
                             },
                             style: IconButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
+                              backgroundColor: colors.primary,
+                              foregroundColor: colors.onPrimary,
                             ),
                             icon: const Icon(Icons.volume_up_rounded),
                           ),
@@ -578,7 +715,6 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                     const SizedBox(height: AppSpacing.md),
                   ],
 
-                  // Urgency pills
                   Text(
                     loc.t('When do you need help?', 'آپ کو مدد کب چاہیے؟'),
                     style: theme.textTheme.titleSmall,
@@ -592,9 +728,9 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                       return ChoiceChip(
                         label: Text(isUrdu ? u.urduLabel : u.label),
                         selected: selected,
-                        selectedColor: AppColors.primary,
+                        selectedColor: colors.primary,
                         labelStyle: TextStyle(
-                          color: selected ? Colors.white : sem.textPrimary,
+                          color: selected ? colors.onPrimary : sem.textPrimary,
                           fontWeight: FontWeight.w700,
                         ),
                         onSelected: (_) =>
@@ -606,10 +742,10 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
 
                   AppButton(
                     label: loc.t(
-                      'See available ${_diagnosis!.category.label}s',
+                      'Find ${_diagnosis!.category.label}s',
                       'دستیاب ${_diagnosis!.category.urduLabel} دیکھیں',
                     ),
-                    icon: Icons.arrow_forward_rounded,
+                    trailingIcon: Icons.arrow_forward_rounded,
                     onPressed: _findMatchingWorkers,
                   ),
                 ],

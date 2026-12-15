@@ -110,7 +110,7 @@ class _DeclineReasonSheetContentState extends State<DeclineReasonSheetContent> {
             final urdu = item.$2;
             final selected = _selected == label;
             return Material(
-              color: selected ? semantic.lavenderSurface : semantic.surfaceElevated,
+              color: selected ? semantic.tealSurface : semantic.surfaceElevated,
               borderRadius: AppSpacing.borderRadiusLg,
               child: InkWell(
                 borderRadius: AppSpacing.borderRadiusLg,
@@ -158,7 +158,7 @@ class _DeclineReasonSheetContentState extends State<DeclineReasonSheetContent> {
             vertical: AppSpacing.xs + 2,
           ),
           decoration: BoxDecoration(
-            color: semantic.creamCard,
+            color: semantic.surfaceSubtle,
             borderRadius: AppSpacing.borderRadiusMd,
           ),
           child: Row(
@@ -230,12 +230,15 @@ class ConfirmJobCompleteSheetContent extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: semantic.creamCard,
+            color: semantic.tealSurface,
             borderRadius: AppSpacing.borderRadiusMd,
+            border: Border.all(
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+            ),
           ),
           child: Row(
             children: [
-              const Icon(Icons.payments_outlined, color: AppColors.primary),
+              Icon(Icons.payments_outlined, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(

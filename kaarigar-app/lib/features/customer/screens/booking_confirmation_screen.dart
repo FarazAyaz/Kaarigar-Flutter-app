@@ -16,9 +16,16 @@ class BookingConfirmationScreen extends StatelessWidget {
 
   static final _dateFormat = DateFormat('EEE, dd MMM yyyy · hh:mm a');
 
+  String get _bookingRef {
+    final clean = booking.id.replaceAll('-', '').toUpperCase();
+    final tail = clean.length >= 4 ? clean.substring(clean.length - 4) : clean;
+    return '#KRG$tail';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final semantic = context.semanticColors;
 
     return Scaffold(
@@ -33,15 +40,22 @@ class BookingConfirmationScreen extends StatelessWidget {
                 children: [
                   Center(
                     child: Container(
-                      width: 82,
-                      height: 82,
+                      width: 84,
+                      height: 84,
                       decoration: BoxDecoration(
                         color: semantic.successSurface,
                         shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: semantic.success.withValues(alpha: 0.2),
+                            blurRadius: 18,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
                       ),
                       child: Icon(
                         Icons.check_circle_rounded,
-                        size: 48,
+                        size: 50,
                         color: semantic.success,
                       ),
                     ),
@@ -52,7 +66,27 @@ class BookingConfirmationScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: theme.textTheme.displayMedium,
                   ),
-                  const SizedBox(height: AppSpacing.xs),
+                  const SizedBox(height: 6),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: semantic.tealSurface,
+                        borderRadius: AppSpacing.borderRadiusPill,
+                      ),
+                      child: Text(
+                        'Booking ID $_bookingRef',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
                     'Your request has been sent to ${booking.workerName}. Track acceptance updates in My Bookings.',
                     textAlign: TextAlign.center,
@@ -60,8 +94,22 @@ class BookingConfirmationScreen extends StatelessWidget {
                       color: semantic.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: AppSpacing.md),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: SizedBox(
+                      height: 112,
+                      width: double.infinity,
+                      child: Image.asset(
+                        'assets/images/home_illustration.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
                   AppCard(
+                    borderRadius: 20,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -115,13 +163,27 @@ class BookingConfirmationScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   AppButton(
-                    label: 'Back to Home',
-                    variant: AppButtonVariant.outline,
+                    label: 'Track Booking',
+                    variant: AppButtonVariant.secondary,
+                    icon: Icons.track_changes_rounded,
+                    onPressed: () => Navigator.of(context).pushReplacementNamed(
+                      AppRoutes.customerBookingTracker,
+                      arguments: booking,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  TextButton(
                     onPressed: () => Navigator.of(context)
                         .pushNamedAndRemoveUntil(
                           AppRoutes.customerHome,
                           (_) => false,
                         ),
+                    child: Text(
+                      'Back to Home',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: semantic.textSecondary,
+                      ),
+                    ),
                   ),
                 ],
               ),

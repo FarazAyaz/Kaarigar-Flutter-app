@@ -119,40 +119,42 @@ class ChatBubble extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: isMine
-                      ? Colors.white.withValues(alpha: 0.12)
-                      : AppColors.aiPink,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.translate_rounded,
-                          size: 13,
-                          color:
-                              isMine ? AppColors.accent : AppColors.aiPinkInk,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Translated',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color:
-                                isMine ? AppColors.accent : AppColors.aiPinkInk,
+                    color: isMine
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : sem.tealSurface,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.translate_rounded,
+                            size: 13,
+                            color: isMine
+                                ? AppColors.accent
+                                : theme.colorScheme.primary,
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      message.translatedBody!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: isMine ? Colors.white : AppColors.primaryDark,
+                          const SizedBox(width: 4),
+                          Text(
+                            'Translated',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: isMine
+                                  ? AppColors.accent
+                                  : theme.colorScheme.primary,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
+                      const SizedBox(height: 2),
+                      Text(
+                        message.translatedBody!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: isMine ? Colors.white : sem.textPrimary,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -358,7 +360,9 @@ class _VoiceMessageBubbleState extends State<_VoiceMessageBubble> {
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: widget.isMine
                               ? AppColors.accent
-                              : AppColors.aiPinkInk,
+                              : (theme.brightness == Brightness.dark
+                                  ? AppColors.aiPinkInkDark
+                                  : AppColors.aiPinkInk),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -420,25 +424,27 @@ class _OfferMessageCard extends StatelessWidget {
         color: sem.surfaceElevated,
         borderRadius: AppSpacing.borderRadiusLg,
         border: Border.all(
-          color: AppColors.aiPinkInk.withValues(alpha: 0.45),
+          color: theme.colorScheme.primary.withValues(alpha: 0.35),
           width: 1.5,
         ),
+        boxShadow: AppSpacing.cardShadow(theme.brightness),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.local_offer_rounded,
                 size: 16,
-                color: AppColors.aiPinkInk,
+                color: theme.colorScheme.primary,
               ),
               const SizedBox(width: 6),
               Text(
                 isUrdu ? 'قیمت کی تجویز' : 'Price offer',
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: AppColors.aiPinkInk,
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const Spacer(),

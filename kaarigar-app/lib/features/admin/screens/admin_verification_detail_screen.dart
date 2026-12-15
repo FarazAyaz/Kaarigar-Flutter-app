@@ -68,18 +68,41 @@ class _AdminVerificationDetailScreenState
 
     if (remark == null || !mounted) return;
 
+    final semantic = context.semanticColors;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          icon: Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: approve ? semantic.tealSurface : semantic.errorSurface,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              approve
+                  ? Icons.verified_rounded
+                  : Icons.warning_amber_rounded,
+              color: approve
+                  ? Theme.of(context).colorScheme.primary
+                  : semantic.error,
+              size: 28,
+            ),
+          ),
           title: Text(approve ? 'Confirm Approval' : 'Confirm Rejection'),
           content: Text(
             approve
                 ? 'Approve ${item.workerName}? Their worker profile will immediately be marked Verified and display the Verified badge to customers.'
                 : 'Reject ${item.workerName}\'s verification request? They will see your remark and can submit a corrected request.',
+            textAlign: TextAlign.center,
           ),
+          actionsAlignment: MainAxisAlignment.center,
           actions: [
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text('Cancel'),
             ),
@@ -88,7 +111,8 @@ class _AdminVerificationDetailScreenState
               style: FilledButton.styleFrom(
                 backgroundColor: approve
                     ? Theme.of(context).colorScheme.primary
-                    : context.semanticColors.error,
+                    : semantic.error,
+                foregroundColor: Colors.white,
               ),
               child: Text(approve ? 'Approve Worker' : 'Reject Request'),
             ),
@@ -124,6 +148,8 @@ class _AdminVerificationDetailScreenState
       context: context,
       builder: (ctx) => Dialog(
         insetPadding: const EdgeInsets.all(AppSpacing.md),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
             InteractiveViewer(
@@ -139,8 +165,8 @@ class _AdminVerificationDetailScreenState
               ),
             ),
             Positioned(
-              top: 8,
-              right: 8,
+              top: 10,
+              right: 10,
               child: IconButton.filled(
                 onPressed: () => Navigator.of(ctx).pop(),
                 icon: const Icon(Icons.close_rounded),
@@ -204,9 +230,18 @@ class _AdminVerificationDetailScreenState
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    CircleAvatar(
-                                      radius: 26,
-                                      backgroundColor: colors.primaryContainer,
+                                    Container(
+                                      width: 54,
+                                      height: 54,
+                                      decoration: BoxDecoration(
+                                        color: semantic.tealSurface,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: colors.primary
+                                              .withValues(alpha: 0.2),
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
                                       child: Text(
                                         (item.workerName.isNotEmpty
                                                 ? item.workerName[0]
@@ -214,11 +249,12 @@ class _AdminVerificationDetailScreenState
                                             .toUpperCase(),
                                         style: theme.textTheme.headlineSmall
                                             ?.copyWith(
-                                          color: colors.onPrimaryContainer,
+                                          color: colors.primary,
+                                          fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(width: AppSpacing.sm),
+                                    const SizedBox(width: AppSpacing.sm + 4),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment:
@@ -239,13 +275,13 @@ class _AdminVerificationDetailScreenState
                                                 const VerifiedBadge(),
                                             ],
                                           ),
-                                          const SizedBox(height: 2),
+                                          const SizedBox(height: 4),
                                           Text(
-                                            '${item.category.label} · ${item.area} · Rs. ${rateFormat.format(item.rate)}/visit',
+                                            '${item.category.label} · ${item.area} · PKR ${rateFormat.format(item.rate)}/visit',
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(
                                               color: colors.primary,
-                                              fontWeight: FontWeight.w600,
+                                              fontWeight: FontWeight.w700,
                                             ),
                                           ),
                                         ],
@@ -255,7 +291,7 @@ class _AdminVerificationDetailScreenState
                                 ),
                                 const SizedBox(height: AppSpacing.md),
                                 Divider(color: semantic.border, height: 1),
-                                const SizedBox(height: AppSpacing.sm),
+                                const SizedBox(height: AppSpacing.sm + 2),
                                 _InfoLine(
                                   icon: Icons.mail_outline_rounded,
                                   text: item.workerEmail,
@@ -266,20 +302,23 @@ class _AdminVerificationDetailScreenState
                                   text: item.workerPhone,
                                 ),
                                 if (item.skills.isNotEmpty) ...[
-                                  const SizedBox(height: AppSpacing.sm),
+                                  const SizedBox(height: AppSpacing.sm + 2),
                                   Wrap(
                                     spacing: AppSpacing.xs,
                                     runSpacing: AppSpacing.xs,
                                     children: item.skills.map((skill) {
                                       return Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.xs + 2,
+                                          horizontal: 10,
                                           vertical: 4,
                                         ),
                                         decoration: BoxDecoration(
                                           color: semantic.surfaceSubtle,
                                           borderRadius:
-                                              AppSpacing.borderRadiusSm,
+                                              AppSpacing.borderRadiusPill,
+                                          border: Border.all(
+                                            color: semantic.border,
+                                          ),
                                         ),
                                         child: Text(
                                           skill,
@@ -316,32 +355,51 @@ class _AdminVerificationDetailScreenState
                                     _StatusTag(status: item.status),
                                   ],
                                 ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Text(
-                                  'Identity Details',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: semantic.textMuted,
+                                const SizedBox(height: AppSpacing.md),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: semantic.surfaceSubtle,
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  item.identityDetails,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: semantic.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Text(
-                                  'Skills & Experience',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: semantic.textMuted,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  item.skillDetails,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: semantic.textPrimary,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Identity Details',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          color: semantic.textMuted,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        item.identityDetails,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                          color: semantic.textPrimary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: AppSpacing.sm),
+                                      Text(
+                                        'Skills & Experience',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          color: semantic.textMuted,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        item.skillDetails,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                          color: semantic.textPrimary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(height: AppSpacing.sm),
@@ -357,13 +415,13 @@ class _AdminVerificationDetailScreenState
                                   Container(
                                     width: double.infinity,
                                     padding:
-                                        const EdgeInsets.all(AppSpacing.sm),
+                                        const EdgeInsets.all(AppSpacing.sm + 2),
                                     decoration: BoxDecoration(
                                       color: item.status ==
                                               VerificationStatusType.rejected
                                           ? semantic.errorSurface
                                           : semantic.successSurface,
-                                      borderRadius: AppSpacing.borderRadiusMd,
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Column(
                                       crossAxisAlignment:
@@ -408,11 +466,11 @@ class _AdminVerificationDetailScreenState
                                     if (item.hasExtractedText)
                                       Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
+                                          horizontal: 10,
+                                          vertical: 4,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: colors.primaryContainer,
+                                          color: semantic.tealSurface,
                                           borderRadius:
                                               AppSpacing.borderRadiusPill,
                                         ),
@@ -422,15 +480,14 @@ class _AdminVerificationDetailScreenState
                                             Icon(
                                               Icons.document_scanner_rounded,
                                               size: 13,
-                                              color: colors.onPrimaryContainer,
+                                              color: colors.primary,
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
                                               'OCR Scanned',
                                               style: theme.textTheme.labelSmall
                                                   ?.copyWith(
-                                                color:
-                                                    colors.onPrimaryContainer,
+                                                color: colors.primary,
                                                 fontWeight: FontWeight.w700,
                                               ),
                                             ),
@@ -493,7 +550,7 @@ class _AdminVerificationDetailScreenState
                       Container(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.screenPadding,
-                          AppSpacing.sm,
+                          AppSpacing.sm + 2,
                           AppSpacing.screenPadding,
                           AppSpacing.md,
                         ),
@@ -502,6 +559,13 @@ class _AdminVerificationDetailScreenState
                           border: Border(
                             top: BorderSide(color: semantic.border),
                           ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.04),
+                              blurRadius: 12,
+                              offset: const Offset(0, -3),
+                            ),
+                          ],
                         ),
                         child: SafeArea(
                           top: false,
@@ -511,11 +575,12 @@ class _AdminVerificationDetailScreenState
                                 child: AppButton(
                                   label: 'Reject',
                                   icon: Icons.close_rounded,
-                                  variant: AppButtonVariant.outline,
+                                  variant: AppButtonVariant.danger,
                                   isLoading: adminProvider.isReviewing,
                                   onPressed: adminProvider.isReviewing
                                       ? null
-                                      : () => _startDecisionFlow(approve: false),
+                                      : () =>
+                                          _startDecisionFlow(approve: false),
                                 ),
                               ),
                               const SizedBox(width: AppSpacing.sm),
@@ -551,12 +616,12 @@ class _AdminVerificationDetailScreenState
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
           color: semantic.surfaceSubtle,
-          borderRadius: AppSpacing.borderRadiusMd,
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: semantic.border),
         ),
         child: Column(
           children: [
-            Icon(Icons.image_not_supported_outlined, color: semantic.textMuted),
+            Icon(Icons.badge_outlined, size: 32, color: semantic.textMuted),
             const SizedBox(height: AppSpacing.xs),
             Text(
               'No ID document photo uploaded',
@@ -573,7 +638,7 @@ class _AdminVerificationDetailScreenState
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
           color: semantic.surfaceSubtle,
-          borderRadius: AppSpacing.borderRadiusMd,
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: semantic.border),
         ),
         child: Row(
@@ -595,7 +660,7 @@ class _AdminVerificationDetailScreenState
     return GestureDetector(
       onTap: () => _openFullScreenImage(resolved),
       child: ClipRRect(
-        borderRadius: AppSpacing.borderRadiusMd,
+        borderRadius: BorderRadius.circular(14),
         child: Stack(
           children: [
             Image.network(
@@ -619,7 +684,8 @@ class _AdminVerificationDetailScreenState
               right: 10,
               bottom: 10,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.65),
                   borderRadius: AppSpacing.borderRadiusPill,
@@ -656,7 +722,7 @@ class _AdminVerificationDetailScreenState
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
           color: semantic.surfaceSubtle,
-          borderRadius: AppSpacing.borderRadiusMd,
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: semantic.border),
         ),
         child: Column(
@@ -698,10 +764,10 @@ class _AdminVerificationDetailScreenState
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.sm + 2),
+      padding: const EdgeInsets.all(AppSpacing.sm + 4),
       decoration: BoxDecoration(
         color: semantic.surfaceSubtle,
-        borderRadius: AppSpacing.borderRadiusMd,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: semantic.border),
       ),
       child: Column(
@@ -744,7 +810,7 @@ class _AdminVerificationDetailScreenState
             ],
           ),
           if (ocrParsed.hasCnic || ocrParsed.hasName) ...[
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: AppSpacing.xs + 2),
             Wrap(
               spacing: AppSpacing.xs,
               runSpacing: 4,
@@ -784,11 +850,11 @@ class _AdminVerificationDetailScreenState
               ],
             ),
           ],
-          const SizedBox(height: AppSpacing.xs + 2),
+          const SizedBox(height: AppSpacing.xs + 4),
           Container(
             width: double.infinity,
             constraints: const BoxConstraints(maxHeight: 160),
-            padding: const EdgeInsets.all(AppSpacing.xs + 2),
+            padding: const EdgeInsets.all(AppSpacing.xs + 4),
             decoration: BoxDecoration(
               color: semantic.surfaceElevated,
               borderRadius: AppSpacing.borderRadiusSm,
@@ -920,7 +986,7 @@ class _RemarkSheetFormState extends State<_RemarkSheetForm> {
             label: approve ? 'Continue to Approve' : 'Continue to Reject',
             icon: approve ? Icons.verified_rounded : Icons.cancel_outlined,
             variant:
-                approve ? AppButtonVariant.primary : AppButtonVariant.outline,
+                approve ? AppButtonVariant.primary : AppButtonVariant.danger,
             onPressed: () {
               if (!_formKey.currentState!.validate()) return;
               Navigator.of(context).pop(_remarkController.text.trim());

@@ -9,6 +9,8 @@ class WeeklyTradeChart extends StatelessWidget {
 
   final List<WeeklyTradePoint> points;
 
+  static const Color _acCyan = Color(0xFF0891B2);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -18,28 +20,29 @@ class WeeklyTradeChart extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: 155,
+          height: 162,
           width: double.infinity,
           child: CustomPaint(
             painter: _WeeklyTradePainter(
               points: points,
               labelColor: sem.textMuted,
-              trackColor: sem.border.withValues(alpha: 0.35),
+              trackColor: sem.border.withValues(alpha: 0.45),
+              gridColor: sem.border.withValues(alpha: 0.55),
             ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Wrap(
+        const Wrap(
           spacing: 14,
           runSpacing: 6,
           children: [
             _LegendDot(color: AppColors.primary, label: 'Electrician'),
             _LegendDot(color: AppColors.accent, label: 'Plumber'),
-            _LegendDot(color: AppColors.aiPinkInk, label: 'AC'),
+            _LegendDot(color: _acCyan, label: 'AC'),
             _LegendDot(color: AppColors.slate400, label: 'Other'),
           ],
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 4),
         Text(
           'Last 7 days from live PostgreSQL bookings',
           style: theme.textTheme.labelSmall?.copyWith(color: sem.textMuted),
@@ -77,26 +80,39 @@ class _WeeklyTradePainter extends CustomPainter {
     required this.points,
     required this.labelColor,
     required this.trackColor,
+    required this.gridColor,
   });
 
   final List<WeeklyTradePoint> points;
   final Color labelColor;
   final Color trackColor;
+  final Color gridColor;
+
+  static const Color _acCyan = Color(0xFF0891B2);
 
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
 
-    const bottomLabelSpace = 22.0;
+    const bottomLabelSpace = 24.0;
     final chartHeight = (size.height - bottomLabelSpace).clamp(40.0, 400.0);
     final maxTotal = points
         .map((p) => p.total)
         .fold<int>(1, (a, b) => a > b ? a : b);
 
-    final slotW = size.width / points.length;
-    final barW = (slotW * 0.48).clamp(14.0, 28.0);
+    // Subtle horizontal gridlines
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 0.8;
+    for (final factor in [0.25, 0.5, 0.75, 1.0]) {
+      final y = chartHeight * factor;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
 
-    final trackPaint = Paint()..color = trackColor;
+    final slotW = size.width / points.length;
+    final barW = (slotW * 0.44).clamp(14.0, 26.0);
+
+    final trackPaint = Paint()..color = trackColor.withValues(alpha: 0.45);
 
     for (var i = 0; i < points.length; i++) {
       final p = points[i];
@@ -113,7 +129,7 @@ class _WeeklyTradePainter extends CustomPainter {
       );
 
       final segments = <(int count, Color color)>[
-        (p.ac, AppColors.aiPinkInk),
+        (p.ac, _acCyan),
         (p.plumber, AppColors.accent),
         (p.electrician, AppColors.primary),
         (p.other, AppColors.slate400),
@@ -122,13 +138,14 @@ class _WeeklyTradePainter extends CustomPainter {
       double currentBottom = chartHeight;
       for (final seg in segments) {
         if (seg.$1 <= 0) continue;
-        final segH = ((seg.$1 / maxTotal) * (chartHeight - 10)).clamp(5.0, chartHeight);
+        final segH =
+            ((seg.$1 / maxTotal) * (chartHeight - 10)).clamp(5.0, chartHeight);
         final top = (currentBottom - segH).clamp(4.0, chartHeight);
         final paint = Paint()..color = seg.$2;
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             Rect.fromLTRB(left, top, left + barW, currentBottom - 1.5),
-            const Radius.circular(4),
+            const Radius.circular(4.5),
           ),
           paint,
         );
@@ -147,7 +164,7 @@ class _WeeklyTradePainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(cx - tp.width / 2, chartHeight + 5));
+      tp.paint(canvas, Offset(cx - tp.width / 2, chartHeight + 6));
     }
   }
 

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Typography scale using Plus Jakarta Sans across all headings, labels, and body copy.
+/// Typography scale:
+/// - Headings & Titles: Plus Jakarta Sans
+/// - Body & Labels: Inter
+/// - Urdu RTL mode: Noto Nastaliq Urdu with generous >=1.88 line height
 class AppTypography {
   AppTypography._();
 
@@ -10,99 +13,102 @@ class AppTypography {
     required Color secondaryColor,
     bool isUrdu = false,
   }) {
-    final font = isUrdu
+    final headingFont = isUrdu
         ? GoogleFonts.notoNastaliqUrdu
         : GoogleFonts.plusJakartaSans;
+    final bodyFont = isUrdu
+        ? GoogleFonts.notoNastaliqUrdu
+        : GoogleFonts.inter;
     final lhBoost = isUrdu ? 1.88 : 1.0;
 
     return TextTheme(
-      displayLarge: font(
+      displayLarge: headingFont(
         fontSize: isUrdu ? 26 : 32,
         fontWeight: FontWeight.w800,
         height: isUrdu ? lhBoost : 1.18,
         letterSpacing: isUrdu ? 0 : -0.8,
         color: primaryColor,
       ),
-      displayMedium: font(
+      displayMedium: headingFont(
         fontSize: isUrdu ? 22 : 28,
         fontWeight: FontWeight.w800,
         height: isUrdu ? lhBoost : 1.2,
         letterSpacing: isUrdu ? 0 : -0.6,
         color: primaryColor,
       ),
-      headlineLarge: font(
+      headlineLarge: headingFont(
         fontSize: isUrdu ? 20 : 24,
         fontWeight: FontWeight.w800,
         height: isUrdu ? lhBoost : 1.22,
         letterSpacing: isUrdu ? 0 : -0.5,
         color: primaryColor,
       ),
-      headlineMedium: font(
+      headlineMedium: headingFont(
         fontSize: isUrdu ? 17 : 20,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         height: isUrdu ? lhBoost : 1.28,
         letterSpacing: isUrdu ? 0 : -0.3,
         color: primaryColor,
       ),
-      headlineSmall: font(
+      headlineSmall: headingFont(
         fontSize: isUrdu ? 15 : 18,
         fontWeight: FontWeight.w700,
         height: isUrdu ? lhBoost : 1.3,
         letterSpacing: isUrdu ? 0 : -0.2,
         color: primaryColor,
       ),
-      titleLarge: font(
+      titleLarge: headingFont(
         fontSize: isUrdu ? 14 : 16,
         fontWeight: FontWeight.w700,
         height: isUrdu ? lhBoost : 1.35,
-        letterSpacing: isUrdu ? 0 : -0.1,
+        letterSpacing: isUrdu ? 0 : -0.15,
         color: primaryColor,
       ),
-      titleMedium: font(
+      titleMedium: headingFont(
         fontSize: isUrdu ? 13 : 15,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: isUrdu ? lhBoost : 1.35,
         color: primaryColor,
       ),
-      titleSmall: font(
-        fontSize: isUrdu ? 12 : 13,
-        fontWeight: FontWeight.w700,
+      titleSmall: headingFont(
+        fontSize: isUrdu ? 12 : 13.5,
+        fontWeight: FontWeight.w600,
         height: isUrdu ? lhBoost : 1.35,
         color: primaryColor,
       ),
-      bodyLarge: font(
-        fontSize: isUrdu ? 14 : 16,
-        fontWeight: FontWeight.w500,
+      bodyLarge: bodyFont(
+        fontSize: isUrdu ? 14 : 15.5,
+        fontWeight: FontWeight.w400,
         height: isUrdu ? lhBoost : 1.5,
         color: primaryColor,
       ),
-      bodyMedium: font(
+      bodyMedium: bodyFont(
         fontSize: isUrdu ? 13 : 14,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w400,
         height: isUrdu ? lhBoost : 1.5,
         color: secondaryColor,
       ),
-      bodySmall: font(
-        fontSize: isUrdu ? 11 : 12,
-        fontWeight: FontWeight.w500,
+      bodySmall: bodyFont(
+        fontSize: isUrdu ? 11 : 12.5,
+        fontWeight: FontWeight.w400,
         height: isUrdu ? lhBoost : 1.45,
         color: secondaryColor,
       ),
-      labelLarge: font(
+      labelLarge: bodyFont(
         fontSize: isUrdu ? 13 : 14,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: isUrdu ? lhBoost : 1.25,
         color: primaryColor,
       ),
-      labelMedium: font(
-        fontSize: isUrdu ? 11 : 12,
-        fontWeight: FontWeight.w700,
+      labelMedium: bodyFont(
+        fontSize: isUrdu ? 11 : 12.5,
+        fontWeight: FontWeight.w600,
         height: isUrdu ? lhBoost : 1.25,
         color: primaryColor,
       ),
-      labelSmall: font(
-        fontSize: isUrdu ? 10 : 11,
-        fontWeight: FontWeight.w700,
+      labelSmall: bodyFont(
+        fontSize: isUrdu ? 10 : 11.5,
+        fontWeight: FontWeight.w600,
         height: isUrdu ? lhBoost : 1.2,
         color: secondaryColor,
       ),

@@ -26,31 +26,35 @@ class RatingStars extends StatelessWidget {
     final semantic = context.semanticColors;
     final clamped = rating.clamp(0.0, 5.0);
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (int i = 1; i <= 5; i++)
-          _buildStar(i, clamped, semantic.textMuted),
-        if (showNumeric) ...[
-          const SizedBox(width: AppSpacing.xxs + 2),
-          Text(
-            clamped.toStringAsFixed(1),
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: semantic.textPrimary,
-              fontWeight: FontWeight.w700,
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 1; i <= 5; i++)
+            _buildStar(i, clamped, semantic.textMuted),
+          if (showNumeric) ...[
+            const SizedBox(width: AppSpacing.xxs + 2),
+            Text(
+              clamped.toStringAsFixed(1),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: semantic.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-        ],
-        if (reviewCount != null) ...[
-          const SizedBox(width: 3),
-          Text(
-            '($reviewCount)',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: semantic.textSecondary,
+          ],
+          if (reviewCount != null) ...[
+            const SizedBox(width: 3),
+            Text(
+              '($reviewCount)',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: semantic.textSecondary,
+              ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

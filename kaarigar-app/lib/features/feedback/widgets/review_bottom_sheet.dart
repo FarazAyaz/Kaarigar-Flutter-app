@@ -132,19 +132,30 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: semantic.creamCard,
+              color: semantic.tealSurface,
               borderRadius: AppSpacing.borderRadiusLg,
-              border: Border.all(color: semantic.border),
+              border: Border.all(
+                color: colors.primary.withValues(alpha: 0.16),
+              ),
             ),
             child: Column(
               children: [
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: AppColors.avatarBg,
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: semantic.surfaceElevated,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: colors.primary.withValues(alpha: 0.25),
+                      width: 2,
+                    ),
+                  ),
+                  alignment: Alignment.center,
                   child: Text(
                     initials,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      color: AppColors.avatarText,
+                      color: colors.primary,
                       fontWeight: FontWeight.w800,
                     ),
                   ),

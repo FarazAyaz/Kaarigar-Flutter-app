@@ -3,12 +3,12 @@ import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
-/// M1-style pill search bar with Voice Mic button, Camera hint icon, and Amber arrow submit button.
+/// Clean elevated search pill with search icon, Voice Mic, Camera AI Diagnosis, and action CTA.
 class SearchBarWithActions extends StatelessWidget {
   const SearchBarWithActions({
     super.key,
     required this.controller,
-    this.hintText = 'Fan not working, pipe leak...',
+    this.hintText = 'Search services, electrician, AC...',
     this.onSubmit,
     this.onChanged,
     this.onMicTap,
@@ -31,21 +31,29 @@ class SearchBarWithActions extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final bg = isDark ? AppColors.slate800 : Colors.white;
-    final iconTileBg = isDark ? AppColors.slate700 : AppColors.lavender;
-    final iconFg = isDark ? Colors.white : AppColors.primaryDark;
+    final iconTileBg = isDark
+        ? AppColors.primaryContainerDark
+        : AppColors.primarySurfaceLight;
+    final iconFg = isDark ? AppColors.primaryDarkMode : AppColors.primary;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      padding: const EdgeInsets.fromLTRB(12, 5, 5, 5),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? AppColors.slate700 : AppColors.warmBeige,
+          color: isDark ? const Color(0xFF283548) : AppColors.slate200,
         ),
         boxShadow: AppSpacing.cardShadow(theme.brightness),
       ),
       child: Row(
         children: [
+          Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: isDark ? AppColors.slate400 : AppColors.slate400,
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: controller,
@@ -53,7 +61,7 @@ class SearchBarWithActions extends StatelessWidget {
               onSubmitted: onSubmit,
               onChanged: onChanged,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: isDark ? Colors.white : AppColors.primaryDark,
+                color: isDark ? Colors.white : AppColors.slate900,
               ),
               decoration: InputDecoration(
                 hintText: hintText,
@@ -69,8 +77,7 @@ class SearchBarWithActions extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          // Mic Button (Voice Booking Assistant)
+          const SizedBox(width: 4),
           _SquareActionButton(
             tooltip: micEnabled ? 'Voice booking assistant' : 'Voice coming soon',
             backgroundColor: iconTileBg,
@@ -83,33 +90,36 @@ class SearchBarWithActions extends StatelessWidget {
                   }
                 : null,
           ),
-          const SizedBox(width: 6),
-          // Camera Button (shown as in M1)
+          const SizedBox(width: 5),
           _SquareActionButton(
-            tooltip: cameraEnabled ? 'Scan photo' : 'Photo diagnosis (coming soon)',
+            tooltip: cameraEnabled ? 'AI photo diagnosis' : 'Photo diagnosis',
             backgroundColor: iconTileBg,
             iconColor: cameraEnabled ? iconFg : iconFg.withValues(alpha: 0.35),
             icon: Icons.camera_alt_outlined,
-            onTap: cameraEnabled ? onCameraTap : null,
+            onTap: cameraEnabled
+                ? () {
+                    HapticFeedback.lightImpact();
+                    onCameraTap?.call();
+                  }
+                : null,
           ),
-          const SizedBox(width: 6),
-          // Amber Arrow CTA Button (exact M1)
+          const SizedBox(width: 5),
           Material(
             color: AppColors.accent,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             child: InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               onTap: () {
                 HapticFeedback.lightImpact();
                 onSubmit?.call(controller.text);
               },
               child: const SizedBox(
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 child: Icon(
                   Icons.arrow_forward_rounded,
-                  color: AppColors.primaryDark,
-                  size: 22,
+                  color: AppColors.slate900,
+                  size: 20,
                 ),
               ),
             ),
@@ -141,14 +151,14 @@ class _SquareActionButton extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(11),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(11),
           onTap: onTap,
           child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Icon(icon, size: 20, color: iconColor),
+            width: 38,
+            height: 38,
+            child: Icon(icon, size: 19, color: iconColor),
           ),
         ),
       ),

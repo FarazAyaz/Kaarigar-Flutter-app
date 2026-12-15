@@ -18,6 +18,7 @@ class AdminBookingsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final sem = context.semanticColors;
     final admin = context.watch<AdminProvider>();
     final counts = admin.bookingCounts;
@@ -45,12 +46,13 @@ class AdminBookingsTab extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _CountPill(label: 'Requested', count: pending, color: sem.warning),
+              _CountPill(
+                  label: 'Requested', count: pending, color: sem.warning),
               _CountPill(label: 'Active', count: active, color: sem.info),
               _CountPill(
                 label: 'Working',
                 count: working,
-                color: AppColors.carpenterFg,
+                color: colors.primary,
               ),
               _CountPill(label: 'Done', count: completed, color: sem.success),
               _CountPill(label: 'Cancelled', count: cancelled, color: sem.error),
@@ -76,33 +78,81 @@ class AdminBookingsTab extends StatelessWidget {
                   children: [
                     Row(
                       children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: sem.tealSurface,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '#KRG${b.id.length >= 4 ? b.id.substring(b.id.length - 4).toUpperCase() : b.id.toUpperCase()}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            '${b.category.toUpperCase()} · ${b.description}',
+                            b.category.toUpperCase(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: sem.textSecondary,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         StatusPill(status: BookingStatus.fromApi(b.status)),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${b.customerName}  →  ${b.workerName}',
-                      style: theme.textTheme.bodyMedium,
-                    ),
                     const SizedBox(height: 8),
+                    Text(
+                      b.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.person_outline_rounded,
+                          size: 15,
+                          color: sem.textMuted,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            '${b.customerName}  →  ${b.workerName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: sem.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Divider(height: 1, color: sem.border),
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 10,
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'Rs ${_numFmt.format(b.agreedPrice)}',
+                          'PKR ${_numFmt.format(b.agreedPrice)}',
                           style: theme.textTheme.titleSmall?.copyWith(
-                            color: AppColors.primary,
+                            color: colors.primary,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         _WorkerLivePill(status: b.workerLiveStatus),
@@ -120,6 +170,7 @@ class AdminBookingsTab extends StatelessWidget {
                                 'Code verified ${_timeFmt.format(b.startedAt!.toLocal())}',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: sem.success,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
@@ -136,15 +187,18 @@ class AdminBookingsTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: sem.lavenderSurface,
+              color: sem.tealSurface,
               borderRadius: AppSpacing.borderRadiusMd,
+              border: Border.all(
+                color: colors.primary.withValues(alpha: 0.16),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.shield_outlined,
                   size: 20,
-                  color: AppColors.primary,
+                  color: colors.primary,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -182,7 +236,7 @@ class _CountPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: sem.surfaceElevated,
-        borderRadius: AppSpacing.borderRadiusMd,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: sem.border),
       ),
       child: Row(
@@ -197,7 +251,9 @@ class _CountPill extends StatelessWidget {
           Text('$label: ', style: Theme.of(context).textTheme.labelSmall),
           Text(
             '$count',
-            style: Theme.of(context).textTheme.titleSmall,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
           ),
         ],
       ),
@@ -215,19 +271,22 @@ class _WorkerLivePill extends StatelessWidget {
     final sem = context.semanticColors;
     final (bg, fg, label) = switch (status) {
       'free' => (sem.successSurface, sem.success, 'Worker: Free'),
-      'busy' => (AppColors.carpenterBg, AppColors.carpenterFg, 'Worker: Busy'),
+      'busy' => (sem.warningSurface, sem.warning, 'Worker: Busy'),
       'suspended' => (sem.errorSurface, sem.error, 'Suspended'),
-      _ => (sem.creamCard, sem.textMuted, 'Worker: Offline'),
+      _ => (sem.surfaceSubtle, sem.textMuted, 'Worker: Offline'),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: AppSpacing.borderRadiusPill,
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w700,
+            ),
       ),
     );
   }

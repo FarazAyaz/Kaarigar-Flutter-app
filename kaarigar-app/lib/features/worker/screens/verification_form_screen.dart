@@ -303,18 +303,18 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                       children: [
                         Row(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: colors.primaryContainer,
-                                borderRadius: AppSpacing.borderRadiusSm,
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: semantic.tealSurface,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  Icons.document_scanner_outlined,
+                                  size: 22,
+                                  color: colors.primary,
+                                ),
                               ),
-                              child: Icon(
-                                Icons.document_scanner_outlined,
-                                size: 20,
-                                color: colors.onPrimaryContainer,
-                              ),
-                            ),
                             const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Column(
@@ -415,9 +415,11 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                               horizontal: AppSpacing.md,
                             ),
                             decoration: BoxDecoration(
-                              color: semantic.surfaceSubtle,
-                              borderRadius: AppSpacing.borderRadiusMd,
-                              border: Border.all(color: semantic.border),
+                              color: semantic.tealSurface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: colors.primary.withValues(alpha: 0.25),
+                              ),
                             ),
                             child: Column(
                               children: [

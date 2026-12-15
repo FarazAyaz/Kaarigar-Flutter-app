@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -55,6 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final semantic = context.semanticColors;
     final auth = context.watch<AuthProvider>();
 
@@ -71,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 380),
+                  duration: const Duration(milliseconds: 360),
                   curve: Curves.easeOutCubic,
                   builder: (context, value, child) {
                     return Opacity(
@@ -85,24 +87,33 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Align(
-                        alignment: Alignment.centerLeft,
-                        child: AuthBrandMark(size: 60),
+                      const Center(child: AuthBrandMark(size: 64)),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        AppConstants.appName,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                      const SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: AppSpacing.md),
                       Text(
                         'Welcome back',
+                        textAlign: TextAlign.center,
                         style: theme.textTheme.displayMedium,
                       ),
-                      const SizedBox(height: AppSpacing.xs),
+                      const SizedBox(height: 6),
                       Text(
-                        'Sign in to book verified home services or manage your jobs.',
+                        'Sign in to your Kaarigar account to book or manage jobs.',
+                        textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: semantic.textSecondary,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       AppCard(
+                        borderRadius: 22,
                         padding: const EdgeInsets.all(AppSpacing.lg),
                         child: Form(
                           key: _formKey,
@@ -144,7 +155,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   if (!auth.isLoading) _submit();
                                 },
                               ),
-                              const SizedBox(height: AppSpacing.xs),
+                              const SizedBox(height: 6),
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: TextButton(
@@ -152,18 +163,29 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ? null
                                       : () {
                                           auth.clearError();
-                                          Navigator.of(context)
-                                              .pushNamed(AppRoutes.forgotPassword);
+                                          Navigator.of(context).pushNamed(
+                                            AppRoutes.forgotPassword,
+                                          );
                                         },
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
                                   child: Text(
                                     'Forgot password?',
-                                    style: theme.textTheme.labelMedium?.copyWith(
-                                      color: theme.colorScheme.primary,
+                                    style:
+                                        theme.textTheme.labelMedium?.copyWith(
+                                      color: colors.primary,
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: AppSpacing.sm),
+                              const SizedBox(height: AppSpacing.md),
                               AppButton(
                                 label: 'Sign In',
                                 icon: Icons.login_rounded,
@@ -194,7 +216,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: Text(
                               'Create Account',
                               style: theme.textTheme.labelLarge?.copyWith(
-                                color: theme.colorScheme.primary,
+                                color: colors.primary,
                               ),
                             ),
                           ),

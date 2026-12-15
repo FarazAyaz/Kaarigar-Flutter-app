@@ -8,6 +8,7 @@ import '../../../core/utils/feedback_helpers.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/auth_brand_mark.dart';
 import '../widgets/inline_error_banner.dart';
 import '../widgets/password_strength_meter.dart';
 
@@ -118,6 +119,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final semantic = context.semanticColors;
     final auth = context.watch<AuthProvider>();
 
@@ -134,7 +136,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.screenPadding,
-                AppSpacing.xs,
+                AppSpacing.sm,
                 AppSpacing.screenPadding,
                 AppSpacing.xl,
               ),
@@ -143,16 +145,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Join Kaarigar',
-                      style: theme.textTheme.headlineLarge,
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      'Create your ${_selectedRole.label.toLowerCase()} account in under a minute.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: semantic.textSecondary,
-                      ),
+                    Row(
+                      children: [
+                        const AuthBrandMark(
+                          size: 46,
+                          enableGalleryShortcut: false,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Join Kaarigar',
+                                style: theme.textTheme.headlineLarge,
+                              ),
+                              Text(
+                                'Create your ${_selectedRole.label.toLowerCase()} account in under a minute.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: semantic.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.md),
                     _RoleSegmentedToggle(
@@ -162,6 +179,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     AppCard(
+                      borderRadius: 22,
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Form(
                         key: _formKey,
@@ -275,7 +293,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                     _termsError = false;
                                                   }
                                                 }),
-                                        activeColor: theme.colorScheme.primary,
+                                        activeColor: colors.primary,
                                         shape: RoundedRectangleBorder(
                                           borderRadius:
                                               BorderRadius.circular(5),
@@ -298,8 +316,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                               'Terms & Privacy Policy',
                                               style: theme.textTheme.bodySmall
                                                   ?.copyWith(
-                                                color:
-                                                    theme.colorScheme.primary,
+                                                color: colors.primary,
                                                 fontWeight: FontWeight.w600,
                                                 decoration:
                                                     TextDecoration.underline,
@@ -358,7 +375,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           child: Text(
                             'Sign In',
                             style: theme.textTheme.labelLarge?.copyWith(
-                              color: theme.colorScheme.primary,
+                              color: colors.primary,
                             ),
                           ),
                         ),
@@ -393,8 +410,8 @@ class _RoleSegmentedToggle extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: semantic.surfaceSubtle,
-        borderRadius: AppSpacing.borderRadiusMd,
+        color: semantic.surfaceElevated,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: semantic.border),
       ),
       child: Row(
@@ -432,10 +449,10 @@ class _RoleSegmentedToggle extends StatelessWidget {
         onTap: enabled ? () => onChanged(role) : null,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm - 2),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: selected ? colors.primary : Colors.transparent,
-            borderRadius: AppSpacing.borderRadiusSm,
+            borderRadius: BorderRadius.circular(11),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

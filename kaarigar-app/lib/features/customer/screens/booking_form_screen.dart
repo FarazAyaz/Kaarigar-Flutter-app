@@ -49,7 +49,6 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
     super.initState();
     _worker = widget.initialWorker;
 
-    // Apply any active voice-assistant booking draft cleanly.
     BookingPrefill? prefill;
     try {
       prefill = context.read<VoiceAgentProvider>().activePrefill;
@@ -57,12 +56,14 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       prefill = null;
     }
     if (prefill != null) {
-      if (prefill.description != null && prefill.description!.trim().isNotEmpty) {
+      if (prefill.description != null &&
+          prefill.description!.trim().isNotEmpty) {
         _descriptionController.text = prefill.description!.trim();
         _prefilledFromVoice = true;
       }
       if (prefill.area != null && prefill.area!.trim().isNotEmpty) {
-        _addressController.text = '${prefill.area!.trim()}, Islamabad / Rawalpindi';
+        _addressController.text =
+            '${prefill.area!.trim()}, Islamabad / Rawalpindi';
         _prefilledFromVoice = true;
       }
       if (prefill.scheduledDate != null &&
@@ -73,7 +74,6 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       }
     }
 
-    // Apply active AI diagnosis draft if available
     try {
       final diag = context.read<CustomerProvider>().activeDiagnosis;
       if (diag != null) {
@@ -185,7 +185,6 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       return;
     }
 
-    // CM6 — Worker just became busy: offer instant alternatives sheet
     if (bookingProvider.busyAlternatives.isNotEmpty) {
       final picked = await _showPickAnotherWorkerSheet(
         bookingProvider.busyAlternatives,
@@ -197,7 +196,6 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
     }
   }
 
-  /// CM6 — Pick Another Available Worker bottom sheet on 409 WORKER_BUSY.
   Future<PublicWorkerModel?> _showPickAnotherWorkerSheet(
     List<PublicWorkerModel> alternatives,
   ) {
@@ -212,7 +210,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
             child: ListTile(
               shape: RoundedRectangleBorder(
-                borderRadius: AppSpacing.borderRadiusMd,
+                borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: context.semanticColors.border),
               ),
               leading: CircleAvatar(
@@ -227,7 +225,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
               ),
               title: Text(alt.name),
               subtitle: Text(
-                '${alt.area} · Rs ${_rateFormat.format(alt.rate)} · ${alt.avgRating > 0 ? '${alt.avgRating.toStringAsFixed(1)}★' : 'Verified'}',
+                '${alt.area} · PKR ${_rateFormat.format(alt.rate)} · ${alt.avgRating > 0 ? '${alt.avgRating.toStringAsFixed(1)}★' : 'Verified'}',
               ),
               trailing: FilledButton(
                 onPressed: () => Navigator.of(context).pop(alt),
@@ -269,18 +267,23 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                 children: [
                   if (worker != null) ...[
                     AppCard(
+                      borderRadius: 18,
                       padding: const EdgeInsets.all(AppSpacing.md),
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            radius: 24,
-                            backgroundColor: colors.primaryContainer,
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: semantic.tealSurface,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                             child: Icon(
                               worker.category.icon,
-                              color: colors.onPrimaryContainer,
+                              color: colors.primary,
                             ),
                           ),
-                          const SizedBox(width: AppSpacing.sm),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -290,7 +293,10 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                                     Flexible(
                                       child: Text(
                                         worker.name,
-                                        style: theme.textTheme.titleMedium,
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -302,7 +308,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${worker.category.label} · ${worker.area} · Rs. ${_rateFormat.format(worker.rate)}/visit',
+                                  '${worker.category.label} · ${worker.area} · PKR ${_rateFormat.format(worker.rate)}/visit',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: colors.primary,
                                     fontWeight: FontWeight.w600,
@@ -323,12 +329,12 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                   if (_prefilledFromVoice) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm + 2,
-                        vertical: AppSpacing.xs + 2,
+                        horizontal: 14,
+                        vertical: 10,
                       ),
                       decoration: BoxDecoration(
                         color: colors.primaryContainer,
-                        borderRadius: AppSpacing.borderRadiusMd,
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: Row(
                         children: [
@@ -353,6 +359,8 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                     const SizedBox(height: AppSpacing.md),
                   ],
                   AppCard(
+                    borderRadius: 20,
+                    padding: const EdgeInsets.all(AppSpacing.md),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -399,9 +407,11 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                             return ChoiceChip(
                               label: Text(u.label),
                               selected: sel,
-                              selectedColor: AppColors.primary,
+                              selectedColor: colors.primary,
                               labelStyle: TextStyle(
-                                color: sel ? Colors.white : semantic.textPrimary,
+                                color: sel
+                                    ? colors.onPrimary
+                                    : semantic.textPrimary,
                                 fontWeight: FontWeight.w700,
                               ),
                               onSelected: bookingProvider.isCreating
@@ -415,25 +425,26 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
-                              vertical: 8,
+                              vertical: 9,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.aiPink,
-                              borderRadius: AppSpacing.borderRadiusMd,
+                              color: semantic.tealSurface,
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.auto_awesome_rounded,
                                   size: 16,
-                                  color: AppColors.aiPinkInk,
+                                  color: colors.primary,
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    'AI fair price estimate: Rs ${_rateFormat.format(_diagnosis!.priceMin)} – ${_rateFormat.format(_diagnosis!.priceMax)}',
+                                    'AI fair price estimate: PKR ${_rateFormat.format(_diagnosis!.priceMin)} – ${_rateFormat.format(_diagnosis!.priceMax)}',
                                     style: theme.textTheme.labelSmall?.copyWith(
-                                      color: AppColors.aiPinkInk,
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),
@@ -443,7 +454,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                         ],
                         const SizedBox(height: AppSpacing.md),
                         Text(
-                          'Preferred Date & Time',
+                          'Select Date & Time',
                           style: theme.textTheme.labelLarge,
                         ),
                         const SizedBox(height: AppSpacing.xs),
@@ -454,9 +465,10 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                                 onPressed: bookingProvider.isCreating
                                     ? null
                                     : _pickDate,
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.calendar_today_outlined,
-                                  size: 18,
+                                  size: 17,
+                                  color: colors.primary,
                                 ),
                                 label: Text(
                                   _dateFormat.format(_selectedDate),
@@ -464,11 +476,11 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                                 ),
                                 style: OutlinedButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: AppSpacing.sm + 2,
-                                    horizontal: AppSpacing.sm,
+                                    vertical: 14,
+                                    horizontal: 10,
                                   ),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: AppSpacing.borderRadiusMd,
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
                               ),
@@ -479,18 +491,19 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                                 onPressed: bookingProvider.isCreating
                                     ? null
                                     : _pickTime,
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.access_time_rounded,
-                                  size: 18,
+                                  size: 17,
+                                  color: colors.primary,
                                 ),
                                 label: Text(_selectedTime.format(context)),
                                 style: OutlinedButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: AppSpacing.sm + 2,
-                                    horizontal: AppSpacing.sm,
+                                    vertical: 14,
+                                    horizontal: 10,
                                   ),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: AppSpacing.borderRadiusMd,
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
                               ),
@@ -503,7 +516,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                             _dateError!,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: semantic.error,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -513,7 +526,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                   const SizedBox(height: AppSpacing.lg),
                   AppButton(
                     label: 'Confirm Booking Request',
-                    icon: Icons.send_rounded,
+                    trailingIcon: Icons.arrow_forward_rounded,
                     isLoading: bookingProvider.isCreating,
                     onPressed: bookingProvider.isCreating ? null : _submit,
                   ),

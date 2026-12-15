@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_card.dart';
@@ -23,43 +24,67 @@ class AdminStatCard extends StatelessWidget {
   final bool highlighted;
   final VoidCallback? onTap;
 
+  static final _numFormat = NumberFormat('#,##0', 'en_US');
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final Color? bgTint = highlighted
+        ? accentColor.withValues(alpha: isDark ? 0.14 : 0.06)
+        : null;
 
     return AppCard(
       onTap: onTap,
+      backgroundColor: bgTint,
       padding: const EdgeInsets.all(AppSpacing.md),
-      borderColor:
-          highlighted ? accentColor.withValues(alpha: 0.5) : semantic.border,
+      borderColor: highlighted
+          ? accentColor.withValues(alpha: 0.45)
+          : semantic.border,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.12),
-                  borderRadius: AppSpacing.borderRadiusSm,
+                  color: accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, size: 18, color: accentColor),
+                child: Icon(icon, size: 20, color: accentColor),
               ),
               const Spacer(),
+              if (highlighted)
+                Container(
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.only(right: 4),
+                  decoration: BoxDecoration(
+                    color: accentColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
               if (onTap != null)
                 Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
+                  Icons.arrow_forward_ios_rounded,
+                  size: 13,
                   color: semantic.textMuted,
                 ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md - 2),
           Text(
-            value.toString(),
-            style: theme.textTheme.displayMedium?.copyWith(
+            _numFormat.format(value),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.headlineLarge?.copyWith(
               color: semantic.textPrimary,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 2),
@@ -69,17 +94,19 @@ class AdminStatCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelMedium?.copyWith(
               color: semantic.textSecondary,
+              fontWeight: FontWeight.w600,
             ),
           ),
           if (subtitle != null) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Text(
               subtitle!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: semantic.textMuted,
-                fontSize: 11,
+                color: highlighted ? accentColor : semantic.textMuted,
+                fontSize: 11.5,
+                fontWeight: highlighted ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ],

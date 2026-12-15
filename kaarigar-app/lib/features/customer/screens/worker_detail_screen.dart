@@ -13,8 +13,7 @@ import '../../feedback/widgets/complaint_bottom_sheet.dart';
 import '../models/public_worker_model.dart';
 import '../providers/customer_provider.dart';
 
-/// M4-style Worker Profile screen with centered trust card, Rating | Jobs | Reviews stat row,
-/// skills & bio, verified customer reviews, and sticky "Usual rate + Request" bottom bar.
+/// Redesigned Technician Profile Screen matching the reference Deep Teal & Warm Amber design.
 class WorkerDetailScreen extends StatefulWidget {
   const WorkerDetailScreen({
     super.key,
@@ -82,11 +81,20 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     }
   }
 
+  Future<void> _callWorker(String phone) async {
+    if (phone.trim().isEmpty) return;
+    final uri = Uri(scheme: 'tel', path: phone.trim());
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isDark = theme.brightness == Brightness.dark;
     final detail = _detail;
 
     return Scaffold(
@@ -97,12 +105,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
             IconButton(
               tooltip: 'Call worker',
               icon: const Icon(Icons.call_rounded),
-              onPressed: () async {
-                final uri = Uri(scheme: 'tel', path: detail.worker.phone);
-                if (await canLaunchUrl(uri)) {
-                  await launchUrl(uri);
-                }
-              },
+              onPressed: () => _callWorker(detail.worker.phone),
             ),
           if (detail != null)
             IconButton(
@@ -159,149 +162,247 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                             AppSpacing.xl,
                           ),
                           children: [
-                            // M4 Centered Trust Header Card
+                            // Hero Technician Card with subtle teal gradient top band
                             AppCard(
-                              padding: const EdgeInsets.all(AppSpacing.lg),
+                              borderRadius: 22,
+                              padding: EdgeInsets.zero,
                               child: Column(
                                 children: [
-                                  Hero(
-                                    tag: 'worker-avatar-${detail.worker.id}',
-                                    child: CircleAvatar(
-                                      radius: 36,
-                                      backgroundColor: AppColors.avatarBg,
-                                      child: Text(
-                                        _initials(detail.worker.name),
-                                        style: theme.textTheme.headlineMedium
-                                            ?.copyWith(
-                                          color: AppColors.avatarText,
-                                          fontWeight: FontWeight.w800,
-                                        ),
+                                  Container(
+                                    height: 64,
+                                    decoration: const BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          AppColors.primary,
+                                          AppColors.primaryDark,
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: AppSpacing.sm + 2),
-                                  Wrap(
-                                    spacing: AppSpacing.xs,
-                                    runSpacing: 4,
-                                    alignment: WrapAlignment.center,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      Text(
-                                        detail.worker.name,
-                                        style: theme.textTheme.headlineMedium,
-                                        textAlign: TextAlign.center,
+                                  Transform.translate(
+                                    offset: const Offset(0, -34),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.lg,
                                       ),
-                                      if (detail.worker.isVerified)
-                                        const VerifiedBadge(compact: true),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${detail.worker.category.label} · ${detail.worker.area}',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: semantic.textSecondary,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                  const SizedBox(height: AppSpacing.sm),
-                                  Wrap(
-                                    spacing: AppSpacing.xs,
-                                    runSpacing: 6,
-                                    alignment: WrapAlignment.center,
-                                    children: [
-                                      if (detail.worker.isVerified)
-                                        const VerifiedBadge(),
-                                      if (detail.worker.phone.isNotEmpty)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: semantic.lavenderSurface,
-                                            borderRadius:
-                                                AppSpacing.borderRadiusPill,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.phone_outlined,
-                                                size: 13,
-                                                color: colors.primary,
+                                      child: Column(
+                                        children: [
+                                          Hero(
+                                            tag:
+                                                'worker-avatar-${detail.worker.id}',
+                                            child: Container(
+                                              width: 78,
+                                              height: 78,
+                                              decoration: BoxDecoration(
+                                                color: isDark
+                                                    ? AppColors
+                                                        .primaryContainerDark
+                                                    : AppColors.avatarBg,
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                  color:
+                                                      semantic.surfaceElevated,
+                                                  width: 4,
+                                                ),
+                                                boxShadow: AppSpacing.cardShadow(
+                                                  theme.brightness,
+                                                ),
                                               ),
-                                              const SizedBox(width: 4),
+                                              alignment: Alignment.center,
+                                              child: Text(
+                                                _initials(detail.worker.name),
+                                                style: theme
+                                                    .textTheme.headlineMedium
+                                                    ?.copyWith(
+                                                  color: isDark
+                                                      ? AppColors.primaryDarkMode
+                                                      : AppColors.primary,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            alignment: WrapAlignment.center,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            children: [
                                               Text(
-                                                detail.worker.phone,
-                                                style:
-                                                    theme.textTheme.labelSmall,
+                                                detail.worker.name,
+                                                style: theme
+                                                    .textTheme.headlineMedium,
+                                                textAlign: TextAlign.center,
+                                              ),
+                                              if (detail.worker.isVerified)
+                                                const VerifiedBadge(
+                                                  compact: true,
+                                                ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            '${detail.worker.category.label} · ${detail.worker.area}${detail.worker.experienceYears > 0 ? ' · ${detail.worker.experienceYears}+ Years' : ''}',
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                              color: semantic.textSecondary,
+                                            ),
+                                            textAlign: TextAlign.center,
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 6,
+                                            alignment: WrapAlignment.center,
+                                            children: [
+                                              if (detail.worker.isVerified)
+                                                const VerifiedBadge(),
+                                              if (detail.worker.isAvailable)
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 4,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        semantic.successSurface,
+                                                    borderRadius: AppSpacing
+                                                        .borderRadiusPill,
+                                                  ),
+                                                  child: Text(
+                                                    'Available Now',
+                                                    style: theme
+                                                        .textTheme.labelSmall
+                                                        ?.copyWith(
+                                                      color: semantic.success,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (detail
+                                                  .worker.phone.isNotEmpty)
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 4,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: semantic.tealSurface,
+                                                    borderRadius: AppSpacing
+                                                        .borderRadiusPill,
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        Icons.phone_outlined,
+                                                        size: 13,
+                                                        color: colors.primary,
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      Text(
+                                                        detail.worker.phone,
+                                                        style: theme.textTheme
+                                                            .labelSmall
+                                                            ?.copyWith(
+                                                          color: colors.primary,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: AppSpacing.md),
+                                          Divider(
+                                            color: semantic.border,
+                                            height: 1,
+                                          ),
+                                          const SizedBox(height: AppSpacing.md),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: _ProfileStatCell(
+                                                  icon: Icons.star_rounded,
+                                                  iconColor: AppColors.accent,
+                                                  value: detail
+                                                              .worker.avgRating >
+                                                          0
+                                                      ? detail.worker.avgRating
+                                                          .toStringAsFixed(1)
+                                                      : 'New',
+                                                  label:
+                                                      '${detail.worker.reviewCount} reviews',
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: _ProfileStatCell(
+                                                  icon: Icons
+                                                      .check_circle_outline_rounded,
+                                                  iconColor: colors.primary,
+                                                  value:
+                                                      '${detail.worker.completedJobs}',
+                                                  label: 'jobs done',
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: _ProfileStatCell(
+                                                  icon: Icons.schedule_rounded,
+                                                  iconColor: semantic.info,
+                                                  value:
+                                                      '${detail.worker.onTimePercent ?? 96}%',
+                                                  label: 'on time',
+                                                ),
                                               ),
                                             ],
                                           ),
-                                        ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: AppSpacing.md),
-                                  Divider(color: semantic.border, height: 1),
-                                  const SizedBox(height: AppSpacing.md),
-                                  // M4 3-Column Stat Row: Rating | Jobs | On-time %
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _ProfileStatCell(
-                                          value: detail.worker.avgRating > 0
-                                              ? detail.worker.avgRating
-                                                  .toStringAsFixed(1)
-                                              : 'New',
-                                          label:
-                                              '${detail.worker.reviewCount} reviews',
-                                        ),
+                                        ],
                                       ),
-                                      Expanded(
-                                        child: _ProfileStatCell(
-                                          value:
-                                              '${detail.worker.completedJobs}',
-                                          label: 'jobs done',
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: _ProfileStatCell(
-                                          value:
-                                              '${detail.worker.onTimePercent ?? 96}%',
-                                          label: 'on time',
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
+
                             if (_aiSummary != null &&
                                 _aiSummary!.isNotEmpty) ...[
                               const SizedBox(height: AppSpacing.md),
                               Container(
                                 padding: const EdgeInsets.all(AppSpacing.md),
                                 decoration: BoxDecoration(
-                                  color: AppColors.aiPink,
-                                  borderRadius: AppSpacing.borderRadiusLg,
+                                  color: isDark
+                                      ? AppColors.aiPinkDark
+                                      : AppColors.aiPink,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: colors.primary.withValues(alpha: 0.2),
+                                  ),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.auto_awesome_rounded,
                                           size: 16,
-                                          color: AppColors.aiPinkInk,
+                                          color: colors.primary,
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
                                           'What neighbours say — AI summary',
                                           style: theme.textTheme.labelMedium
                                               ?.copyWith(
-                                            color: AppColors.aiPinkInk,
+                                            color: colors.primary,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ],
@@ -309,15 +410,16 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                     const SizedBox(height: 6),
                                     Text(
                                       _aiSummary!,
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                        color: AppColors.primaryDark,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        color: semantic.textPrimary,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                             ],
+
                             if (detail.worker.workPhotoUrls.isNotEmpty) ...[
                               const SizedBox(height: AppSpacing.md),
                               AppCard(
@@ -330,7 +432,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                     ),
                                     const SizedBox(height: AppSpacing.sm),
                                     SizedBox(
-                                      height: 92,
+                                      height: 96,
                                       child: ListView.separated(
                                         scrollDirection: Axis.horizontal,
                                         itemCount:
@@ -345,19 +447,20 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                               );
                                           return ClipRRect(
                                             borderRadius:
-                                                AppSpacing.borderRadiusMd,
+                                                BorderRadius.circular(14),
                                             child: Image.network(
                                               url,
-                                              width: 132,
-                                              height: 92,
+                                              width: 136,
+                                              height: 96,
                                               fit: BoxFit.cover,
                                               errorBuilder: (_, _, _) =>
                                                   Container(
-                                                width: 132,
-                                                height: 92,
-                                                color: semantic.lavenderSurface,
-                                                child: const Icon(
+                                                width: 136,
+                                                height: 96,
+                                                color: semantic.tealSurface,
+                                                child: Icon(
                                                   Icons.handyman_outlined,
+                                                  color: colors.primary,
                                                 ),
                                               ),
                                             ),
@@ -387,19 +490,20 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                     children: detail.worker.skills.map((skill) {
                                       return Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.sm,
-                                          vertical: AppSpacing.xxs + 2,
+                                          horizontal: 11,
+                                          vertical: 6,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: semantic.lavenderSurface,
+                                          color: semantic.tealSurface,
                                           borderRadius:
-                                              AppSpacing.borderRadiusSm,
+                                              BorderRadius.circular(10),
                                         ),
                                         child: Text(
                                           skill,
                                           style: theme.textTheme.labelSmall
                                               ?.copyWith(
-                                            color: semantic.textPrimary,
+                                            color: colors.primary,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                       );
@@ -411,7 +515,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                       'About',
                                       style: theme.textTheme.titleMedium,
                                     ),
-                                    const SizedBox(height: AppSpacing.xxs),
+                                    const SizedBox(height: 4),
                                     Text(
                                       detail.worker.bio,
                                       style: theme.textTheme.bodyMedium,
@@ -445,9 +549,8 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       CircleAvatar(
-                                        radius: 18,
-                                        backgroundColor:
-                                            semantic.lavenderSurface,
+                                        radius: 19,
+                                        backgroundColor: semantic.tealSurface,
                                         child: Text(
                                           _initials(review.customerName),
                                           style: theme.textTheme.labelSmall
@@ -481,13 +584,13 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                                 ),
                                               ],
                                             ),
-                                            const SizedBox(height: 2),
+                                            const SizedBox(height: 3),
                                             RatingStars(
                                               rating: review.rating.toDouble(),
                                               showNumeric: false,
                                               starSize: 14,
                                             ),
-                                            const SizedBox(height: 4),
+                                            const SizedBox(height: 5),
                                             Text(
                                               review.comment,
                                               style: theme.textTheme.bodyMedium,
@@ -504,17 +607,18 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                         ),
                       ),
                     ),
-                    // M4 Sticky Bottom Bar: Usual rate + Request ->
+                    // Sticky Bottom Bar: Starting rate + Call + Book Now CTA
                     Container(
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.screenPadding,
-                        AppSpacing.sm,
+                        12,
                         AppSpacing.screenPadding,
-                        AppSpacing.md,
+                        14,
                       ),
                       decoration: BoxDecoration(
                         color: semantic.surfaceElevated,
                         border: Border(top: BorderSide(color: semantic.border)),
+                        boxShadow: AppSpacing.cardShadow(theme.brightness),
                       ),
                       child: SafeArea(
                         top: false,
@@ -526,26 +630,48 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    'Usual rate',
+                                    'Starting rate',
                                     style: theme.textTheme.labelSmall?.copyWith(
                                       color: semantic.textMuted,
                                     ),
                                   ),
                                   Text(
-                                    'Rs ${_rateFormat.format(detail.worker.rate)}',
-                                    style: theme.textTheme.titleLarge,
+                                    'PKR ${_rateFormat.format(detail.worker.rate)}',
+                                    style: theme.textTheme.titleLarge?.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.md),
+                            if (detail.worker.phone.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              IconButton.outlined(
+                                tooltip: 'Call',
+                                onPressed: () =>
+                                    _callWorker(detail.worker.phone),
+                                style: IconButton.styleFrom(
+                                  foregroundColor: colors.primary,
+                                  side: BorderSide(
+                                    color: colors.primary.withValues(alpha: 0.5),
+                                  ),
+                                  minimumSize: const Size(48, 48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.call_rounded, size: 20),
+                              ),
+                            ],
+                            const SizedBox(width: 10),
                             Expanded(
                               flex: 2,
                               child: AppButton(
                                 label: detail.worker.isVerified
                                     ? 'Book Now · Request'
                                     : 'Verification Pending',
-                                icon: detail.worker.isVerified
+                                trailingIcon: detail.worker.isVerified
                                     ? Icons.arrow_forward_rounded
                                     : Icons.lock_clock_outlined,
                                 onPressed: detail.worker.isVerified
@@ -574,8 +700,15 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
 }
 
 class _ProfileStatCell extends StatelessWidget {
-  const _ProfileStatCell({required this.value, required this.label});
+  const _ProfileStatCell({
+    required this.icon,
+    required this.iconColor,
+    required this.value,
+    required this.label,
+  });
 
+  final IconData icon;
+  final Color iconColor;
   final String value;
   final String label;
 
@@ -585,7 +718,14 @@ class _ProfileStatCell extends StatelessWidget {
     final semantic = context.semanticColors;
     return Column(
       children: [
-        Text(value, style: theme.textTheme.headlineSmall),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 17, color: iconColor),
+            const SizedBox(width: 4),
+            Text(value, style: theme.textTheme.titleLarge),
+          ],
+        ),
         const SizedBox(height: 2),
         Text(
           label,

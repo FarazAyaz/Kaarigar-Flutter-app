@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
@@ -24,7 +25,7 @@ import '../widgets/unverified_notice_banner.dart';
 import '../widgets/verification_status_card.dart';
 import '../widgets/worker_job_sheets.dart';
 
-/// W6-style Worker Shell with 4-tab bottom nav: Home, Jobs, Reviews, Profile.
+/// Worker Shell with 4-tab bottom nav: Home, Jobs, Reviews, Profile.
 class WorkerShellScreen extends StatefulWidget {
   const WorkerShellScreen({super.key});
 
@@ -122,29 +123,16 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
   }
 
   Future<void> _handleLogout() async {
-    final confirmed = await showAppBottomSheet<bool>(
+    final confirmed = await showAppConfirmDialog(
       context,
       title: 'Sign out of Kaarigar?',
-      subtitle: 'Your session token will be cleared from this device.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppButton(
-            label: 'Sign Out',
-            icon: Icons.logout_rounded,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'Cancel',
-            variant: AppButtonVariant.outline,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-        ],
-      ),
+      message: 'Your session token will be cleared from this device.',
+      confirmLabel: 'Sign Out',
+      isDestructive: true,
+      icon: Icons.logout_rounded,
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     context.read<WorkerProvider>().reset();
     context.read<BookingProvider>().reset();
     context.read<FeedbackProvider>().reset();
@@ -302,13 +290,14 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
     final localeProvider = context.watch<LocaleProvider>();
     final workerProvider = context.watch<WorkerProvider>();
     final bookingProvider = context.watch<BookingProvider>();
+    final semantic = context.semanticColors;
 
     final pendingJobsCount = bookingProvider.incomingBookings
         .where((b) => b.status == BookingStatus.pending)
         .length;
 
     final titles = [
-      localeProvider.t('Kaarigar Worker', 'کاریگر ہوم'),
+      localeProvider.t('Worker Dashboard', 'کاریگر ہوم'),
       localeProvider.t('My Jobs', 'میرے کام'),
       localeProvider.t('My Reviews', 'ریویوز'),
       localeProvider.t('Worker Profile', 'پروفائل'),
@@ -317,6 +306,10 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(titles[_currentIndex]),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: semantic.border),
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 4),
@@ -345,46 +338,52 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
         ],
       ),
       body: _buildBody(context, workerProvider, bookingProvider, localeProvider),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() => _currentIndex = index);
-          if (index == 0 || index == 1) {
-            bookingProvider.loadIncomingBookings();
-          } else if (index == 2) {
-            context.read<FeedbackProvider>().loadWorkerReviews();
-          }
-        },
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
-            label: localeProvider.t('Home', 'ہوم'),
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: pendingJobsCount > 0,
-              label: Text('$pendingJobsCount'),
-              child: const Icon(Icons.work_outline_rounded),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: semantic.border, width: 1)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (index) {
+            HapticFeedback.selectionClick();
+            setState(() => _currentIndex = index);
+            if (index == 0 || index == 1) {
+              bookingProvider.loadIncomingBookings();
+            } else if (index == 2) {
+              context.read<FeedbackProvider>().loadWorkerReviews();
+            }
+          },
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: localeProvider.t('Home', 'ہوم'),
             ),
-            selectedIcon: Badge(
-              isLabelVisible: pendingJobsCount > 0,
-              label: Text('$pendingJobsCount'),
-              child: const Icon(Icons.work_rounded),
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: pendingJobsCount > 0,
+                label: Text('$pendingJobsCount'),
+                child: const Icon(Icons.work_outline_rounded),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: pendingJobsCount > 0,
+                label: Text('$pendingJobsCount'),
+                child: const Icon(Icons.work_rounded),
+              ),
+              label: localeProvider.t('Jobs', 'کام'),
             ),
-            label: localeProvider.t('Jobs', 'کام'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.star_outline_rounded),
-            selectedIcon: const Icon(Icons.star_rounded),
-            label: localeProvider.t('Reviews', 'ریویوز'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline_rounded),
-            selectedIcon: const Icon(Icons.person_rounded),
-            label: localeProvider.t('Profile', 'پروفائل'),
-          ),
-        ],
+            NavigationDestination(
+              icon: const Icon(Icons.star_outline_rounded),
+              selectedIcon: const Icon(Icons.star_rounded),
+              label: localeProvider.t('Reviews', 'ریویوز'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.person_outline_rounded),
+              selectedIcon: const Icon(Icons.person_rounded),
+              label: localeProvider.t('Profile', 'پروفائل'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -429,7 +428,8 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
     );
   }
 
-  /// W6-style Worker Home tab: Salam header + Listen button + 3 stat tiles + New Request cards.
+  /// Redesigned Worker Dashboard matching the Deep Teal commercial reference:
+  /// Greeting + Availability Hero Card + Active Job Spotlight + 2x2 Metrics Grid + Incoming Requests.
   Widget _buildHomeTab(
     BuildContext context,
     WorkerProvider workerProvider,
@@ -437,6 +437,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
     LocaleProvider loc,
   ) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final semantic = context.semanticColors;
     final user = context.watch<AuthProvider>().user;
     final profile = workerProvider.profile;
@@ -469,21 +470,21 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(AppSpacing.screenPadding),
       children: [
-        // W6 Greeting Row + Listen Button
+        // Greeting Header + Listen Button
         Row(
           children: [
             CircleAvatar(
               radius: 26,
-              backgroundColor: AppColors.avatarBg,
+              backgroundColor: semantic.tealSurface,
               child: Text(
                 initials,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  color: AppColors.avatarText,
+                  color: colors.primary,
                   fontWeight: FontWeight.w800,
                 ),
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -495,7 +496,10 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                   Text(
                     profile != null
                         ? '${profile.category.label} · ${profile.area}'
-                        : loc.t('Set up your worker profile', 'اپنا پروفائل مکمل کریں'),
+                        : loc.t(
+                            'Set up your worker profile',
+                            'اپنا پروفائل مکمل کریں',
+                          ),
                     style: theme.textTheme.bodySmall,
                   ),
                 ],
@@ -514,105 +518,144 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
         ),
         const SizedBox(height: AppSpacing.md),
 
-        // Navy Hero Available / Busy Switch Card (W6)
+        // Deep Teal Availability Hero Card
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: semantic.heroNavy,
-            borderRadius: AppSpacing.borderRadiusLg,
+            gradient: const LinearGradient(
+              colors: [AppColors.primary, AppColors.primaryDark],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.22),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
           child: Row(
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
                   color: workerProvider.isAvailable
                       ? AppColors.accent
-                      : Colors.white,
+                      : Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
                   workerProvider.isAvailable
                       ? Icons.bolt_rounded
                       : (profile?.category.icon ?? Icons.verified_user_rounded),
-                  color: AppColors.primaryDark,
+                  color: workerProvider.isAvailable
+                      ? AppColors.slate900
+                      : Colors.white,
                   size: 24,
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm + 2),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      !workerProvider.isVerified
-                          ? loc.t(
-                              'Verification required to go online',
-                              'آن لائن ہونے کے لیے تصدیق مکمل کریں',
-                            )
-                          : activeJob != null
-                              ? loc.t('Busy on active job', 'جاری کام میں مصروف')
-                              : workerProvider.isAvailable
-                                  ? loc.t(
-                                      'I\'m ready for work',
-                                      'میں کام کے لیے تیار ہوں',
-                                    )
-                                  : loc.t('Offline / Busy', 'آف لائن / مصروف'),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
-                      ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: workerProvider.isAvailable
+                                ? AppColors.success
+                                : AppColors.accent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            !workerProvider.isVerified
+                                ? loc.t(
+                                    'Verification required',
+                                    'تصدیق درکار ہے',
+                                  )
+                                : activeJob != null
+                                    ? loc.t(
+                                        'Busy on active job',
+                                        'جاری کام میں مصروف',
+                                      )
+                                    : workerProvider.isAvailable
+                                        ? loc.t(
+                                            'Available for Work',
+                                            'کام کے لیے دستیاب',
+                                          )
+                                        : loc.t('Offline', 'آف لائن'),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       !workerProvider.isVerified
                           ? loc.t(
-                              'Submit your CNIC & skills to earn the Verified shield.',
+                              'Submit CNIC & skills to earn your Verified badge.',
                               'شناختی کارڈ اور مہارت کی تفصیلات جمع کروائیں۔',
                             )
                           : activeJob != null
                               ? loc.t(
-                                  'Tap your active job card below to continue.',
+                                  'Tap your active job card below to update ETA or complete.',
                                   'جاری کام مکمل کرنے کے لیے نیچے ٹیپ کریں۔',
                                 )
                               : workerProvider.isAvailable
                                   ? loc.t(
-                                      'Customers in ${profile?.area ?? 'Islamabad'} can book you now.',
+                                      'Visible to customers in ${profile?.area ?? 'Islamabad'}.',
                                       'گاہک آپ کو ابھی بک کر سکتے ہیں۔',
                                     )
                                   : loc.t(
-                                      'Switch on to appear in Available Now search.',
+                                      'Toggle on to receive live job requests.',
                                       'نئی درخواستیں لینے کے لیے آن کریں۔',
                                     ),
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.78),
+                        color: Colors.white.withValues(alpha: 0.8),
                       ),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               if (!workerProvider.isVerified)
-                TextButton(
+                FilledButton(
                   onPressed: workerProvider.hasProfile
                       ? _openVerificationForm
                       : _openProfileWizard,
-                  style: TextButton.styleFrom(
+                  style: FilledButton.styleFrom(
                     backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.primaryDark,
+                    foregroundColor: AppColors.slate900,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
+                      horizontal: 14,
                       vertical: 8,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: AppSpacing.borderRadiusSm,
+                      borderRadius: BorderRadius.circular(11),
                     ),
                   ),
-                  child: Text(workerProvider.hasProfile ? 'Verify' : 'Setup'),
+                  child: Text(
+                    workerProvider.hasProfile ? 'Verify' : 'Setup',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 )
               else
                 Switch(
                   value: workerProvider.isAvailable,
-                  activeThumbColor: AppColors.accent,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: AppColors.success,
                   onChanged: (workerProvider.isTogglingAvailability ||
                           activeJob != null)
                       ? null
@@ -633,18 +676,28 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
             ],
           ),
         ),
+
         if (activeJob != null) ...[
           const SizedBox(height: AppSpacing.sm),
           AppCard(
             onTap: () => _openActiveJob(activeJob),
-            backgroundColor: AppColors.accentSoftLight,
+            backgroundColor: semantic.warningSurface,
+            borderColor: AppColors.accent.withValues(alpha: 0.5),
             child: Row(
               children: [
-                const Icon(
-                  Icons.handyman_rounded,
-                  color: AppColors.primaryDark,
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.handyman_rounded,
+                    color: AppColors.accentDark,
+                  ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -655,7 +708,8 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                           'جاری کام: ${activeJob.customerName}',
                         ),
                         style: theme.textTheme.titleSmall?.copyWith(
-                          color: AppColors.primaryDark,
+                          color: semantic.textPrimary,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(
@@ -664,16 +718,15 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                           'راستہ، اسٹارٹ کوڈ یا کام مکمل کرنے کے لیے ٹیپ کریں',
                         ),
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.primaryDark,
+                          color: semantic.textSecondary,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 16,
-                  color: AppColors.primaryDark,
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: semantic.textPrimary,
                 ),
               ],
             ),
@@ -681,40 +734,66 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
         ],
         const SizedBox(height: AppSpacing.md),
 
-        // W6 3 Warm Cream Stat Tiles
+        // 2x2 Metrics Dashboard Grid matching Worker Dashboard reference
         Row(
           children: [
             Expanded(
-              child: _W6StatTile(
-                label: loc.t('Earnings', 'کمائی'),
+              child: _WorkerMetricCard(
+                icon: Icons.account_balance_wallet_outlined,
+                iconBg: semantic.tealSurface,
+                iconColor: colors.primary,
+                label: loc.t('Today\'s Earnings', 'کمائی'),
                 value: totalEarnings > 0
-                    ? 'Rs ${rateFormat.format(totalEarnings)}'
+                    ? 'PKR ${rateFormat.format(totalEarnings)}'
                     : (profile != null
-                        ? 'Rs ${rateFormat.format(profile.rate)}'
-                        : '—'),
+                        ? 'PKR ${rateFormat.format(profile.rate)}'
+                        : 'PKR 0'),
               ),
             ),
-            const SizedBox(width: AppSpacing.xs + 2),
+            const SizedBox(width: 10),
             Expanded(
-              child: _W6StatTile(
+              child: _WorkerMetricCard(
+                icon: Icons.task_alt_rounded,
+                iconBg: semantic.successSurface,
+                iconColor: semantic.success,
+                label: loc.t('Completed Jobs', 'مکمل کام'),
+                value: '$completedCount',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _WorkerMetricCard(
+                icon: Icons.star_rounded,
+                iconBg: semantic.warningSurface,
+                iconColor: AppColors.accentDark,
                 label: loc.t('Rating', 'ریٹنگ'),
                 value: feedback.workerReviews.avgRating > 0
-                    ? feedback.workerReviews.avgRating.toStringAsFixed(1)
+                    ? '${feedback.workerReviews.avgRating.toStringAsFixed(1)} ★'
                     : 'New',
               ),
             ),
-            const SizedBox(width: AppSpacing.xs + 2),
+            const SizedBox(width: 10),
             Expanded(
-              child: _W6StatTile(
-                label: loc.t('Jobs', 'کام'),
-                value: '$completedCount',
+              child: _WorkerMetricCard(
+                icon: Icons.notifications_active_outlined,
+                iconBg: pendingJobs.isNotEmpty
+                    ? semantic.errorSurface
+                    : semantic.surfaceSubtle,
+                iconColor:
+                    pendingJobs.isNotEmpty ? semantic.error : semantic.textMuted,
+                label: loc.t('Pending Requests', 'نئی درخواستیں'),
+                value: '${pendingJobs.length}',
               ),
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
 
-        // W6 "New request" section
+        // Incoming Requests Section
         Row(
           children: [
             Expanded(
@@ -722,38 +801,29 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                 children: [
                   Flexible(
                     child: Text(
-                      loc.t('New requests', 'نئی درخواستیں'),
+                      loc.t('Incoming Requests', 'نئی درخواستیں'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.headlineSmall,
                     ),
                   ),
                   if (pendingJobs.isNotEmpty) ...[
-                    const SizedBox(width: AppSpacing.xs),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.errorSoftLight,
+                        color: semantic.errorSurface,
                         borderRadius: AppSpacing.borderRadiusPill,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${pendingJobs.length} New',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: AppColors.error,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const CircleAvatar(
-                            radius: 3,
-                            backgroundColor: AppColors.error,
-                          ),
-                        ],
+                      child: Text(
+                        '${pendingJobs.length} New',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: semantic.error,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -762,7 +832,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
             ),
             TextButton(
               onPressed: () => setState(() => _currentIndex = 1),
-              child: Text(loc.t('All jobs', 'سب کام')),
+              child: Text(loc.t('View Jobs', 'سب کام')),
             ),
           ],
         ),
@@ -773,8 +843,14 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
             child: EmptyState(
               icon: Icons.assignment_outlined,
               title: workerProvider.hasProfile
-                  ? loc.t('No new requests right now', 'ابھی کوئی نئی درخواست نہیں')
-                  : loc.t('Complete your profile first', 'پہلے اپنا پروفائل بنائیں'),
+                  ? loc.t(
+                      'No new requests right now',
+                      'ابھی کوئی نئی درخواست نہیں',
+                    )
+                  : loc.t(
+                      'Complete your profile first',
+                      'پہلے اپنا پروفائل بنائیں',
+                    ),
               subtitle: workerProvider.hasProfile
                   ? loc.t(
                       'Incoming booking requests from customers will appear here.',
@@ -791,7 +867,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
           )
         else ...[
           for (final job in pendingJobs) ...[
-            _W6IncomingRequestCard(
+            _IncomingRequestCard(
               booking: job,
               isUrdu: loc.isUrdu,
               isUpdating: bookingProvider.updatingBookingId == job.id,
@@ -802,7 +878,8 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                 loc,
               ),
               onAccept: () => _handleJobStatusChange(job, BookingStatus.accepted),
-              onDecline: () => _handleJobStatusChange(job, BookingStatus.declined),
+              onDecline: () =>
+                  _handleJobStatusChange(job, BookingStatus.declined),
             ),
             const SizedBox(height: AppSpacing.sm),
           ],
@@ -963,20 +1040,21 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
         ],
         if (profile == null) ...[
           AppCard(
+            borderRadius: 22,
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               children: [
                 Container(
-                  width: 64,
-                  height: 64,
+                  width: 68,
+                  height: 68,
                   decoration: BoxDecoration(
-                    color: colors.primaryContainer,
+                    color: semantic.tealSurface,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.engineering_rounded,
-                    size: 32,
-                    color: colors.onPrimaryContainer,
+                    size: 34,
+                    color: colors.primary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -999,11 +1077,27 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                   icon: Icons.auto_fix_high_rounded,
                   onPressed: _openProfileWizard,
                 ),
+                const SizedBox(height: AppSpacing.sm),
+                AppButton(
+                  label: 'Or Build Profile with Voice (AI)',
+                  icon: Icons.mic_rounded,
+                  variant: AppButtonVariant.outline,
+                  onPressed: _openVoiceOnboarding,
+                ),
               ],
             ),
           ),
         ] else ...[
+          if (!workerProvider.isVerified) ...[
+            VerificationStatusCard(
+              verification: workerProvider.verification,
+              resolveDocumentUrl: workerProvider.resolveDocumentUrl,
+              onApplyTap: _openVerificationForm,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           AppCard(
+            borderRadius: 20,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1012,16 +1106,17 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                   children: [
                     CircleAvatar(
                       radius: 28,
-                      backgroundColor: AppColors.avatarBg,
+                      backgroundColor: semantic.tealSurface,
                       child: Text(
                         (user?.name.isNotEmpty == true ? user!.name[0] : 'W')
                             .toUpperCase(),
                         style: theme.textTheme.headlineSmall?.copyWith(
-                          color: AppColors.avatarText,
+                          color: colors.primary,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1078,8 +1173,11 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Rs. ${rateFormat.format(profile.rate)} / visit',
-                            style: theme.textTheme.titleLarge,
+                            'PKR ${rateFormat.format(profile.rate)} / visit',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
@@ -1106,17 +1204,18 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                     children: profile.skills.map((skill) {
                       return Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: AppSpacing.xxs + 2,
+                          horizontal: 10,
+                          vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: semantic.lavenderSurface,
-                          borderRadius: AppSpacing.borderRadiusSm,
+                          color: semantic.tealSurface,
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           skill,
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: semantic.textPrimary,
+                            color: colors.primary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       );
@@ -1126,18 +1225,20 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                 if (profile.bio.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.md),
                   Text('About', style: theme.textTheme.labelMedium),
-                  const SizedBox(height: AppSpacing.xxs),
+                  const SizedBox(height: 4),
                   Text(profile.bio, style: theme.textTheme.bodyMedium),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          VerificationStatusCard(
-            verification: workerProvider.verification,
-            resolveDocumentUrl: workerProvider.resolveDocumentUrl,
-            onApplyTap: _openVerificationForm,
-          ),
+          if (workerProvider.isVerified) ...[
+            const SizedBox(height: AppSpacing.md),
+            VerificationStatusCard(
+              verification: workerProvider.verification,
+              resolveDocumentUrl: workerProvider.resolveDocumentUrl,
+              onApplyTap: _openVerificationForm,
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
           AppButton(
             label: 'Voice Profile & Work Photos (AI)',
@@ -1185,6 +1286,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
       padding: const EdgeInsets.all(AppSpacing.screenPadding),
       children: [
         AppCard(
+          borderRadius: 20,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1339,9 +1441,18 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
   }
 }
 
-class _W6StatTile extends StatelessWidget {
-  const _W6StatTile({required this.label, required this.value});
+class _WorkerMetricCard extends StatelessWidget {
+  const _WorkerMetricCard({
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
+    required this.label,
+    required this.value,
+  });
 
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
   final String label;
   final String value;
 
@@ -1349,16 +1460,32 @@ class _W6StatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm + 2),
-      decoration: BoxDecoration(
-        color: semantic.creamCard,
-        borderRadius: AppSpacing.borderRadiusMd,
-        border: Border.all(color: semantic.border),
-      ),
+
+    return AppCard(
+      borderRadius: 18,
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 19, color: iconColor),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 2),
           Text(
             label,
             maxLines: 1,
@@ -1367,22 +1494,15 @@ class _W6StatTile extends StatelessWidget {
               color: semantic.textSecondary,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge,
-          ),
         ],
       ),
     );
   }
 }
 
-/// W6-style incoming request card with Listen TTS button, Navy Accept, and Red X Decline.
-class _W6IncomingRequestCard extends StatelessWidget {
-  const _W6IncomingRequestCard({
+/// High-contrast incoming job request card with trade badge, TTS listen, Accept & Decline.
+class _IncomingRequestCard extends StatelessWidget {
+  const _IncomingRequestCard({
     required this.booking,
     required this.isUrdu,
     required this.isUpdating,
@@ -1401,10 +1521,13 @@ class _W6IncomingRequestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final semantic = context.semanticColors;
     final dateFormat = DateFormat('EEE, dd MMM · hh:mm a');
 
     return AppCard(
+      borderRadius: 18,
+      borderColor: colors.primary.withValues(alpha: 0.28),
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1424,7 +1547,7 @@ class _W6IncomingRequestCard extends StatelessWidget {
                   size: 24,
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1433,7 +1556,9 @@ class _W6IncomingRequestCard extends StatelessWidget {
                       booking.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -1453,7 +1578,7 @@ class _W6IncomingRequestCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 10),
           Row(
             children: [
               Icon(Icons.schedule_rounded, size: 15, color: semantic.textMuted),
@@ -1464,15 +1589,24 @@ class _W6IncomingRequestCard extends StatelessWidget {
                   style: theme.textTheme.bodySmall,
                 ),
               ),
-              Text(
-                'Rs ${booking.workerRate}',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: AppColors.primary,
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: semantic.tealSurface,
+                  borderRadius: AppSpacing.borderRadiusPill,
+                ),
+                child: Text(
+                  'PKR ${booking.effectivePrice}',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -1484,19 +1618,19 @@ class _W6IncomingRequestCard extends StatelessWidget {
                   onPressed: isUpdating ? null : onAccept,
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 10),
               Material(
                 color: semantic.errorSurface,
-                borderRadius: AppSpacing.borderRadiusMd,
+                borderRadius: BorderRadius.circular(14),
                 child: InkWell(
-                  borderRadius: AppSpacing.borderRadiusMd,
+                  borderRadius: BorderRadius.circular(14),
                   onTap: isUpdating ? null : onDecline,
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 48,
-                    height: 44,
+                    height: 42,
                     child: Icon(
                       Icons.close_rounded,
-                      color: AppColors.error,
+                      color: semantic.error,
                       size: 22,
                     ),
                   ),

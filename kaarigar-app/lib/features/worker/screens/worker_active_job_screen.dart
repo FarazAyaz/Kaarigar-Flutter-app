@@ -17,10 +17,9 @@ import '../../chat/screens/chat_screen.dart';
 import '../../voice_agent/models/voice_intent_model.dart';
 import '../../voice_agent/providers/voice_agent_provider.dart';
 
-/// W8 & WM5 — Worker Active Job Screen:
-/// Auto-Busy lock banner, Customer Call & Chat, "On the way" with ETA picker,
-/// 4-digit Start Code entry (POST /bookings/:id/start), and WM5 Confirm Complete
-/// sheet (cash received stepper + optional completion photo) -> W9 Job Done.
+/// Redesigned Worker Active Job Screen:
+/// Deep Teal Active Status Banner, Customer Info + Call/Chat, ETA Selector,
+/// 4-Digit Start Code Verification Card, and Mark Job Complete Sheet.
 class WorkerActiveJobScreen extends StatefulWidget {
   const WorkerActiveJobScreen({super.key, required this.booking});
 
@@ -117,7 +116,8 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
   Future<void> _submitStartCode() async {
     final code = _codeCtrl.text.trim();
     if (!RegExp(r'^\d{4}$').hasMatch(code)) {
-      setState(() => _codeError = 'Enter the 4-digit code shown on customer\'s phone.');
+      setState(() => _codeError =
+          'Enter the 4-digit code shown on customer\'s phone.');
       return;
     }
     setState(() => _codeError = null);
@@ -135,7 +135,9 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
         type: AppSnackBarType.success,
       );
     } else {
-      setState(() => _codeError = provider.actionError ?? 'Incorrect start code.');
+      setState(
+        () => _codeError = provider.actionError ?? 'Incorrect start code.',
+      );
     }
   }
 
@@ -153,6 +155,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
       child: StatefulBuilder(
         builder: (ctx, setSheetState) {
           final sem = ctx.semanticColors;
+          final colors = Theme.of(ctx).colorScheme;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -169,14 +172,14 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                       () => cash = (cash - 100).clamp(0, 500000),
                     ),
                     style: IconButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
                     ),
                     icon: const Icon(Icons.remove_rounded),
                   ),
                   const SizedBox(width: 16),
                   Text(
-                    'Rs ${_numFmt.format(cash)}',
+                    'PKR ${_numFmt.format(cash)}',
                     style: Theme.of(ctx).textTheme.headlineMedium,
                   ),
                   const SizedBox(width: 16),
@@ -185,8 +188,8 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                       () => cash = (cash + 100).clamp(0, 500000),
                     ),
                     style: IconButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
                     ),
                     icon: const Icon(Icons.add_rounded),
                   ),
@@ -218,7 +221,10 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                 ),
                 label: Text(
                   photoBytes != null
-                      ? loc.t('Completion photo attached', 'کام کی تصویر منسلک ہے')
+                      ? loc.t(
+                          'Completion photo attached',
+                          'کام کی تصویر منسلک ہے',
+                        )
                       : loc.t(
                           'Optional: Add completion photo',
                           'اختیاری: مکمل کام کی تصویر',
@@ -265,6 +271,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final sem = context.semanticColors;
     final loc = context.watch<LocaleProvider>();
     final bookingProvider = context.watch<BookingProvider>();
@@ -288,17 +295,33 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.screenPadding),
         children: [
-          // Auto-Busy Lock Banner
+          // Deep Teal Busy Banner
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: AppSpacing.borderRadiusMd,
+              gradient: const LinearGradient(
+                colors: [AppColors.primary, AppColors.primaryDark],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
             ),
             child: Row(
               children: [
-                const Icon(Icons.lock_clock_rounded, color: AppColors.accent),
-                const SizedBox(width: 10),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    Icons.lock_clock_rounded,
+                    color: AppColors.accent,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     loc.t(
@@ -315,8 +338,9 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
           ),
           const SizedBox(height: AppSpacing.md),
 
-          // Customer & Job Card
+          // Customer & Job Details Card
           AppCard(
+            borderRadius: 20,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -336,43 +360,49 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Icon(Icons.location_on_outlined, size: 17, color: sem.textMuted),
+                    Icon(
+                      Icons.location_on_outlined,
+                      size: 17,
+                      color: colors.primary,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         _booking.address,
-                        style: theme.textTheme.bodySmall,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: sem.textPrimary,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(
-                  'Rs ${_numFmt.format(_booking.effectivePrice)} · ${loc.t('Cash after job', 'کام کے بعد نقد')}',
+                  'PKR ${_numFmt.format(_booking.effectivePrice)} · ${loc.t('Cash after job', 'کام کے بعد نقد')}',
                   style: theme.textTheme.titleMedium?.copyWith(
-                    color: AppColors.primary,
+                    color: colors.primary,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
+                      child: AppButton(
+                        label: loc.t('Call', 'کال کریں'),
+                        icon: Icons.call_rounded,
+                        variant: AppButtonVariant.outline,
+                        size: AppButtonSize.medium,
                         onPressed: _callCustomer,
-                        icon: const Icon(Icons.call_rounded, size: 18),
-                        label: Text(loc.t('Call', 'کال کریں')),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
-                      child: ElevatedButton.icon(
+                      child: AppButton(
+                        label: loc.t('Chat & Price', 'چیٹ اور قیمت'),
+                        icon: Icons.chat_bubble_outline_rounded,
+                        size: AppButtonSize.medium,
                         onPressed: _openChat,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                        ),
-                        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                        label: Text(loc.t('Chat & Price', 'چیٹ اور قیمت')),
                       ),
                     ),
                   ],
@@ -382,35 +412,38 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
           ),
           const SizedBox(height: AppSpacing.md),
 
-          // Step 1: On the way (when status == accepted)
+          // Step 1: On the way ETA selector
           if (_booking.status == BookingStatus.accepted) ...[
             AppCard(
-              backgroundColor: sem.creamCard,
+              borderRadius: 20,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    loc.t('Step 1: Heading to customer?', 'مرحلہ 1: کیا آپ نکل رہے ہیں؟'),
+                    loc.t(
+                      'Step 1: Heading to customer?',
+                      'مرحلہ 1: کیا آپ نکل رہے ہیں؟',
+                    ),
                     style: theme.textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     children: [10, 15, 20, 30].map((min) {
                       final sel = _selectedEta == min;
                       return ChoiceChip(
-                        label: Text('$min min'),
+                        label: Text('ETA $min min'),
                         selected: sel,
-                        selectedColor: AppColors.primary,
+                        selectedColor: colors.primary,
                         labelStyle: TextStyle(
-                          color: sel ? Colors.white : sem.textPrimary,
+                          color: sel ? colors.onPrimary : sem.textPrimary,
                           fontWeight: FontWeight.w700,
                         ),
                         onSelected: (_) => setState(() => _selectedEta = min),
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.md),
                   AppButton(
                     label: loc.t(
                       'I\'m on the way (~$_selectedEta min)',
@@ -426,17 +459,18 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
             const SizedBox(height: AppSpacing.md),
           ],
 
-          // Step 2: Enter 4-digit Start Code (when accepted or on_the_way)
+          // Step 2: Enter 4-digit Start Code Card
           if (_booking.status == BookingStatus.accepted ||
               _booking.status == BookingStatus.onTheWay) ...[
             AppCard(
+              borderRadius: 20,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     loc.t(
-                      'Arrived? Enter Customer\'s 4-Digit Start Code',
-                      'پہنچ گئے؟ گاہک کا 4 ہندسوں کا اسٹارٹ کوڈ درج کریں',
+                      'Enter Start Code',
+                      'گاہک کا 4 ہندسوں کا اسٹارٹ کوڈ درج کریں',
                     ),
                     style: theme.textTheme.titleMedium,
                   ),
@@ -455,8 +489,9 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                     maxLength: 4,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineLarge?.copyWith(
-                      letterSpacing: 14,
+                      letterSpacing: 16,
                       fontWeight: FontWeight.w800,
+                      color: colors.primary,
                     ),
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: InputDecoration(
@@ -467,7 +502,10 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   AppButton(
-                    label: loc.t('Verify Code & Start Job', 'کوڈ تصدیق کریں اور کام شروع کریں'),
+                    label: loc.t(
+                      'Verify Code & Start Job',
+                      'کوڈ تصدیق کریں اور کام شروع کریں',
+                    ),
                     icon: Icons.play_arrow_rounded,
                     isLoading: isBusy,
                     onPressed: isBusy ? null : _submitStartCode,
@@ -477,10 +515,12 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
             ),
           ],
 
-          // Step 3: In progress -> Mark complete (WM5)
+          // Step 3: In progress -> Mark complete
           if (_booking.status == BookingStatus.inProgress) ...[
             AppCard(
+              borderRadius: 20,
               backgroundColor: sem.successSurface,
+              borderColor: sem.success.withValues(alpha: 0.35),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -493,6 +533,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                           loc.t('Job is in progress', 'کام جاری ہے'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: sem.success,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),

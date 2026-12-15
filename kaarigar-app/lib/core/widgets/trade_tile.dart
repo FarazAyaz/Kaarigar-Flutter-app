@@ -4,7 +4,7 @@ import '../constants/app_constants.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
-/// M1-style white trade card with pastel tinted icon square.
+/// Clean elevated service category card matching the 6-trade Home Dashboard grid.
 class TradeTile extends StatelessWidget {
   const TradeTile({
     super.key,
@@ -24,58 +24,74 @@ class TradeTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isDark = theme.brightness == Brightness.dark;
 
-    return Material(
-      color: isSelected ? colors.primary : semantic.surfaceElevated,
-      borderRadius: AppSpacing.borderRadiusLg,
-      child: InkWell(
-        borderRadius: AppSpacing.borderRadiusLg,
-        onTap: onTap == null
-            ? null
-            : () {
-                HapticFeedback.selectionClick();
-                onTap!();
-              },
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.md,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: AppSpacing.borderRadiusLg,
-            border: Border.all(
-              color: isSelected ? colors.primary : semantic.border,
-              width: isSelected ? 1.5 : 1,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        color: isSelected ? colors.primary : semantic.surfaceElevated,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isSelected ? colors.primary : semantic.border,
+          width: isSelected ? 1.5 : 1,
+        ),
+        boxShadow: isSelected
+            ? [
+                BoxShadow(
+                  color: colors.primary.withValues(alpha: 0.24),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : AppSpacing.cardShadow(theme.brightness),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  onTap!();
+                },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? Colors.white.withValues(alpha: 0.18)
+                        : isDark
+                            ? category.tileFg.withValues(alpha: 0.18)
+                            : category.tileBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    category.icon,
+                    size: 23,
+                    color: isSelected ? colors.onPrimary : category.tileFg,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isUrdu ? category.urduLabel : category.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: isSelected ? colors.onPrimary : semantic.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? Colors.white.withValues(alpha: 0.16)
-                      : category.tileBg,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  category.icon,
-                  size: 24,
-                  color: isSelected ? colors.onPrimary : category.tileFg,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs + 2),
-              Text(
-                isUrdu ? category.urduLabel : category.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: isSelected ? colors.onPrimary : semantic.textPrimary,
-                ),
-              ),
-            ],
           ),
         ),
       ),

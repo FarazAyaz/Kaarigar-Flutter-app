@@ -49,19 +49,22 @@ class BookingCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
-                  color: colors.primaryContainer,
-                  borderRadius: AppSpacing.borderRadiusSm,
+                  color: semantic.tealSurface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: 0.14),
+                  ),
                 ),
                 child: Icon(
                   booking.category.icon,
-                  color: colors.onPrimaryContainer,
+                  color: colors.primary,
                   size: 22,
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: AppSpacing.sm + 2),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,8 +88,8 @@ class BookingCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       isWorkerView
-                          ? '${booking.category.label} Request'
-                          : '${booking.category.label} · ${booking.workerArea} · Rs. ${_rateFormat.format(booking.workerRate)}',
+                          ? '${booking.category.label} Request · #KRG${booking.id.length >= 4 ? booking.id.substring(booking.id.length - 4).toUpperCase() : booking.id.toUpperCase()}'
+                          : '${booking.category.label} · ${booking.workerArea} · PKR ${_rateFormat.format(booking.workerRate)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -138,7 +141,7 @@ class BookingCard extends StatelessWidget {
                     child: AppButton(
                       label: 'Decline',
                       icon: Icons.close_rounded,
-                      variant: AppButtonVariant.outline,
+                      variant: AppButtonVariant.danger,
                       size: AppButtonSize.medium,
                       isLoading: isUpdating,
                       onPressed: isUpdating ? null : onDecline,

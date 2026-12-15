@@ -71,6 +71,9 @@ class _CounterPriceSheetState extends State<CounterPriceSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final sem = context.semanticColors;
+    final isDark = theme.brightness == Brightness.dark;
+    final aiBg = isDark ? AppColors.aiPinkDark : AppColors.aiPink;
+    final aiInk = isDark ? AppColors.aiPinkInkDark : AppColors.aiPinkInk;
     final hasRange = widget.priceMin != null && widget.priceMax != null;
     final inFairRange = !hasRange ||
         (_amount >= widget.priceMin! && _amount <= widget.priceMax!);
@@ -114,7 +117,7 @@ class _CounterPriceSheetState extends State<CounterPriceSheet> {
                 decoration: BoxDecoration(
                   color: aboveFair
                       ? sem.errorSurface
-                      : (inFairRange ? AppColors.aiPink : sem.warningSurface),
+                      : (inFairRange ? aiBg : sem.warningSurface),
                   borderRadius: AppSpacing.borderRadiusMd,
                 ),
                 child: Row(
@@ -125,7 +128,7 @@ class _CounterPriceSheetState extends State<CounterPriceSheet> {
                           ? Icons.warning_amber_rounded
                           : Icons.auto_awesome_rounded,
                       size: 16,
-                      color: aboveFair ? sem.error : AppColors.aiPinkInk,
+                      color: aboveFair ? sem.error : aiInk,
                     ),
                     const SizedBox(width: 6),
                     Flexible(
@@ -134,7 +137,7 @@ class _CounterPriceSheetState extends State<CounterPriceSheet> {
                             ? 'مناسب قیمت: Rs ${_numFormat.format(widget.priceMin)} – ${_numFormat.format(widget.priceMax)}'
                             : 'Fair range: Rs ${_numFormat.format(widget.priceMin)} – ${_numFormat.format(widget.priceMax)}',
                         style: theme.textTheme.labelMedium?.copyWith(
-                          color: aboveFair ? sem.error : AppColors.aiPinkInk,
+                          color: aboveFair ? sem.error : aiInk,
                         ),
                       ),
                     ),

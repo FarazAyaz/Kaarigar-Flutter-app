@@ -29,8 +29,8 @@ class ChatScreenArgs {
   final int initialRate;
 }
 
-/// M5 & W7 — Polling-based Booking Chat with Auto-Translation, Voice Notes,
-/// Urdu Quick Replies, and Counter-Price Offers.
+/// Polling-based Booking Chat with Auto-Translation, Voice Notes,
+/// Quick Replies, and Counter-Price Offers — styled in the Deep Teal commercial system.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.args});
 
@@ -55,9 +55,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   static const _customerQuickReplies = [
     'Can you come today?',
-    'Please share your address.',
-    'On my way',
-    'What is the price?',
+    'Please share your ETA.',
+    'What is the final price?',
+    'Thank you!',
   ];
 
   @override
@@ -121,8 +121,9 @@ class _ChatScreenState extends State<ChatScreen> {
     if (text.isEmpty) return;
     if (preset == null) _inputCtrl.clear();
     HapticFeedback.lightImpact();
-    final ok =
-        await context.read<ChatProvider>().sendText(widget.args.bookingId, text);
+    final ok = await context
+        .read<ChatProvider>()
+        .sendText(widget.args.bookingId, text);
     if (ok && mounted) {
       _scrollToBottom();
     }
@@ -164,6 +165,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final sem = context.semanticColors;
     final auth = context.watch<AuthProvider>();
     final locale = context.watch<LocaleProvider>();
@@ -189,15 +191,15 @@ class _ChatScreenState extends State<ChatScreen> {
         title: Row(
           children: [
             CircleAvatar(
-              radius: 18,
-              backgroundColor: AppColors.accent.withValues(alpha: 0.25),
+              radius: 19,
+              backgroundColor: sem.tealSurface,
               child: Text(
                 widget.args.counterpartName.isNotEmpty
                     ? widget.args.counterpartName[0].toUpperCase()
                     : 'K',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
+                  color: colors.primary,
                 ),
               ),
             ),
@@ -210,7 +212,9 @@ class _ChatScreenState extends State<ChatScreen> {
                     widget.args.counterpartName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   StatusPill(status: status),
@@ -223,7 +227,7 @@ class _ChatScreenState extends State<ChatScreen> {
           IconButton(
             tooltip: isUrdu ? 'کال کریں' : 'Call',
             onPressed: _callCounterpart,
-            icon: const Icon(Icons.call_rounded),
+            icon: Icon(Icons.call_rounded, color: colors.primary),
           ),
         ],
       ),
@@ -233,38 +237,53 @@ class _ChatScreenState extends State<ChatScreen> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              color: AppColors.aiPink,
+              decoration: BoxDecoration(
+                color: sem.tealSurface,
+                border: Border(
+                  top: BorderSide(color: sem.border),
+                  bottom: BorderSide(color: sem.border),
+                ),
+              ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.auto_awesome_rounded,
                     size: 16,
-                    color: AppColors.aiPinkInk,
+                    color: colors.primary,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       chat.agreedPrice != null
                           ? (isUrdu
-                              ? 'طے شدہ قیمت: Rs ${NumberFormat('#,##0').format(chat.agreedPrice)}'
-                              : 'Agreed price: Rs ${NumberFormat('#,##0').format(chat.agreedPrice)}')
+                              ? 'طے شدہ قیمت: PKR ${NumberFormat('#,##0').format(chat.agreedPrice)}'
+                              : 'Agreed price: PKR ${NumberFormat('#,##0').format(chat.agreedPrice)}')
                           : (isUrdu
-                              ? 'مناسب قیمت: Rs ${NumberFormat('#,##0').format(chat.priceMin)} – ${NumberFormat('#,##0').format(chat.priceMax ?? chat.priceMin)}'
-                              : 'Fair range: Rs ${NumberFormat('#,##0').format(chat.priceMin)} – ${NumberFormat('#,##0').format(chat.priceMax ?? chat.priceMin)}'),
+                              ? 'مناسب قیمت: PKR ${NumberFormat('#,##0').format(chat.priceMin)} – ${NumberFormat('#,##0').format(chat.priceMax ?? chat.priceMin)}'
+                              : 'Fair range: PKR ${NumberFormat('#,##0').format(chat.priceMin)} – ${NumberFormat('#,##0').format(chat.priceMax ?? chat.priceMin)}'),
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: AppColors.aiPinkInk,
+                        color: colors.primary,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                  TextButton(
+                  FilledButton.tonal(
                     onPressed: () => _openCounterPrice(chat, isUrdu),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      minimumSize: const Size(0, 32),
                     ),
                     child: Text(
                       isUrdu ? 'قیمت بھیجیں' : 'Offer price',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ],
@@ -290,10 +309,18 @@ class _ChatScreenState extends State<ChatScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.chat_bubble_outline_rounded,
-                                size: 44,
-                                color: sem.textMuted,
+                              Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  color: sem.tealSurface,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.chat_bubble_outline_rounded,
+                                  size: 30,
+                                  color: colors.primary,
+                                ),
                               ),
                               const SizedBox(height: 12),
                               Text(
@@ -351,15 +378,16 @@ class _ChatScreenState extends State<ChatScreen> {
                 return ActionChip(
                   label: Text(label),
                   onPressed: chat.isSending ? null : () => _sendText(label),
-                  backgroundColor: sem.lavenderSurface,
-                  labelStyle: theme.textTheme.labelMedium?.copyWith(
+                  backgroundColor: sem.surfaceElevated,
+                  side: BorderSide(color: sem.border),
+                  labelStyle: theme.textTheme.labelSmall?.copyWith(
                     color: sem.textPrimary,
                   ),
                 );
               },
             ),
           ),
-          // Composer bar
+          // Rounded Composer Bar
           SafeArea(
             top: false,
             child: Container(
@@ -375,9 +403,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   IconButton(
                     tooltip: isUrdu ? 'قیمت کی تجویز' : 'Suggest price',
                     onPressed: () => _openCounterPrice(chat, isUrdu),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.local_offer_outlined,
-                      color: AppColors.primary,
+                      color: colors.primary,
                     ),
                   ),
                   Expanded(
@@ -388,10 +416,24 @@ class _ChatScreenState extends State<ChatScreen> {
                       decoration: InputDecoration(
                         hintText: isUrdu
                             ? 'اردو یا انگلش میں لکھیں...'
-                            : 'Type in English or Roman Urdu...',
+                            : 'Type a message...',
                         isDense: true,
+                        filled: true,
+                        fillColor: sem.surfaceSubtle,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide(color: colors.primary),
+                        ),
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
+                          horizontal: 16,
                           vertical: 11,
                         ),
                       ),
@@ -400,17 +442,21 @@ class _ChatScreenState extends State<ChatScreen> {
                   const SizedBox(width: 6),
                   IconButton.filledTonal(
                     tooltip: isUrdu ? 'آواز ریکارڈ کریں' : 'Voice note',
+                    style: IconButton.styleFrom(
+                      backgroundColor: sem.tealSurface,
+                      foregroundColor: colors.primary,
+                    ),
                     onPressed:
                         chat.isSending ? null : () => _recordVoice(isUrdu),
                     icon: const Icon(Icons.mic_rounded),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 6),
                   IconButton.filled(
                     tooltip: isUrdu ? 'بھیجیں' : 'Send',
                     onPressed: chat.isSending ? null : () => _sendText(),
                     style: IconButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
                     ),
                     icon: chat.isSending
                         ? const SizedBox(
@@ -421,7 +467,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Icon(Icons.send_rounded),
+                        : const Icon(Icons.send_rounded, size: 20),
                   ),
                 ],
               ),

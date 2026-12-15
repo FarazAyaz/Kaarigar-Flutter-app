@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/app_button.dart';
 
 enum AppSnackBarType { info, success, warning, error }
 
@@ -32,7 +33,7 @@ void showAppSnackBar(
         icon: Icons.error_rounded,
       ),
     AppSnackBarType.info => (
-        bg: AppColors.slate900,
+        bg: AppColors.primaryDark,
         fg: Colors.white,
         icon: Icons.info_rounded,
       ),
@@ -46,7 +47,7 @@ void showAppSnackBar(
       backgroundColor: palette.bg,
       behavior: SnackBarBehavior.floating,
       margin: const EdgeInsets.all(AppSpacing.md),
-      shape: RoundedRectangleBorder(borderRadius: AppSpacing.borderRadiusMd),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       content: Row(
         children: [
           Icon(palette.icon, color: palette.fg, size: 20),
@@ -121,9 +122,16 @@ Future<T?> showAppBottomSheet<T>(
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.of(sheetContext).pop(),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: semantic.surfaceSubtle,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                    ),
                   ),
                 ],
               ),
@@ -135,4 +143,103 @@ Future<T?> showAppBottomSheet<T>(
       );
     },
   );
+}
+
+/// Clean commercial confirmation dialog matching the reference warning/confirm modal.
+Future<bool> showAppConfirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  String cancelLabel = 'Cancel',
+  bool isDestructive = false,
+  bool isWarning = false,
+  IconData? icon,
+}) async {
+  final theme = Theme.of(context);
+  final semantic = context.semanticColors;
+
+  final Color iconBg = isDestructive
+      ? semantic.errorSurface
+      : isWarning
+          ? semantic.warningSurface
+          : semantic.tealSurface;
+  final Color iconFg = isDestructive
+      ? semantic.error
+      : isWarning
+          ? AppColors.accent
+          : theme.colorScheme.primary;
+  final IconData resolvedIcon = icon ??
+      (isDestructive || isWarning
+          ? Icons.warning_amber_rounded
+          : Icons.check_circle_outline_rounded);
+
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(resolvedIcon, color: iconFg, size: 32),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: semantic.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      label: cancelLabel,
+                      variant: AppButtonVariant.outline,
+                      size: AppButtonSize.medium,
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: AppButton(
+                      label: confirmLabel,
+                      variant: isDestructive
+                          ? AppButtonVariant.danger
+                          : isWarning
+                              ? AppButtonVariant.secondary
+                              : AppButtonVariant.primary,
+                      size: AppButtonSize.medium,
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  return result == true;
 }

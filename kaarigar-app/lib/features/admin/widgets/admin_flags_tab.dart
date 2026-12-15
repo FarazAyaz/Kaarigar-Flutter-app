@@ -32,6 +32,7 @@ class AdminFlagsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final sem = context.semanticColors;
     final admin = context.watch<AdminProvider>();
     final trust = admin.trust;
@@ -44,11 +45,13 @@ class AdminFlagsTab extends StatelessWidget {
         children: [
           const SectionHeader(
             title: 'Reviews & AI Flags',
-            subtitle: 'AI checks every review and price offer before it affects trust scores',
+            subtitle:
+                'AI checks every review and price offer before it affects trust scores',
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: 8,
+            runSpacing: 6,
             children: const [
               ('open', 'Open'),
               ('removed', 'Removed'),
@@ -59,10 +62,13 @@ class AdminFlagsTab extends StatelessWidget {
               return ChoiceChip(
                 label: Text(item.$2),
                 selected: selected,
-                selectedColor: AppColors.primary,
-                labelStyle: TextStyle(
-                  color: selected ? Colors.white : sem.textPrimary,
+                selectedColor: colors.primary,
+                labelStyle: theme.textTheme.labelMedium?.copyWith(
+                  color: selected ? colors.onPrimary : sem.textPrimary,
                   fontWeight: FontWeight.w700,
+                ),
+                side: BorderSide(
+                  color: selected ? colors.primary : sem.border,
                 ),
                 onSelected: (_) => admin.loadFlags(status: item.$1),
               );
@@ -72,37 +78,68 @@ class AdminFlagsTab extends StatelessWidget {
 
           if (trust != null) ...[
             AppCard(
-              backgroundColor: sem.creamCard,
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Trust Score & Moderation (This Week)',
-                      style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: sem.tealSurface,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          Icons.verified_user_outlined,
+                          size: 18,
+                          color: colors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Trust Score & Moderation (This Week)',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
                   Row(
                     children: [
                       Expanded(
                         child: _MetricBox(
                           label: 'Reviews',
                           value: '${trust.reviewsThisWeek}',
+                          tint: sem.surfaceSubtle,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: _MetricBox(
                           label: 'Auto-approved',
                           value: '${trust.autoApproved}',
+                          tint: sem.successSurface,
+                          valueColor: sem.success,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: _MetricBox(
                           label: 'Flagged',
                           value: '${trust.flaggedForAdmin}',
-                          highlight: trust.flaggedForAdmin > 0,
+                          tint: trust.flaggedForAdmin > 0
+                              ? sem.errorSurface
+                              : sem.surfaceSubtle,
+                          valueColor: trust.flaggedForAdmin > 0
+                              ? sem.error
+                              : null,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.xs),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
                     'Workers by Trust Score:  90+ (${trust.high90Plus})  ·  70–89 (${trust.good70To89})  ·  Watch <70 (${trust.watchUnder70})',
                     style: theme.textTheme.bodySmall,
@@ -120,26 +157,37 @@ class AdminFlagsTab extends StatelessWidget {
               child: EmptyState(
                 icon: Icons.verified_outlined,
                 title: 'No flags in this queue',
-                subtitle: 'AI moderation flags for fake reviews, abusive audio, or high prices appear here.',
+                subtitle:
+                    'AI moderation flags for fake reviews, abusive audio, or high prices appear here.',
               ),
             )
           else
             for (final flag in admin.flags) ...[
               AppCard(
                 padding: const EdgeInsets.all(AppSpacing.md),
+                borderColor: flag.status == 'open'
+                    ? sem.error.withValues(alpha: 0.28)
+                    : sem.border,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          flag.type == 'price_too_high'
-                              ? Icons.payments_outlined
-                              : Icons.flag_outlined,
-                          size: 18,
-                          color: sem.error,
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: sem.errorSurface,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            flag.type == 'price_too_high'
+                                ? Icons.payments_outlined
+                                : Icons.flag_rounded,
+                            size: 18,
+                            color: sem.error,
+                          ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             flag.titleLabel,
@@ -148,25 +196,38 @@ class AdminFlagsTab extends StatelessWidget {
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
+                            horizontal: 9,
+                            vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.aiPink,
+                            color: sem.tealSurface,
                             borderRadius: AppSpacing.borderRadiusPill,
                           ),
-                          child: Text(
-                            'AI flagged',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: AppColors.aiPinkInk,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 12,
+                                color: colors.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'AI flagged',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Text(flag.reason, style: theme.textTheme.bodyMedium),
-                    if (flag.workerName != null || flag.customerName != null) ...[
+                    if (flag.workerName != null ||
+                        flag.customerName != null) ...[
                       const SizedBox(height: 4),
                       Text(
                         [
@@ -175,27 +236,33 @@ class AdminFlagsTab extends StatelessWidget {
                           if (flag.workerName != null)
                             'Worker: ${flag.workerName}',
                         ].join(' · '),
-                        style: theme.textTheme.bodySmall,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: sem.textSecondary,
+                        ),
                       ),
                     ],
                     if (flag.reviewComment != null &&
                         flag.reviewComment!.isNotEmpty) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: sem.creamCard,
-                          borderRadius: AppSpacing.borderRadiusSm,
+                          color: sem.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: sem.border),
                         ),
                         child: Text(
                           '"${flag.reviewComment}"',
-                          style: theme.textTheme.bodySmall,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: sem.textPrimary,
+                            fontStyle: FontStyle.italic,
+                          ),
                         ),
                       ),
                     ],
                     if (flag.status == 'open') ...[
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: AppSpacing.md),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -206,27 +273,51 @@ class AdminFlagsTab extends StatelessWidget {
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.error,
                               foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                             child: const Text('Remove'),
                           ),
                           OutlinedButton(
                             onPressed: () =>
                                 _handleAction(context, flag, 'keep'),
+                            style: OutlinedButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
                             child: const Text('Keep'),
                           ),
                           FilledButton.tonal(
                             onPressed: () =>
                                 _handleAction(context, flag, 'message'),
+                            style: FilledButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
                             child: const Text('Message user'),
                           ),
                         ],
                       ),
                     ] else ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'Status: ${flag.status.toUpperCase()}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: sem.textMuted,
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: sem.surfaceSubtle,
+                          borderRadius: AppSpacing.borderRadiusPill,
+                        ),
+                        child: Text(
+                          'Status: ${flag.status.toUpperCase()}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: sem.textMuted,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -245,26 +336,43 @@ class _MetricBox extends StatelessWidget {
   const _MetricBox({
     required this.label,
     required this.value,
-    this.highlight = false,
+    required this.tint,
+    this.valueColor,
   });
 
   final String label;
   final String value;
-  final bool highlight;
+  final Color tint;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          value,
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: highlight ? AppColors.error : null,
-              ),
-        ),
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
-      ],
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: valueColor,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall,
+          ),
+        ],
+      ),
     );
   }
 }

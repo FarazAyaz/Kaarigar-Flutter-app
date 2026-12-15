@@ -41,6 +41,7 @@ flutter:
   assets:
     - assets/icon/
     - assets/audio/
+    - assets/images/
 
 flutter_launcher_icons:
   android: true
@@ -48,22 +49,22 @@ flutter_launcher_icons:
   web:
     generate: true
     image_path: "assets/icon/kaarigar_icon.png"
-    background_color: "#1B1F4B"
-    theme_color: "#1B1F4B"
+    background_color: "#0F766E"
+    theme_color: "#0F766E"
   image_path: "assets/icon/kaarigar_icon.png"
-  adaptive_icon_background: "#1B1F4B"
+  adaptive_icon_background: "#0F766E"
   adaptive_icon_foreground: "assets/icon/kaarigar_splash_logo.png"
 
 flutter_native_splash:
-  color: "#FFF8EC"
-  color_dark: "#0E1130"
+  color: "#0F766E"
+  color_dark: "#0B1220"
   image: "assets/icon/kaarigar_splash_logo.png"
   image_dark: "assets/icon/kaarigar_splash_logo.png"
   android: true
   ios: false
   web: true
   android_12:
-    color: "#FFF8EC"
-    color_dark: "#0E1130"
+    color: "#0F766E"
+    color_dark: "#0B1220"
     image: "assets/icon/kaarigar_splash_logo.png"
     image_dark: "assets/icon/kaarigar_splash_logo.png"

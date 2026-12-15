@@ -24,7 +24,7 @@ import '../models/public_worker_model.dart';
 import '../providers/customer_provider.dart';
 import '../widgets/worker_filter_sheet.dart';
 
-/// M1 / M3 / M8 Customer Shell with 4-tab bottom nav: Home, Search, Bookings, Profile.
+/// Customer Shell with 4-tab bottom nav: Home, Search, Bookings, Profile.
 class CustomerShellScreen extends StatefulWidget {
   const CustomerShellScreen({
     super.key,
@@ -39,7 +39,7 @@ class CustomerShellScreen extends StatefulWidget {
 
 class _CustomerShellScreenState extends State<CustomerShellScreen> {
   late int _currentIndex;
-  int _bookingsTabIndex = 0; // 0: Active, 1: Past (Completed), 2: Cancelled
+  int _bookingsTabIndex = 0; // 0: Active, 1: Completed, 2: Cancelled
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
 
@@ -104,8 +104,8 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     final provider = context.read<CustomerProvider>();
     final chosen = await showAppBottomSheet<String>(
       context,
-      title: 'Choose Area',
-      subtitle: 'Islamabad & Rawalpindi service areas',
+      title: 'Choose Service Area',
+      subtitle: 'Islamabad & Rawalpindi coverage zones',
       child: Wrap(
         spacing: AppSpacing.xs,
         runSpacing: AppSpacing.xs,
@@ -133,29 +133,16 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   }
 
   Future<void> _handleLogout() async {
-    final confirmed = await showAppBottomSheet<bool>(
+    final confirmed = await showAppConfirmDialog(
       context,
       title: 'Sign out of Kaarigar?',
-      subtitle: 'Your session token will be cleared from this device.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppButton(
-            label: 'Sign Out',
-            icon: Icons.logout_rounded,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'Cancel',
-            variant: AppButtonVariant.outline,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-        ],
-      ),
+      message: 'Your session token will be cleared from this device.',
+      confirmLabel: 'Sign Out',
+      isDestructive: true,
+      icon: Icons.logout_rounded,
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     context.read<CustomerProvider>().reset();
     context.read<BookingProvider>().reset();
     context.read<FeedbackProvider>().reset();
@@ -174,7 +161,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     final submitted = await showAppBottomSheet<bool>(
       context,
       title: 'Rate ${booking.workerName}',
-      subtitle: 'Booking with ${booking.workerName}',
+      subtitle: 'Share your experience with ${booking.workerName}',
       child: ReviewFormSheetContent(
         bookingId: booking.id,
         workerName: booking.workerName,
@@ -341,7 +328,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     showAppSnackBar(
       context,
       message:
-          'Filtered Kaarigars from your voice request. Tap Request on any worker to auto-fill details.',
+          'Filtered Kaarigars from your voice request. Tap Book Now on any worker to auto-fill details.',
       type: AppSnackBarType.success,
     );
   }
@@ -352,10 +339,11 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     final localeProvider = context.watch<LocaleProvider>();
     final customerProvider = context.watch<CustomerProvider>();
     final bookingProvider = context.watch<BookingProvider>();
+    final semantic = context.semanticColors;
 
     final titles = [
       'Kaarigar',
-      localeProvider.t('Search Kaarigars', 'کاریگر تلاش کریں'),
+      localeProvider.t('Find Technicians', 'کاریگر تلاش کریں'),
       localeProvider.t('My Bookings', 'میری بکنگز'),
       localeProvider.t('Profile', 'پروفائل'),
     ];
@@ -365,6 +353,10 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
           ? null
           : AppBar(
               title: Text(titles[_currentIndex]),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Divider(height: 1, color: semantic.border),
+              ),
               actions: [
                 IconButton(
                   tooltip: themeProvider.isDark
@@ -391,8 +383,12 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
               onPressed: _openVoiceAssistant,
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
+              elevation: 4,
               icon: const Icon(Icons.mic_rounded),
-              label: Text(localeProvider.t('Voice Book', 'وائس بک')),
+              label: Text(
+                localeProvider.t('Voice Book', 'وائس بک'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             )
           : null,
       body: switch (_currentIndex) {
@@ -401,49 +397,57 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
         2 => _buildBookingsTab(context, bookingProvider),
         _ => _buildProfileTab(context, localeProvider, themeProvider),
       },
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() => _currentIndex = index);
-          if (index == 2) {
-            bookingProvider.loadCustomerBookings();
-          }
-        },
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
-            label: localeProvider.t('Home', 'ہوم'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.search_rounded),
-            selectedIcon: const Icon(Icons.search_rounded),
-            label: localeProvider.t('Search', 'تلاش'),
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: bookingProvider.activeCustomerBookings.isNotEmpty,
-              label: Text('${bookingProvider.activeCustomerBookings.length}'),
-              child: const Icon(Icons.calendar_today_outlined),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: semantic.border, width: 1)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (index) {
+            HapticFeedback.selectionClick();
+            setState(() => _currentIndex = index);
+            if (index == 2) {
+              bookingProvider.loadCustomerBookings();
+            }
+          },
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: localeProvider.t('Home', 'ہوم'),
             ),
-            selectedIcon: Badge(
-              isLabelVisible: bookingProvider.activeCustomerBookings.isNotEmpty,
-              label: Text('${bookingProvider.activeCustomerBookings.length}'),
-              child: const Icon(Icons.calendar_today_rounded),
+            NavigationDestination(
+              icon: const Icon(Icons.search_rounded),
+              selectedIcon: const Icon(Icons.search_rounded),
+              label: localeProvider.t('Search', 'تلاش'),
             ),
-            label: localeProvider.t('Bookings', 'بکنگز'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline_rounded),
-            selectedIcon: const Icon(Icons.person_rounded),
-            label: localeProvider.t('Profile', 'پروفائل'),
-          ),
-        ],
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: bookingProvider.activeCustomerBookings.isNotEmpty,
+                label: Text('${bookingProvider.activeCustomerBookings.length}'),
+                child: const Icon(Icons.calendar_today_outlined),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: bookingProvider.activeCustomerBookings.isNotEmpty,
+                label: Text('${bookingProvider.activeCustomerBookings.length}'),
+                child: const Icon(Icons.calendar_today_rounded),
+              ),
+              label: localeProvider.t('Bookings', 'بکنگز'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.person_outline_rounded),
+              selectedIcon: const Icon(Icons.person_rounded),
+              label: localeProvider.t('Profile', 'پروفائل'),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  /// M1-style Customer Home: Navy Hero + Location/EN-Urdu + SearchBarWithActions + 4 TradeTiles + Available near you.
+  /// Redesigned Customer Home Dashboard matching the Deep Teal reference UI:
+  /// Curved Teal Header (Area + EN|اردو + Bell + Search) -> Need Help? Ask AI Banner ->
+  /// 6 Service Categories Grid -> Nearby Technicians.
   Widget _buildHomeTab(
     BuildContext context,
     CustomerProvider customerProvider,
@@ -452,8 +456,9 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   ) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final semantic = context.semanticColors;
     final voiceProvider = context.watch<VoiceAgentProvider>();
+    final user = context.watch<AuthProvider>().user;
+    final firstName = (user?.name ?? 'there').split(' ').first;
     final activePrefill = voiceProvider.activePrefill;
     final filters = customerProvider.filters;
     final featuredWorkers = customerProvider.topVerifiedWorkers.isNotEmpty
@@ -464,11 +469,20 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
       onRefresh: () => customerProvider.loadInitial(force: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(bottom: AppSpacing.xl * 3),
+        padding: const EdgeInsets.only(bottom: AppSpacing.xl * 3),
         children: [
-          // M1 Deep Navy Hero Header
+          // Curved Deep Teal Hero Header
           Container(
-            color: semantic.heroNavy,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [AppColors.primary, AppColors.primaryDark],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.vertical(
+                bottom: Radius.circular(28),
+              ),
+            ),
             child: SafeArea(
               bottom: false,
               child: Padding(
@@ -481,47 +495,63 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Location chip + EN|اردو toggle + Dark/Light button
+                    // Location pill + Language toggle + Notifications + Theme toggle
                     Row(
                       children: [
                         Expanded(
                           child: InkWell(
                             onTap: _openAreaPicker,
                             borderRadius: AppSpacing.borderRadiusPill,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.location_on_outlined,
-                                  size: 17,
-                                  color: AppColors.accent,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.14),
+                                borderRadius: AppSpacing.borderRadiusPill,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.2),
                                 ),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    filters.area != null
-                                        ? '${filters.area}, Islamabad'
-                                        : 'Islamabad & Rawalpindi',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelMedium?.copyWith(
-                                      color: Colors.white,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.location_on_rounded,
+                                    size: 16,
+                                    color: AppColors.accent,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      filters.area != null
+                                          ? '${filters.area}, Islamabad'
+                                          : 'Islamabad & Rawalpindi',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelMedium?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 16,
-                                  color: Colors.white70,
-                                ),
-                              ],
+                                  const SizedBox(width: 2),
+                                  const Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 16,
+                                    color: Colors.white70,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.xs),
+                        const SizedBox(width: 6),
                         LanguageTogglePill(
                           isUrdu: loc.isUrdu,
                           onChanged: loc.setUrdu,
+                          onDarkHeader: true,
                         ),
                         const SizedBox(width: 2),
                         Consumer<ChatProvider>(
@@ -535,7 +565,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                               label: Text('${chatProv.totalUnreadCount}'),
                               child: const Icon(
                                 Icons.notifications_none_rounded,
-                                size: 20,
+                                size: 21,
                               ),
                             ),
                           ),
@@ -558,22 +588,30 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
+                      loc.t('Hello, $firstName', 'سلام، $firstName'),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: AppColors.primarySoftLight,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
                       loc.t(
                         'Something broken? Help is minutes away.',
                         'کچھ خراب ہے؟ تصدیق شدہ کاریگر چند منٹ میں دستیاب ہیں۔',
                       ),
-                      style: theme.textTheme.headlineLarge?.copyWith(
+                      style: theme.textTheme.headlineMedium?.copyWith(
                         color: Colors.white,
-                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                        height: 1.22,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    // M1 SearchBarWithActions (Mic + Camera AI Diagnosis enabled!)
                     SearchBarWithActions(
                       controller: _searchController,
                       hintText: loc.t(
-                        'AC not cooling, fan noise, pipe leak...',
-                        'اے سی ٹھنڈا نہیں، پنکھا خراب، نل لیک...',
+                        'Search services, AC, electrician...',
+                        'اے سی، الیکٹریشن، پلمبر تلاش کریں...',
                       ),
                       micEnabled: true,
                       cameraEnabled: true,
@@ -583,45 +621,6 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                         customerProvider.updateSearchQuery(query);
                         setState(() => _currentIndex = 1);
                       },
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    InkWell(
-                      onTap: _openAiDiagnosis,
-                      borderRadius: AppSpacing.borderRadiusPill,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.14),
-                          borderRadius: AppSpacing.borderRadiusPill,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.photo_camera_outlined,
-                              size: 15,
-                              color: AppColors.accent,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                loc.t(
-                                  'Snap a photo for AI Diagnosis & Fair Price →',
-                                  'تصویر سے AI تشخیص اور مناسب قیمت جانیں ←',
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ),
                   ],
                 ),
@@ -642,12 +641,12 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 if (activePrefill != null) ...[
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm + 2,
-                      vertical: AppSpacing.xs + 2,
+                      horizontal: 14,
+                      vertical: 10,
                     ),
                     decoration: BoxDecoration(
                       color: colors.primaryContainer,
-                      borderRadius: AppSpacing.borderRadiusMd,
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
                       children: [
@@ -659,7 +658,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                         const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
-                            'Voice draft ready (${activePrefill.category?.label ?? 'Any trade'}${activePrefill.area != null ? ' · ${activePrefill.area}' : ''}) — tap Request to pre-fill.',
+                            'Voice draft ready (${activePrefill.category?.label ?? 'Any trade'}${activePrefill.area != null ? ' · ${activePrefill.area}' : ''}) — tap Book Now to pre-fill.',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colors.onPrimaryContainer,
                               fontWeight: FontWeight.w600,
@@ -682,16 +681,27 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   const SizedBox(height: AppSpacing.md),
                 ],
 
-                // M1 "What do you need?" 6 Trade Tiles (3x2 grid)
+                // "Need Help? Ask AI" Promotional Card matching reference images
+                _AskAiPromoCard(
+                  isUrdu: loc.isUrdu,
+                  onTap: () => _openAiDiagnosis(),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+
+                // 6 Service Categories 3x2 Grid
                 SectionHeader(
                   title: loc.t('What do you need?', 'آپ کو کون سی سروس چاہیے؟'),
+                  subtitle: loc.t(
+                    'Verified experts across 6 home trades',
+                    '6 شعبوں میں تصدیق شدہ ماہرین',
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 GridView.count(
                   crossAxisCount: 3,
-                  mainAxisSpacing: AppSpacing.sm,
-                  crossAxisSpacing: AppSpacing.sm,
-                  childAspectRatio: 0.96,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.98,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   children: ServiceCategory.values.map((cat) {
@@ -708,9 +718,13 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
 
-                // M1 "Available near you" + See all
+                // Nearby Technicians section
                 SectionHeader(
                   title: loc.t('Available near you', 'آپ کے قریب دستیاب'),
+                  subtitle: loc.t(
+                    'Top-rated verified technicians ready to help',
+                    'بہترین ریٹنگ والے تصدیق شدہ کاریگر',
+                  ),
                   actionLabel: loc.t('See all', 'سب دیکھیں'),
                   onAction: () => setState(() => _currentIndex = 1),
                 ),
@@ -746,6 +760,10 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                       rating: worker.avgRating,
                       reviewCount: worker.reviewCount,
                       completedJobs: worker.completedJobs,
+                      distanceKm: worker.distanceKm,
+                      experienceYears: worker.experienceYears,
+                      isAvailable: worker.isAvailable,
+                      aiInsight: worker.aiReviewSummary,
                       skills: worker.skills,
                       heroTag: 'worker-avatar-${worker.id}',
                       onTap: () => Navigator.of(context)
@@ -768,7 +786,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     );
   }
 
-  /// M3-style Search Results tab (without map): Search field, filter chips, count + sort, worker list.
+  /// Redesigned Search Results tab: clean search input, filter chips, sort dropdown, elevated worker cards.
   Widget _buildSearchTab(
     BuildContext context,
     CustomerProvider customerProvider,
@@ -785,12 +803,11 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.screenPadding,
-          AppSpacing.xs,
+          AppSpacing.sm,
           AppSpacing.screenPadding,
           AppSpacing.xl,
         ),
         children: [
-          // Search Bar + Filter Button (M3)
           Row(
             children: [
               Expanded(
@@ -799,7 +816,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   textInputAction: TextInputAction.search,
                   onSubmitted: (val) => customerProvider.updateSearchQuery(val),
                   decoration: InputDecoration(
-                    hintText: 'Search electrician, UPS, G-10...',
+                    hintText: 'Search electrician, AC, plumber, G-10...',
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
@@ -823,9 +840,12 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   tooltip: 'Filter workers',
                   onPressed: _openFilterSheet,
                   style: IconButton.styleFrom(
+                    backgroundColor: semantic.tealSurface,
+                    foregroundColor: colors.primary,
                     minimumSize: const Size(50, 50),
                     shape: RoundedRectangleBorder(
-                      borderRadius: AppSpacing.borderRadiusMd,
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: semantic.border),
                     ),
                   ),
                   icon: const Icon(Icons.tune_rounded),
@@ -835,7 +855,6 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
           ),
           const SizedBox(height: AppSpacing.sm),
 
-          // M3 Quick Filter Chips (Available now, Under 3 km, Verified only, Area, 4+ stars, Category)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -891,7 +910,11 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 ActionChip(
-                  avatar: const Icon(Icons.location_on_outlined, size: 15),
+                  avatar: Icon(
+                    Icons.location_on_outlined,
+                    size: 15,
+                    color: colors.primary,
+                  ),
                   label: Text(filters.area ?? 'Any area'),
                   onPressed: _openAreaPicker,
                 ),
@@ -933,44 +956,54 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
           ),
           const SizedBox(height: AppSpacing.md),
 
-          // M3 Result count + Sort selector
           Row(
             children: [
               Expanded(
                 child: Text(
                   '${customerProvider.total} kaarigars available',
-                  style: theme.textTheme.titleMedium,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              DropdownButton<String>(
-                value: const {'rating', 'rate', 'distance'}.contains(filters.sort)
-                    ? filters.sort
-                    : 'rating',
-                underline: const SizedBox.shrink(),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: colors.primary,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                decoration: BoxDecoration(
+                  color: semantic.surfaceElevated,
+                  borderRadius: AppSpacing.borderRadiusPill,
+                  border: Border.all(color: semantic.border),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'rating', child: Text('Best match')),
-                  DropdownMenuItem(value: 'distance', child: Text('Nearest')),
-                  DropdownMenuItem(value: 'rate', child: Text('Lowest rate')),
-                ],
-                onChanged: (val) {
-                  if (val != null) {
-                    customerProvider.applyFilters(
-                      filters.copyWith(
-                        sort: val,
-                        fromArea: val == 'distance'
-                            ? (filters.area ?? 'G-10')
-                            : filters.fromArea,
-                      ),
-                    );
-                  }
-                },
+                child: DropdownButton<String>(
+                  value: const {'rating', 'rate', 'distance'}.contains(filters.sort)
+                      ? filters.sort
+                      : 'rating',
+                  underline: const SizedBox.shrink(),
+                  isDense: true,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.primary,
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'rating', child: Text('Best match')),
+                    DropdownMenuItem(value: 'distance', child: Text('Nearest')),
+                    DropdownMenuItem(value: 'rate', child: Text('Lowest rate')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      customerProvider.applyFilters(
+                        filters.copyWith(
+                          sort: val,
+                          fromArea: val == 'distance'
+                              ? (filters.area ?? 'G-10')
+                              : filters.fromArea,
+                        ),
+                      );
+                    }
+                  },
+                ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacing.sm),
 
           if (customerProvider.isLoading && customerProvider.workers.isEmpty) ...[
             ShimmerLoader.workerCard(),
@@ -1008,6 +1041,10 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 rating: worker.avgRating,
                 reviewCount: worker.reviewCount,
                 completedJobs: worker.completedJobs,
+                distanceKm: worker.distanceKm,
+                experienceYears: worker.experienceYears,
+                isAvailable: worker.isAvailable,
+                aiInsight: worker.aiReviewSummary,
                 skills: worker.skills,
                 onTap: () => Navigator.of(context)
                     .pushNamed('/customer/workers/${worker.id}'),
@@ -1041,7 +1078,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     );
   }
 
-  /// M8-style My Bookings tab: Active / Past / Cancelled tabs + Trade icon + Status pill + Track/Review/Book again.
+  /// Redesigned My Bookings tab with pill segmented control & elevated cards.
   Widget _buildBookingsTab(
     BuildContext context,
     BookingProvider bookingProvider,
@@ -1062,40 +1099,51 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.screenPadding,
-            AppSpacing.xs,
+            AppSpacing.sm,
             AppSpacing.screenPadding,
             AppSpacing.sm,
           ),
-          child: Row(
-            children: List.generate(tabs.length, (index) {
-              final selected = _bookingsTabIndex == index;
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: index < 2 ? AppSpacing.xs : 0),
-                  child: ChoiceChip(
-                    label: Center(
-                      child: Text(
-                        '${tabs[index].$1} (${tabs[index].$2.length})',
-                        overflow: TextOverflow.ellipsis,
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: semantic.surfaceElevated,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: semantic.border),
+            ),
+            child: Row(
+              children: List.generate(tabs.length, (index) {
+                final selected = _bookingsTabIndex == index;
+                return Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _bookingsTabIndex = index),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 9,
+                        horizontal: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected ? colors.primary : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Center(
+                        child: Text(
+                          '${tabs[index].$1} (${tabs[index].$2.length})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: selected
+                                    ? colors.onPrimary
+                                    : semantic.textSecondary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
                       ),
                     ),
-                    selected: selected,
-                    selectedColor: colors.primary,
-                    labelStyle: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: selected
-                              ? colors.onPrimary
-                              : semantic.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                    side: BorderSide(
-                      color: selected ? colors.primary : semantic.border,
-                    ),
-                    onSelected: (_) =>
-                        setState(() => _bookingsTabIndex = index),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+            ),
           ),
         ),
         Expanded(
@@ -1131,7 +1179,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                                     title:
                                         'No ${tabs[_bookingsTabIndex].$1.toLowerCase()} bookings',
                                     subtitle:
-                                        'Browse verified electricians, plumbers, carpenters, and painters from Home.',
+                                        'Browse verified electricians, plumbers, AC technicians, carpenters, mechanics, and painters from Home.',
                                     actionLabel: 'Explore Workers',
                                     onAction: () =>
                                         setState(() => _currentIndex = 0),
@@ -1152,7 +1200,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                                   const SizedBox(height: AppSpacing.sm),
                               itemBuilder: (context, index) {
                                 final booking = visible[index];
-                                return _M8BookingCard(
+                                return _CustomerBookingCard(
                                   booking: booking,
                                   onTrack: () => Navigator.of(context).pushNamed(
                                     AppRoutes.customerBookingTracker,
@@ -1188,51 +1236,67 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     ThemeProvider themeProvider,
   ) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final semantic = context.semanticColors;
     final user = context.watch<AuthProvider>().user;
 
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.screenPadding),
       children: [
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        // Elevated Deep Teal Profile Hero Card
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppColors.primary, AppColors.primaryDark],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: AppColors.avatarBg,
-                    child: Text(
-                      (user?.name.isNotEmpty == true ? user!.name[0] : 'C')
-                          .toUpperCase(),
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: AppColors.avatarText,
+              CircleAvatar(
+                radius: 30,
+                backgroundColor: Colors.white.withValues(alpha: 0.2),
+                child: Text(
+                  (user?.name.isNotEmpty == true ? user!.name[0] : 'C')
+                      .toUpperCase(),
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user?.name ?? 'Customer',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: Colors.white,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user?.name ?? 'Customer',
-                          style: theme.textTheme.titleLarge,
-                        ),
-                        Text(
-                          user?.email ?? '',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        if (user?.phone.isNotEmpty == true)
-                          Text(
-                            user!.phone,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                      ],
+                    const SizedBox(height: 2),
+                    Text(
+                      user?.email ?? '',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
                     ),
-                  ),
-                ],
+                    if (user?.phone.isNotEmpty == true) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        user!.phone,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.primarySoftLight,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -1247,7 +1311,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: semantic.errorSurface,
-                  borderRadius: AppSpacing.borderRadiusSm,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   Icons.flag_outlined,
@@ -1274,9 +1338,60 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
         ),
         const SizedBox(height: AppSpacing.sm),
         AppCard(
+          onTap: () => _openAiDiagnosis(),
           child: Row(
             children: [
-              const Icon(Icons.translate_rounded, size: 20),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: semantic.tealSurface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.auto_awesome_rounded,
+                  color: colors.primary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      loc.t('AI Problem Diagnosis', 'AI تشخیص'),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    Text(
+                      loc.t(
+                        'Upload a photo or describe an issue for fair pricing',
+                        'تصویر یا آواز سے مناسب قیمت معلوم کریں',
+                      ),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: semantic.textMuted),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppCard(
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: semantic.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.translate_rounded,
+                  size: 20,
+                  color: colors.primary,
+                ),
+              ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
@@ -1287,6 +1402,39 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
               LanguageTogglePill(
                 isUrdu: loc.isUrdu,
                 onChanged: loc.setUrdu,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppCard(
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: semantic.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  themeProvider.isDark
+                      ? Icons.dark_mode_rounded
+                      : Icons.light_mode_rounded,
+                  size: 20,
+                  color: AppColors.accentDark,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  loc.t('Dark Mode', 'ڈارک موڈ'),
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              Switch.adaptive(
+                value: themeProvider.isDark,
+                activeThumbColor: colors.primary,
+                onChanged: (_) => themeProvider.toggleTheme(),
               ),
             ],
           ),
@@ -1303,9 +1451,146 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   }
 }
 
-/// M8-style Booking card with pastel trade icon square, status pill, rate, and Track/Review/Book again action.
-class _M8BookingCard extends StatelessWidget {
-  const _M8BookingCard({
+/// "Need Help? Ask AI" Deep Teal Promo Card with bundled AI assistant illustration.
+class _AskAiPromoCard extends StatelessWidget {
+  const _AskAiPromoCard({
+    required this.isUrdu,
+    required this.onTap,
+  });
+
+  final bool isUrdu;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.2),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Material(
+          color: AppColors.primaryDark,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 132,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(
+                    'assets/images/ai_assistant_banner.jpg',
+                    fit: BoxFit.cover,
+                    alignment: Alignment.centerRight,
+                    errorBuilder: (_, _, _) => const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [AppColors.primary, AppColors.primaryDark],
+                        ),
+                      ),
+                    ),
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          AppColors.primaryDeeper.withValues(alpha: 0.94),
+                          AppColors.primaryDark.withValues(alpha: 0.78),
+                          Colors.transparent,
+                        ],
+                        stops: const [0.0, 0.56, 1.0],
+                        begin: AlignmentDirectional.centerStart,
+                        end: AlignmentDirectional.centerEnd,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: FractionallySizedBox(
+                      widthFactor: 0.68,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            isUrdu
+                                ? 'مدد چاہیے؟ AI سے پوچھیں'
+                                : 'Need Help? Ask AI',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            isUrdu
+                                ? 'تصویر یا آواز سے مسئلہ اور مناسب قیمت جانیں'
+                                : 'Snap a photo or speak for trade match & fair PKR estimate',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              fontSize: 11.5,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.accent,
+                              borderRadius: AppSpacing.borderRadiusPill,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  isUrdu ? 'ابھی آزمائیں' : 'Try AI Diagnosis',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: AppColors.slate900,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 14,
+                                  color: AppColors.slate900,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Redesigned My Bookings card with trade icon badge, #KRG short ref, status pill, rate, and actions.
+class _CustomerBookingCard extends StatelessWidget {
+  const _CustomerBookingCard({
     required this.booking,
     required this.onTrack,
     required this.onChat,
@@ -1324,14 +1609,22 @@ class _M8BookingCard extends StatelessWidget {
   static final _dateFormat = DateFormat('dd MMM · hh:mm a');
   static final _rateFormat = NumberFormat('#,##0', 'en_US');
 
+  String get _shortRef {
+    final clean = booking.id.replaceAll('-', '').toUpperCase();
+    final tail = clean.length >= 4 ? clean.substring(clean.length - 4) : clean;
+    return '#KRG$tail';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isDark = theme.brightness == Brightness.dark;
 
     return AppCard(
       onTap: onTrack,
+      borderRadius: 18,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1343,7 +1636,9 @@ class _M8BookingCard extends StatelessWidget {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: booking.category.tileBg,
+                  color: isDark
+                      ? booking.category.tileFg.withValues(alpha: 0.18)
+                      : booking.category.tileBg,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
@@ -1352,16 +1647,41 @@ class _M8BookingCard extends StatelessWidget {
                   size: 22,
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Text(
+                          _shortRef,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '· ${booking.category.label}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: semantic.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
                     Text(
                       booking.description,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -1386,7 +1706,9 @@ class _M8BookingCard extends StatelessWidget {
               style: theme.textTheme.bodySmall?.copyWith(color: semantic.error),
             ),
           ],
-          const SizedBox(height: AppSpacing.sm + 2),
+          const SizedBox(height: 12),
+          Divider(color: semantic.border, height: 1),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -1396,8 +1718,11 @@ class _M8BookingCard extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      'Rs ${_rateFormat.format(booking.workerRate)}',
-                      style: theme.textTheme.titleMedium,
+                      'PKR ${_rateFormat.format(booking.effectivePrice)}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     if (booking.status == BookingStatus.completed &&
                         booking.hasReview)
@@ -1428,7 +1753,7 @@ class _M8BookingCard extends StatelessWidget {
                   onPressed: onChat,
                   icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 6),
                 FilledButton(
                   onPressed: onTrack,
                   style: FilledButton.styleFrom(
@@ -1436,7 +1761,7 @@ class _M8BookingCard extends StatelessWidget {
                     foregroundColor: colors.onPrimary,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: AppSpacing.borderRadiusSm,
+                      borderRadius: BorderRadius.circular(11),
                     ),
                   ),
                   child: const Text('Track'),
@@ -1448,30 +1773,33 @@ class _M8BookingCard extends StatelessWidget {
                   onPressed: onReport,
                   icon: const Icon(Icons.flag_outlined, size: 18),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 6),
                 if (booking.hasReview)
                   OutlinedButton(
                     onPressed: onBookAgain,
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
-                        borderRadius: AppSpacing.borderRadiusSm,
+                        borderRadius: BorderRadius.circular(11),
                       ),
                     ),
                     child: const Text('Book again'),
                   )
                 else
-                  FilledButton.tonal(
+                  FilledButton(
                     onPressed: onReview,
                     style: FilledButton.styleFrom(
-                      backgroundColor: semantic.lavenderSurface,
-                      foregroundColor: colors.primary,
+                      backgroundColor: AppColors.accent,
+                      foregroundColor: AppColors.slate900,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
-                        borderRadius: AppSpacing.borderRadiusSm,
+                        borderRadius: BorderRadius.circular(11),
                       ),
                     ),
-                    child: const Text('Leave Review'),
+                    child: const Text(
+                      'Leave Review',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
               ] else ...[
                 OutlinedButton(
@@ -1479,7 +1807,7 @@ class _M8BookingCard extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: AppSpacing.borderRadiusSm,
+                      borderRadius: BorderRadius.circular(11),
                     ),
                   ),
                   child: const Text('Details'),

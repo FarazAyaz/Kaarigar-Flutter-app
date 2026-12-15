@@ -87,6 +87,14 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
             ChoiceChip(
               label: const Text('All Areas'),
               selected: _area == null,
+              selectedColor: colors.primary,
+              labelStyle: theme.textTheme.labelMedium?.copyWith(
+                color: _area == null ? colors.onPrimary : semantic.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+              side: BorderSide(
+                color: _area == null ? colors.primary : semantic.border,
+              ),
               onSelected: (_) => setState(() => _area = null),
             ),
             ...AppConstants.serviceAreas.map((area) {
@@ -94,7 +102,11 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
               return ChoiceChip(
                 label: Text(area),
                 selected: selected,
-                selectedColor: colors.primaryContainer,
+                selectedColor: colors.primary,
+                labelStyle: theme.textTheme.labelMedium?.copyWith(
+                  color: selected ? colors.onPrimary : semantic.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
                 side: BorderSide(
                   color: selected ? colors.primary : semantic.border,
                 ),
@@ -112,13 +124,29 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
             ChoiceChip(
               label: const Text('Top Rated'),
               selected: _sort == 'rating',
-              selectedColor: colors.primaryContainer,
+              selectedColor: colors.primary,
+              labelStyle: theme.textTheme.labelMedium?.copyWith(
+                color:
+                    _sort == 'rating' ? colors.onPrimary : semantic.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+              side: BorderSide(
+                color: _sort == 'rating' ? colors.primary : semantic.border,
+              ),
               onSelected: (_) => setState(() => _sort = 'rating'),
             ),
             ChoiceChip(
               label: const Text('Lowest Rate'),
               selected: _sort == 'rate',
-              selectedColor: colors.primaryContainer,
+              selectedColor: colors.primary,
+              labelStyle: theme.textTheme.labelMedium?.copyWith(
+                color:
+                    _sort == 'rate' ? colors.onPrimary : semantic.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+              side: BorderSide(
+                color: _sort == 'rate' ? colors.primary : semantic.border,
+              ),
               onSelected: (_) => setState(() => _sort = 'rate'),
             ),
           ],
@@ -160,7 +188,14 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
             return ChoiceChip(
               label: Text(rating == 0 ? 'Any' : '$rating+ ★'),
               selected: selected,
-              selectedColor: colors.primaryContainer,
+              selectedColor: colors.primary,
+              labelStyle: theme.textTheme.labelMedium?.copyWith(
+                color: selected ? colors.onPrimary : semantic.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+              side: BorderSide(
+                color: selected ? colors.primary : semantic.border,
+              ),
               onSelected: (_) => setState(() => _minRating = rating),
             );
           }).toList(),

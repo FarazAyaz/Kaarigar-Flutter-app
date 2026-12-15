@@ -3,7 +3,7 @@ import '../constants/app_constants.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
-/// Semantic color pill for BookingStatus (Pending, Accepted, On the way, In progress, Completed, Declined, Cancelled, Expired).
+/// Semantic pill badge for BookingStatus across Customer, Worker, and Admin screens.
 class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,
@@ -16,6 +16,7 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final semantic = context.semanticColors;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     final ({Color fg, Color bg, IconData icon}) palette = switch (status) {
       BookingStatus.pending => (
@@ -26,22 +27,22 @@ class StatusPill extends StatelessWidget {
       BookingStatus.accepted => (
           fg: semantic.info,
           bg: semantic.infoSurface,
-          icon: Icons.handshake_outlined,
+          icon: Icons.check_circle_outline_rounded,
         ),
       BookingStatus.onTheWay => (
-          fg: AppColors.primaryDark,
-          bg: AppColors.accent,
+          fg: isDark ? AppColors.accent : AppColors.accentDark,
+          bg: isDark ? AppColors.accentSoftDark : AppColors.accentSoftLight,
           icon: Icons.directions_bike_rounded,
         ),
       BookingStatus.inProgress => (
-          fg: AppColors.carpenterFg,
-          bg: AppColors.carpenterBg,
+          fg: isDark ? AppColors.primaryDarkMode : AppColors.primary,
+          bg: isDark ? AppColors.primaryContainerDark : AppColors.primarySoftLight,
           icon: Icons.build_circle_outlined,
         ),
       BookingStatus.completed => (
           fg: semantic.success,
           bg: semantic.successSurface,
-          icon: Icons.check_circle_outline_rounded,
+          icon: Icons.verified_rounded,
         ),
       BookingStatus.declined => (
           fg: semantic.error,
@@ -61,28 +62,25 @@ class StatusPill extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xxs + 2,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: palette.bg,
         borderRadius: AppSpacing.borderRadiusPill,
         border: Border.all(
-          color: palette.fg.withValues(alpha: 0.25),
+          color: palette.fg.withValues(alpha: 0.22),
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(palette.icon, size: 14, color: palette.fg),
-          const SizedBox(width: 5),
+          Icon(palette.icon, size: 13, color: palette.fg),
+          const SizedBox(width: 4),
           Text(
             status.label,
             style: theme.textTheme.labelSmall?.copyWith(
               color: palette.fg,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.15,
+              letterSpacing: 0.1,
             ),
           ),
         ],

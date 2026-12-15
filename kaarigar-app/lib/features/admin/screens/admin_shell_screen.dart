@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +9,7 @@ import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/feedback_helpers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../auth/widgets/auth_brand_mark.dart';
 import '../../feedback/models/complaint_model.dart';
 import '../../feedback/providers/feedback_provider.dart';
 import '../../feedback/widgets/complaint_card.dart';
@@ -59,29 +61,16 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   }
 
   Future<void> _handleLogout() async {
-    final confirmed = await showAppBottomSheet<bool>(
+    final confirmed = await showAppConfirmDialog(
       context,
       title: 'Sign out of Admin Portal?',
-      subtitle: 'Your session token will be cleared from this device.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppButton(
-            label: 'Sign Out',
-            icon: Icons.logout_rounded,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'Cancel',
-            variant: AppButtonVariant.outline,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-        ],
-      ),
+      message: 'Your session token will be cleared from this device.',
+      confirmLabel: 'Sign Out',
+      isWarning: true,
+      icon: Icons.logout_rounded,
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     context.read<AdminProvider>().reset();
     context.read<FeedbackProvider>().reset();
     await context.read<AuthProvider>().logout();
@@ -116,23 +105,45 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     final remark = await showAppBottomSheet<String>(
       context,
       title: isResolve ? 'Resolve Complaint' : 'Dismiss Complaint',
-      subtitle: 'Complaint by ${complaint.customerName} against ${complaint.workerName}',
+      subtitle:
+          'Complaint by ${complaint.customerName} against ${complaint.workerName}',
       child: _ComplaintRemarkForm(isResolve: isResolve),
     );
 
     if (remark == null || !mounted) return;
 
+    final semantic = context.semanticColors;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        icon: Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: isResolve ? semantic.tealSurface : semantic.errorSurface,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            isResolve
+                ? Icons.check_circle_outline_rounded
+                : Icons.warning_amber_rounded,
+            color: isResolve
+                ? Theme.of(context).colorScheme.primary
+                : semantic.error,
+            size: 28,
+          ),
+        ),
         title: Text(isResolve ? 'Confirm Resolution' : 'Confirm Dismissal'),
         content: Text(
           isResolve
               ? 'Mark this complaint as Resolved? The customer will see your resolution remark.'
               : 'Dismiss this complaint? The customer will see your explanation remark.',
+          textAlign: TextAlign.center,
         ),
+        actionsAlignment: MainAxisAlignment.center,
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: const Text('Cancel'),
           ),
@@ -141,7 +152,8 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             style: FilledButton.styleFrom(
               backgroundColor: isResolve
                   ? Theme.of(context).colorScheme.primary
-                  : context.semanticColors.error,
+                  : semantic.error,
+              foregroundColor: Colors.white,
             ),
             child: Text(isResolve ? 'Resolve' : 'Dismiss'),
           ),
@@ -183,7 +195,9 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     final pendingCount = adminProvider.stats?.pendingVerifications ?? 0;
     final openComplaints = adminProvider.stats?.openComplaints ?? 0;
     final openFlags = adminProvider.overview?.openFlagsCount ?? 0;
-    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final width = MediaQuery.sizeOf(context).width;
+    final isWide = width >= 900;
+    final isExtended = width >= 1140;
 
     final titles = [
       'Admin Dashboard',
@@ -210,7 +224,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     }
 
     final bodyContent = switch (_currentIndex) {
-      0 => _buildDashboardTab(context, adminProvider),
+      0 => _buildDashboardTab(context, adminProvider, isWide: isWide),
       1 => _buildVerificationsTab(context, adminProvider),
       2 => _buildComplaintsTab(context, feedbackProvider),
       3 => const AdminBookingsTab(),
@@ -219,7 +233,33 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(titles[_currentIndex]),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!isWide) ...[
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(
+                  Icons.admin_panel_settings_rounded,
+                  color: Colors.white,
+                  size: 17,
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Flexible(
+              child: Text(
+                titles[_currentIndex],
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip:
@@ -242,10 +282,11 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           ? Row(
               children: [
                 NavigationRail(
-                  backgroundColor: AppColors.primaryDark,
+                  backgroundColor: AppColors.primaryDeeper,
                   selectedIndex: _currentIndex,
                   onDestinationSelected: onSelectTab,
-                  extended: MediaQuery.sizeOf(context).width >= 1120,
+                  extended: isExtended,
+                  minExtendedWidth: 230,
                   selectedIconTheme:
                       const IconThemeData(color: AppColors.accent),
                   unselectedIconTheme:
@@ -253,29 +294,71 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                   selectedLabelTextStyle: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
                   ),
-                  unselectedLabelTextStyle:
-                      const TextStyle(color: Colors.white70),
-                  indicatorColor: AppColors.primaryLight,
+                  unselectedLabelTextStyle: const TextStyle(
+                    color: Colors.white70,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 13.5,
+                  ),
+                  indicatorColor: AppColors.primary,
                   leading: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: AppColors.accent,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.handyman_rounded,
-                            color: AppColors.primaryDark,
-                            size: 20,
-                          ),
-                        ),
-                      ],
+                    padding: EdgeInsets.fromLTRB(
+                      isExtended ? 14 : 8,
+                      16,
+                      isExtended ? 14 : 8,
+                      20,
                     ),
+                    child: isExtended
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const AuthBrandMark(
+                                size: 38,
+                                onDarkBackground: true,
+                              ),
+                              const SizedBox(width: 10),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text(
+                                    AppConstants.appName,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Admin Console',
+                                    style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.7),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          )
+                        : Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.16),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.home_repair_service_rounded,
+                              color: AppColors.accent,
+                              size: 22,
+                            ),
+                          ),
                   ),
                   destinations: [
                     const NavigationRailDestination(
@@ -286,6 +369,8 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     NavigationRailDestination(
                       icon: Badge(
                         isLabelVisible: pendingCount > 0,
+                        backgroundColor: AppColors.accent,
+                        textColor: AppColors.primaryDeeper,
                         label: Text('$pendingCount'),
                         child: const Icon(Icons.fact_check_outlined),
                       ),
@@ -295,6 +380,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     NavigationRailDestination(
                       icon: Badge(
                         isLabelVisible: openComplaints > 0,
+                        backgroundColor: AppColors.error,
                         label: Text('$openComplaints'),
                         child: const Icon(Icons.report_gmailerrorred_outlined),
                       ),
@@ -309,6 +395,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     NavigationRailDestination(
                       icon: Badge(
                         isLabelVisible: openFlags > 0,
+                        backgroundColor: AppColors.error,
                         label: Text('$openFlags'),
                         child: const Icon(Icons.flag_outlined),
                       ),
@@ -381,7 +468,11 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     );
   }
 
-  Widget _buildDashboardTab(BuildContext context, AdminProvider adminProvider) {
+  Widget _buildDashboardTab(
+    BuildContext context,
+    AdminProvider adminProvider, {
+    required bool isWide,
+  }) {
     final semantic = context.semanticColors;
     final colors = Theme.of(context).colorScheme;
     final stats = adminProvider.stats;
@@ -402,17 +493,17 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         children: [
           Row(
             children: [
-              Expanded(child: ShimmerLoader.box(height: 120)),
+              Expanded(child: ShimmerLoader.box(height: 124)),
               const SizedBox(width: AppSpacing.sm),
-              Expanded(child: ShimmerLoader.box(height: 120)),
+              Expanded(child: ShimmerLoader.box(height: 124)),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
-              Expanded(child: ShimmerLoader.box(height: 120)),
+              Expanded(child: ShimmerLoader.box(height: 124)),
               const SizedBox(width: AppSpacing.sm),
-              Expanded(child: ShimmerLoader.box(height: 120)),
+              Expanded(child: ShimmerLoader.box(height: 124)),
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -422,76 +513,90 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     }
 
     final data = stats;
+
+    final totalUsersCard = AdminStatCard(
+      label: 'Total Users',
+      value: data.totalUsers,
+      subtitle: '${data.totalCustomers} customers',
+      icon: Icons.people_outline_rounded,
+      accentColor: colors.primary,
+    );
+    final workersCard = AdminStatCard(
+      label: 'Workers',
+      value: data.totalWorkers,
+      subtitle: '${data.verifiedWorkers} verified',
+      icon: Icons.engineering_outlined,
+      accentColor: semantic.success,
+      onTap: () => _jumpToVerifications(status: 'approved'),
+    );
+    final pendingCard = AdminStatCard(
+      label: 'Pending Reviews',
+      value: data.pendingVerifications,
+      subtitle: data.pendingVerifications > 0 ? 'Needs action' : 'All caught up',
+      icon: Icons.pending_actions_rounded,
+      accentColor: AppColors.accent,
+      highlighted: data.pendingVerifications > 0,
+      onTap: () => _jumpToVerifications(status: 'pending'),
+    );
+    final bookingsCard = AdminStatCard(
+      label: 'Bookings',
+      value: data.totalBookings,
+      subtitle: 'All statuses',
+      icon: Icons.calendar_month_outlined,
+      accentColor: semantic.info,
+      onTap: () => setState(() => _currentIndex = 3),
+    );
+
     return RefreshIndicator(
       onRefresh: () => adminProvider.loadDashboard(force: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.screenPadding),
+        padding: EdgeInsets.all(isWide ? AppSpacing.lg : AppSpacing.screenPadding),
         children: [
           const SectionHeader(
             title: 'Platform Overview',
-            subtitle: 'Live counts across Islamabad & Rawalpindi',
+            subtitle: 'Live metrics across Islamabad & Rawalpindi',
           ),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: AdminStatCard(
-                  label: 'Total Users',
-                  value: data.totalUsers,
-                  subtitle: '${data.totalCustomers} customers',
-                  icon: Icons.people_outline_rounded,
-                  accentColor: colors.primary,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: AdminStatCard(
-                  label: 'Workers',
-                  value: data.totalWorkers,
-                  subtitle: '${data.verifiedWorkers} verified',
-                  icon: Icons.engineering_outlined,
-                  accentColor: semantic.success,
-                  onTap: () => _jumpToVerifications(status: 'approved'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: AdminStatCard(
-                  label: 'Pending Reviews',
-                  value: data.pendingVerifications,
-                  subtitle: data.pendingVerifications > 0
-                      ? 'Needs action'
-                      : 'All caught up',
-                  icon: Icons.pending_actions_rounded,
-                  accentColor: AppColors.accent,
-                  highlighted: data.pendingVerifications > 0,
-                  onTap: () => _jumpToVerifications(status: 'pending'),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: AdminStatCard(
-                  label: 'Bookings',
-                  value: data.totalBookings,
-                  subtitle: 'All statuses',
-                  icon: Icons.calendar_month_outlined,
-                  accentColor: semantic.info,
-                ),
-              ),
-            ],
-          ),
+          if (isWide)
+            Row(
+              children: [
+                Expanded(child: totalUsersCard),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: workersCard),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: pendingCard),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: bookingsCard),
+              ],
+            )
+          else ...[
+            Row(
+              children: [
+                Expanded(child: totalUsersCard),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: workersCard),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(child: pendingCard),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: bookingsCard),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
-          // A1 — Live Worker Status + Double-Booking Invariant + Weekly Trade CustomPainter Chart
+          // A1 — Live Worker Status + Donut + Weekly Trade CustomPainter Chart
           if (adminProvider.overview != null) ...[
-            _A1OverviewAnalyticsSection(overview: adminProvider.overview!),
+            _A1OverviewAnalyticsSection(
+              overview: adminProvider.overview!,
+              isWide: isWide,
+            ),
             const SizedBox(height: AppSpacing.md),
           ],
-          // A1-style Bookings by Category Bar Chart (pure Flutter widgets, live DB data)
+          // Bookings by Category Bar Chart
           _BookingsByCategoryChartCard(
             bookingsByCategory: data.bookingsByCategory,
           ),
@@ -565,28 +670,38 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.screenPadding,
-            AppSpacing.xs,
+            AppSpacing.sm,
             AppSpacing.screenPadding,
-            4,
+            6,
           ),
-          child: Row(
-            children: [
-              ChoiceChip(
-                label: const Text('Queue'),
-                selected: !_showWorkersDirectory,
-                onSelected: (_) =>
-                    setState(() => _showWorkersDirectory = false),
-              ),
-              const SizedBox(width: 8),
-              ChoiceChip(
-                label: const Text('All Workers'),
-                selected: _showWorkersDirectory,
-                onSelected: (_) {
-                  setState(() => _showWorkersDirectory = true);
-                  adminProvider.loadWorkers();
-                },
-              ),
-            ],
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: semantic.surfaceSubtle,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: semantic.border),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _SegmentButton(
+                    label: 'Queue',
+                    selected: !_showWorkersDirectory,
+                    onTap: () => setState(() => _showWorkersDirectory = false),
+                  ),
+                ),
+                Expanded(
+                  child: _SegmentButton(
+                    label: 'All Workers',
+                    selected: _showWorkersDirectory,
+                    onTap: () {
+                      setState(() => _showWorkersDirectory = true);
+                      adminProvider.loadWorkers();
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         if (_showWorkersDirectory)
@@ -627,6 +742,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                               color: selected
                                   ? colors.onPrimary
                                   : semantic.textPrimary,
+                              fontWeight: FontWeight.w700,
                             ),
                     side: BorderSide(
                       color: selected ? colors.primary : semantic.border,
@@ -728,7 +844,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.screenPadding,
-            AppSpacing.xs,
+            AppSpacing.sm,
             AppSpacing.screenPadding,
             AppSpacing.sm,
           ),
@@ -745,6 +861,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                         color: selected
                             ? colors.onPrimary
                             : semantic.textPrimary,
+                        fontWeight: FontWeight.w700,
                       ),
                   side: BorderSide(
                     color: selected ? colors.primary : semantic.border,
@@ -834,6 +951,44 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   }
 }
 
+class _SegmentButton extends StatelessWidget {
+  const _SegmentButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final sem = context.semanticColors;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? colors.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: selected ? Colors.white : sem.textSecondary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ComplaintRemarkForm extends StatefulWidget {
   const _ComplaintRemarkForm({required this.isResolve});
 
@@ -876,13 +1031,15 @@ class _ComplaintRemarkFormState extends State<_ComplaintRemarkForm> {
           ),
           const SizedBox(height: AppSpacing.lg),
           AppButton(
-            label: widget.isResolve ? 'Continue to Resolve' : 'Continue to Dismiss',
+            label: widget.isResolve
+                ? 'Continue to Resolve'
+                : 'Continue to Dismiss',
             icon: widget.isResolve
                 ? Icons.check_circle_outline_rounded
                 : Icons.cancel_outlined,
             variant: widget.isResolve
                 ? AppButtonVariant.primary
-                : AppButtonVariant.outline,
+                : AppButtonVariant.danger,
             onPressed: () {
               if (!_formKey.currentState!.validate()) return;
               Navigator.of(context).pop(_remarkController.text.trim());
@@ -917,7 +1074,7 @@ class _ActivityRow extends StatelessWidget {
     final Color color = switch (activity.status) {
       'approved' || 'completed' || 'resolved' => semantic.success,
       'rejected' || 'declined' || 'dismissed' => semantic.error,
-      'pending' || 'open' => semantic.warning,
+      'pending' || 'open' => AppColors.accent,
       _ => semantic.info,
     };
 
@@ -926,19 +1083,20 @@ class _ActivityRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
+          vertical: AppSpacing.sm + 2,
         ),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.12),
-                borderRadius: AppSpacing.borderRadiusSm,
+                borderRadius: BorderRadius.circular(11),
               ),
               child: Icon(icon, size: 18, color: color),
             ),
-            const SizedBox(width: AppSpacing.sm),
+            const SizedBox(width: AppSpacing.sm + 2),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -973,7 +1131,7 @@ class _ActivityRow extends StatelessWidget {
   }
 }
 
-/// A1-style Bookings by Category bar chart drawn purely with Flutter widgets.
+/// Bookings by Category bar chart drawn purely with Flutter widgets.
 class _BookingsByCategoryChartCard extends StatelessWidget {
   const _BookingsByCategoryChartCard({required this.bookingsByCategory});
 
@@ -995,9 +1153,11 @@ class _BookingsByCategoryChartCard extends StatelessWidget {
 
     const barColors = {
       ServiceCategory.electrician: AppColors.primary,
-      ServiceCategory.plumber: AppColors.accent,
-      ServiceCategory.carpenter: AppColors.carpenterFg,
-      ServiceCategory.painter: AppColors.info,
+      ServiceCategory.plumber: Color(0xFF0284C7),
+      ServiceCategory.ac: Color(0xFF0891B2),
+      ServiceCategory.carpenter: AppColors.accent,
+      ServiceCategory.mechanic: AppColors.slate600,
+      ServiceCategory.painter: Color(0xFF7C3AED),
     };
 
     return AppCard(
@@ -1013,22 +1173,25 @@ class _BookingsByCategoryChartCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: semantic.creamCard,
+                  color: semantic.tealSurface,
                   borderRadius: AppSpacing.borderRadiusPill,
-                  border: Border.all(color: semantic.border),
                 ),
                 child: Text(
                   'By category',
-                  style: theme.textTheme.labelSmall,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           SizedBox(
-            height: 120,
+            height: 126,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: entries.map((entry) {
@@ -1053,8 +1216,8 @@ class _BookingsByCategoryChartCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 350),
-                        width: 28,
-                        height: 70 * heightFactor,
+                        width: 24,
+                        height: 74 * heightFactor,
                         decoration: BoxDecoration(
                           color: color,
                           borderRadius: const BorderRadius.vertical(
@@ -1081,112 +1244,93 @@ class _BookingsByCategoryChartCard extends StatelessWidget {
   }
 }
 
-
 class _A1OverviewAnalyticsSection extends StatelessWidget {
-  const _A1OverviewAnalyticsSection({required this.overview});
+  const _A1OverviewAnalyticsSection({
+    required this.overview,
+    required this.isWide,
+  });
 
   final AdminOverviewModel overview;
+  final bool isWide;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final sem = context.semanticColors;
     final total = overview.totalWorkers.clamp(1, 999999);
 
-    return Column(
-      children: [
-        AppCard(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final weeklyCard = AppCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Bookings this week',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: sem.lavenderSurface,
-                      borderRadius: AppSpacing.borderRadiusPill,
-                    ),
-                    child: Text(
-                      'By trade',
-                      style: theme.textTheme.labelSmall,
-                    ),
-                  ),
-                ],
+              Expanded(
+                child: Text(
+                  'Bookings this week',
+                  style: theme.textTheme.titleMedium,
+                ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              WeeklyTradeChart(points: overview.weeklyByTrade),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: sem.tealSurface,
+                  borderRadius: AppSpacing.borderRadiusPill,
+                ),
+                child: Text(
+                  'By trade',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             ],
           ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        AppCard(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: AppSpacing.sm),
+          WeeklyTradeChart(points: overview.weeklyByTrade),
+        ],
+      ),
+    );
+
+    final workerStatusCard = AppCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Text('Live Worker Status', style: theme.textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              _StatusBarRow(
-                label: 'Free',
-                count: overview.freeWorkers,
-                ratio: overview.freeWorkers / total,
-                color: AppColors.primary,
+              Expanded(
+                child: Text(
+                  'Live Worker Status',
+                  style: theme.textTheme.titleMedium,
+                ),
               ),
-              const SizedBox(height: 8),
-              _StatusBarRow(
-                label: 'Busy (on a job)',
-                count: overview.busyWorkers,
-                ratio: overview.busyWorkers / total,
-                color: AppColors.accentDark,
-              ),
-              const SizedBox(height: 8),
-              _StatusBarRow(
-                label: 'Offline / Unverified',
-                count: overview.offlineWorkers,
-                ratio: overview.offlineWorkers / total,
-                color: AppColors.slate400,
-              ),
-              const SizedBox(height: AppSpacing.sm),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: overview.doubleBookingCount == 0
-                      ? sem.lavenderSurface
-                      : sem.errorSurface,
-                  borderRadius: AppSpacing.borderRadiusMd,
+                  color: sem.successSurface,
+                  borderRadius: AppSpacing.borderRadiusPill,
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      overview.doubleBookingCount == 0
-                          ? Icons.check_circle_outline_rounded
-                          : Icons.warning_amber_rounded,
-                      size: 18,
-                      color: overview.doubleBookingCount == 0
-                          ? AppColors.primary
-                          : sem.error,
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: sem.success,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        overview.doubleBookingCount == 0
-                            ? '0 double-bookings — every worker has at most 1 active job'
-                            : '${overview.doubleBookingCount} double-booking alerts detected!',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: overview.doubleBookingCount == 0
-                              ? sem.textPrimary
-                              : sem.error,
-                        ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Live',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: sem.success,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -1194,10 +1338,190 @@ class _A1OverviewAnalyticsSection extends StatelessWidget {
               ),
             ],
           ),
-        ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              SizedBox(
+                width: 82,
+                height: 82,
+                child: CustomPaint(
+                  painter: _WorkerStatusDonutPainter(
+                    free: overview.freeWorkers,
+                    busy: overview.busyWorkers,
+                    offline: overview.offlineWorkers,
+                    emptyColor: sem.border,
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${overview.totalWorkers}',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Total',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 10,
+                            color: sem.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  children: [
+                    _StatusBarRow(
+                      label: 'Free',
+                      count: overview.freeWorkers,
+                      ratio: overview.freeWorkers / total,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(height: 8),
+                    _StatusBarRow(
+                      label: 'Busy (on a job)',
+                      count: overview.busyWorkers,
+                      ratio: overview.busyWorkers / total,
+                      color: AppColors.accent,
+                    ),
+                    const SizedBox(height: 8),
+                    _StatusBarRow(
+                      label: 'Offline / Unverified',
+                      count: overview.offlineWorkers,
+                      ratio: overview.offlineWorkers / total,
+                      color: AppColors.slate400,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: overview.doubleBookingCount == 0
+                  ? sem.tealSurface
+                  : sem.errorSurface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  overview.doubleBookingCount == 0
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.warning_amber_rounded,
+                  size: 18,
+                  color: overview.doubleBookingCount == 0
+                      ? colors.primary
+                      : sem.error,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    overview.doubleBookingCount == 0
+                        ? '0 double-bookings — every worker has at most 1 active job'
+                        : '${overview.doubleBookingCount} double-booking alerts detected!',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: overview.doubleBookingCount == 0
+                          ? sem.textPrimary
+                          : sem.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (isWide) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 6, child: weeklyCard),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(flex: 4, child: workerStatusCard),
+        ],
+      );
+    }
+
+    return Column(
+      children: [
+        weeklyCard,
+        const SizedBox(height: AppSpacing.sm),
+        workerStatusCard,
       ],
     );
   }
+}
+
+class _WorkerStatusDonutPainter extends CustomPainter {
+  _WorkerStatusDonutPainter({
+    required this.free,
+    required this.busy,
+    required this.offline,
+    required this.emptyColor,
+  });
+
+  final int free;
+  final int busy;
+  final int offline;
+  final Color emptyColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) / 2) - 7;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    const stroke = 11.0;
+
+    final total = free + busy + offline;
+    if (total <= 0) {
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..color = emptyColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke,
+      );
+      return;
+    }
+
+    final segments = [
+      (free, AppColors.primary),
+      (busy, AppColors.accent),
+      (offline, AppColors.slate400),
+    ];
+
+    double startAngle = -math.pi / 2;
+    for (final seg in segments) {
+      if (seg.$1 <= 0) continue;
+      final sweep = (seg.$1 / total) * math.pi * 2;
+      final paint = Paint()
+        ..color = seg.$2
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.butt;
+      canvas.drawArc(rect, startAngle, sweep - 0.04, false, paint);
+      startAngle += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WorkerStatusDonutPainter oldDelegate) =>
+      oldDelegate.free != free ||
+      oldDelegate.busy != busy ||
+      oldDelegate.offline != offline;
 }
 
 class _StatusBarRow extends StatelessWidget {
@@ -1222,8 +1546,20 @@ class _StatusBarRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: theme.textTheme.bodySmall),
-            Text('$count', style: theme.textTheme.titleSmall),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+            Text(
+              '$count',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 4),
@@ -1232,7 +1568,7 @@ class _StatusBarRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: ratio.clamp(0.0, 1.0),
             minHeight: 7,
-            backgroundColor: sem.creamCard,
+            backgroundColor: sem.surfaceSubtle,
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
         ),

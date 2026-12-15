@@ -7,9 +7,9 @@ import 'app_card.dart';
 import 'rating_stars.dart';
 import 'verified_badge.dart';
 
-/// M1 / M3-style marketplace worker card:
-/// warm amber initials avatar, name + blue verified shield, trade + area,
-/// star rating, right-aligned "Rs X starting", optional "Request" navy CTA.
+/// Commercial marketplace technician card with circular avatar, verified checkmark,
+/// amber star rating, trade & area metadata, optional distance/availability/AI insight,
+/// skill tags, PKR rate, and Deep Teal Book/Request CTA.
 class WorkerCard extends StatelessWidget {
   const WorkerCard({
     super.key,
@@ -21,6 +21,10 @@ class WorkerCard extends StatelessWidget {
     this.rating = 0,
     this.reviewCount = 0,
     this.completedJobs = 0,
+    this.distanceKm,
+    this.experienceYears,
+    this.isAvailable,
+    this.aiInsight,
     this.skills = const [],
     this.avatarUrl,
     this.heroTag,
@@ -36,6 +40,10 @@ class WorkerCard extends StatelessWidget {
   final double rating;
   final int reviewCount;
   final int completedJobs;
+  final double? distanceKm;
+  final int? experienceYears;
+  final bool? isAvailable;
+  final String? aiInsight;
   final List<String> skills;
   final String? avatarUrl;
   final Object? heroTag;
@@ -58,30 +66,64 @@ class WorkerCard extends StatelessWidget {
     final semantic = context.semanticColors;
     final isDark = theme.brightness == Brightness.dark;
 
-    Widget avatar = Container(
-      width: 54,
-      height: 54,
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.accentSoftDark : AppColors.avatarBg,
-        shape: BoxShape.circle,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: avatarUrl != null && avatarUrl!.isNotEmpty
-          ? Image.network(
-              avatarUrl!,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _AvatarInitials(initials: _initials),
-            )
-          : _AvatarInitials(initials: _initials),
+    Widget avatar = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.primaryContainerDark : AppColors.avatarBg,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: isVerified
+                  ? colors.primary.withValues(alpha: 0.35)
+                  : semantic.border,
+              width: 2,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: avatarUrl != null && avatarUrl!.isNotEmpty
+              ? Image.network(
+                  avatarUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => _AvatarInitials(initials: _initials),
+                )
+              : _AvatarInitials(initials: _initials),
+        ),
+        if (isAvailable == true)
+          Positioned(
+            right: 1,
+            bottom: 1,
+            child: Container(
+              width: 13,
+              height: 13,
+              decoration: BoxDecoration(
+                color: AppColors.success,
+                shape: BoxShape.circle,
+                border: Border.all(color: semantic.surfaceElevated, width: 2),
+              ),
+            ),
+          ),
+      ],
     );
 
     if (heroTag != null) {
       avatar = Hero(tag: heroTag!, child: avatar);
     }
 
+    final metaParts = <String>[
+      category.label,
+      area,
+      if (experienceYears != null && experienceYears! > 0)
+        '${experienceYears}y exp',
+      if (distanceKm != null) '${distanceKm!.toStringAsFixed(1)} km',
+    ];
+
     return AppCard(
       onTap: onTap,
       padding: const EdgeInsets.all(AppSpacing.md),
+      borderRadius: 18,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -89,7 +131,7 @@ class WorkerCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               avatar,
-              const SizedBox(width: AppSpacing.sm + 2),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,7 +143,9 @@ class WorkerCard extends StatelessWidget {
                             name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         if (isVerified) ...[
@@ -110,64 +154,86 @@ class WorkerCard extends StatelessWidget {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
-                      '${category.label} · $area',
+                      metaParts.join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: semantic.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    RatingStars(
-                      rating: rating,
-                      reviewCount: reviewCount,
-                      starSize: 14,
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        RatingStars(
+                          rating: rating,
+                          reviewCount: reviewCount,
+                          starSize: 14,
+                        ),
+                        if (completedJobs > 0)
+                          Text(
+                            '$completedJobs jobs',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: semantic.textMuted,
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.xs),
+              const SizedBox(width: 8),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  if (isVerified)
+                  if (isAvailable == true)
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: semantic.lavenderSurface,
+                        color: semantic.successSurface,
                         borderRadius: AppSpacing.borderRadiusPill,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: colors.primary,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            'Verified',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colors.primary,
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        'Available',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: semantic.success,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    )
+                  else if (isVerified)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: semantic.tealSurface,
+                        borderRadius: AppSpacing.borderRadiusPill,
+                      ),
+                      child: Text(
+                        'Verified',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.primary,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
-                    'Rs ${_currency.format(ratePkr)}',
+                    'PKR ${_currency.format(ratePkr)}',
                     style: theme.textTheme.titleMedium?.copyWith(
-                      color: semantic.textPrimary,
+                      color: colors.primary,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   Text(
@@ -175,14 +241,47 @@ class WorkerCard extends StatelessWidget {
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: semantic.textMuted,
                       fontWeight: FontWeight.w500,
+                      fontSize: 10.5,
                     ),
                   ),
                 ],
               ),
             ],
           ),
+          if (aiInsight != null && aiInsight!.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.aiPinkDark : AppColors.aiPink,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 13,
+                    color: isDark ? AppColors.aiPinkInkDark : AppColors.aiPinkInk,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      aiInsight!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color:
+                            isDark ? AppColors.aiPinkInkDark : AppColors.aiPinkInk,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (skills.isNotEmpty || onBookTap != null) ...[
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 10),
             Row(
               children: [
                 if (skills.isNotEmpty)
@@ -193,12 +292,15 @@ class WorkerCard extends StatelessWidget {
                       children: skills.take(2).map((skill) {
                         return Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
+                            horizontal: 9,
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: semantic.lavenderSurface,
-                            borderRadius: AppSpacing.borderRadiusSm,
+                            color: semantic.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: semantic.border.withValues(alpha: 0.7),
+                            ),
                           ),
                           child: Text(
                             skill,
@@ -206,6 +308,7 @@ class WorkerCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: semantic.textPrimary,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         );
@@ -215,22 +318,25 @@ class WorkerCard extends StatelessWidget {
                 else
                   const Spacer(),
                 if (onBookTap != null) ...[
-                  const SizedBox(width: AppSpacing.xs),
+                  const SizedBox(width: 8),
                   FilledButton(
                     onPressed: onBookTap,
                     style: FilledButton.styleFrom(
                       backgroundColor: colors.primary,
                       foregroundColor: colors.onPrimary,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.xs + 2,
+                        horizontal: 16,
+                        vertical: 8,
                       ),
                       minimumSize: const Size(0, 36),
                       shape: RoundedRectangleBorder(
-                        borderRadius: AppSpacing.borderRadiusSm,
+                        borderRadius: BorderRadius.circular(11),
                       ),
                     ),
-                    child: const Text('Request'),
+                    child: const Text(
+                      'Book Now',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
                   ),
                 ],
               ],
@@ -254,7 +360,7 @@ class _AvatarInitials extends StatelessWidget {
       child: Text(
         initials,
         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: isDark ? AppColors.accent : AppColors.avatarText,
+              color: isDark ? AppColors.primaryDarkMode : AppColors.avatarText,
               fontWeight: FontWeight.w800,
             ),
       ),

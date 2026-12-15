@@ -64,13 +64,39 @@ class ComplaintCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      isAdminView
-                          ? 'Against ${complaint.workerName}'
-                          : complaint.workerName,
-                      style: theme.textTheme.titleMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: semantic.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: semantic.border),
+                          ),
+                          child: Text(
+                            '#CMP${complaint.id.length >= 3 ? complaint.id.substring(complaint.id.length - 3).toUpperCase() : complaint.id.toUpperCase()}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: semantic.textSecondary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            isAdminView
+                                ? 'Against ${complaint.workerName}'
+                                : complaint.workerName,
+                            style: theme.textTheme.titleMedium,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -113,10 +139,18 @@ class ComplaintCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text(
-            complaint.description,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.textPrimary,
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: semantic.surfaceSubtle,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              complaint.description,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: semantic.textPrimary,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.xs),

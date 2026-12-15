@@ -5,7 +5,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 
-/// UI-only Forgot Password screen (backend email delivery will plug in later).
+/// UI-only Forgot Password screen matching the clean Deep Teal Reset Password design.
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -53,19 +53,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   child: _submitted
                       ? AppCard(
                           key: const ValueKey('sent'),
+                          borderRadius: 22,
                           padding: const EdgeInsets.all(AppSpacing.lg),
                           child: Column(
                             children: [
                               Container(
-                                width: 64,
-                                height: 64,
+                                width: 72,
+                                height: 72,
                                 decoration: BoxDecoration(
                                   color: semantic.successSurface,
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(
-                                  Icons.mark_email_read_outlined,
-                                  size: 32,
+                                  Icons.mark_email_read_rounded,
+                                  size: 36,
                                   color: semantic.success,
                                 ),
                               ),
@@ -97,33 +98,68 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           key: const ValueKey('form'),
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Container(
-                              width: 56,
-                              height: 56,
-                              decoration: BoxDecoration(
-                                color: colors.primaryContainer,
-                                borderRadius: AppSpacing.borderRadiusMd,
-                              ),
-                              child: Icon(
-                                Icons.lock_reset_rounded,
-                                color: colors.onPrimaryContainer,
-                                size: 28,
+                            Center(
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Container(
+                                    width: 78,
+                                    height: 78,
+                                    decoration: BoxDecoration(
+                                      color: semantic.tealSurface,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: colors.primary
+                                            .withValues(alpha: 0.2),
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.mark_email_unread_rounded,
+                                      color: colors.primary,
+                                      size: 38,
+                                    ),
+                                  ),
+                                  Positioned(
+                                    right: -2,
+                                    bottom: -2,
+                                    child: Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.accent,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: semantic.surfaceElevated,
+                                          width: 2,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.lock_reset_rounded,
+                                        size: 16,
+                                        color: AppColors.slate900,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(height: AppSpacing.lg),
                             Text(
                               'Forgot your password?',
+                              textAlign: TextAlign.center,
                               style: theme.textTheme.headlineLarge,
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
                               'Enter the email linked to your Kaarigar account and we will prepare recovery instructions.',
+                              textAlign: TextAlign.center,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: semantic.textSecondary,
                               ),
                             ),
                             const SizedBox(height: AppSpacing.lg),
                             AppCard(
+                              borderRadius: 22,
                               padding: const EdgeInsets.all(AppSpacing.lg),
                               child: Form(
                                 key: _formKey,
@@ -152,10 +188,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                               ),
                             ),
                             const SizedBox(height: AppSpacing.md),
-                            TextButton(
+                            TextButton.icon(
                               onPressed: () => Navigator.of(context)
                                   .pushReplacementNamed(AppRoutes.login),
-                              child: Text(
+                              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                              label: Text(
                                 'Remembered your password? Sign In',
                                 style: theme.textTheme.labelLarge?.copyWith(
                                   color: colors.primary,

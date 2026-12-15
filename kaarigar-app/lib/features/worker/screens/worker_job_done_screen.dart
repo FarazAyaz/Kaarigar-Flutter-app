@@ -10,7 +10,7 @@ import '../../voice_agent/models/voice_intent_model.dart';
 import '../../voice_agent/providers/voice_agent_provider.dart';
 import '../providers/worker_provider.dart';
 
-/// W9-style Job Done celebration screen after a worker marks a job completed.
+/// Redesigned Job Completed celebration screen matching the reference Worker Complete UI.
 class WorkerJobDoneScreen extends StatelessWidget {
   const WorkerJobDoneScreen({super.key, required this.booking});
 
@@ -33,6 +33,7 @@ class WorkerJobDoneScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final semantic = context.semanticColors;
     final loc = context.watch<LocaleProvider>();
 
@@ -56,16 +57,33 @@ class WorkerJobDoneScreen extends StatelessWidget {
                   const SizedBox(height: AppSpacing.md),
                   Center(
                     child: Container(
-                      width: 88,
-                      height: 88,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
+                      width: 90,
+                      height: 90,
+                      decoration: BoxDecoration(
+                        color: semantic.successSurface,
                         shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: semantic.success.withValues(alpha: 0.22),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
                       ),
-                      child: const Icon(
-                        Icons.check_rounded,
-                        color: Colors.white,
-                        size: 46,
+                      child: Center(
+                        child: Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            color: semantic.success,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.check_rounded,
+                            color: Colors.white,
+                            size: 40,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -75,16 +93,29 @@ class WorkerJobDoneScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: theme.textTheme.displayMedium,
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Rs ${_rateFormat.format(booking.effectivePrice)} · ${loc.t('Cash after job', 'نقد وصول')}',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: AppColors.primary,
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: semantic.tealSurface,
+                        borderRadius: AppSpacing.borderRadiusPill,
+                      ),
+                      child: Text(
+                        'PKR ${_rateFormat.format(booking.effectivePrice)} Earned · ${loc.t('Cash received', 'نقد وصول')}',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AppCard(
+                    borderRadius: 20,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -109,8 +140,8 @@ class WorkerJobDoneScreen extends StatelessWidget {
                           width: double.infinity,
                           padding: const EdgeInsets.all(AppSpacing.sm),
                           decoration: BoxDecoration(
-                            color: semantic.creamCard,
-                            borderRadius: AppSpacing.borderRadiusMd,
+                            color: semantic.warningSurface,
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           child: Row(
                             children: [

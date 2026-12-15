@@ -55,18 +55,27 @@ class VerificationListTile extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: colors.primaryContainer,
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: semantic.tealSurface,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: 0.16),
+                  ),
+                ),
+                alignment: Alignment.center,
                 child: Text(
                   (item.workerName.isNotEmpty ? item.workerName[0] : 'W')
                       .toUpperCase(),
                   style: theme.textTheme.titleMedium?.copyWith(
-                    color: colors.onPrimaryContainer,
+                    color: colors.primary,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: AppSpacing.sm + 2),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,7 +110,7 @@ class VerificationListTile extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs + 2,
+                  horizontal: 10,
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
@@ -126,21 +135,34 @@ class VerificationListTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text(
-            item.identityDetails,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: semantic.textPrimary,
-              fontWeight: FontWeight.w500,
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: semantic.surfaceSubtle,
+              borderRadius: BorderRadius.circular(12),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            item.skillDetails,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.identityDetails,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: semantic.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.skillDetails,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Row(
@@ -162,24 +184,50 @@ class VerificationListTile extends StatelessWidget {
                 ),
               ),
               if (item.documentUrl != null && item.documentUrl!.isNotEmpty) ...[
-                Icon(
-                  Icons.attachment_rounded,
-                  size: 14,
-                  color: colors.primary,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  'ID Photo',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.primary,
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: semantic.tealSurface,
+                    borderRadius: AppSpacing.borderRadiusPill,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.badge_outlined,
+                        size: 13,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'ID Photo',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
               ],
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: semantic.textMuted,
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: item.isPending ? colors.primary : semantic.surfaceSubtle,
+                  borderRadius: AppSpacing.borderRadiusPill,
+                ),
+                child: Text(
+                  item.isPending ? 'Review' : 'View',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: item.isPending
+                        ? Colors.white
+                        : semantic.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ],
           ),

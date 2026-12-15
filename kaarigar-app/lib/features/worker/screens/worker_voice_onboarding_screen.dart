@@ -14,10 +14,8 @@ import '../../voice_agent/models/voice_intent_model.dart';
 import '../../voice_agent/providers/voice_agent_provider.dart';
 import '../providers/worker_provider.dart';
 
-/// W3–W5 — Urdu-first Voice Profile Builder & Photo Upload Flow.
-/// Step 1 (W3): Speak or type 4 simple details -> /ai/worker-profile-from-voice
-/// Step 2 (W4): Confirm & edit extracted trade, area, rate, skills, bio -> PUT /workers/me/profile
-/// Step 3 (W5): Upload profile photo & up to 3 work photos -> POST /workers/me/photos -> CNIC Verify
+/// Redesigned Voice Onboarding, AI Extraction, Profile Confirmation & Work Photos screen
+/// matching the Deep Teal immersive voice capture reference.
 class WorkerVoiceOnboardingScreen extends StatefulWidget {
   const WorkerVoiceOnboardingScreen({super.key});
 
@@ -28,7 +26,7 @@ class WorkerVoiceOnboardingScreen extends StatefulWidget {
 
 class _WorkerVoiceOnboardingScreenState
     extends State<WorkerVoiceOnboardingScreen> {
-  int _step = 0; // 0: W3 Voice intro, 1: W4 Confirm/edit, 2: W5 Photos
+  int _step = 0; // 0: Voice intro, 1: Confirm/edit, 2: Photos
   bool _isExtracting = false;
 
   final _introCtrl = TextEditingController();
@@ -202,6 +200,7 @@ class _WorkerVoiceOnboardingScreenState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final sem = context.semanticColors;
     final loc = context.watch<LocaleProvider>();
     final workerProvider = context.watch<WorkerProvider>();
@@ -235,53 +234,123 @@ class _WorkerVoiceOnboardingScreenState
           const SizedBox(height: AppSpacing.lg),
 
           if (_step == 0) ...[
-            Text(
-              loc.t(
-                'Tell us about your work in Urdu or English',
-                'اپنے کام کے بارے میں اردو یا انگلش میں بتائیں',
+            // Immersive Deep Teal Voice Capture Hero Card matching reference
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.primary, AppColors.primaryDark, AppColors.primaryDeeper],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.25),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
-              style: theme.textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              loc.t(
-                'Example: "Mera naam Asif hai, 7 saal se bijli ka kaam karta hoon, G-11 aur G-10 mein"',
-                'مثال: "میرا نام آصف ہے، 7 سال سے بجلی کا کام کرتا ہوں، G-11 اور G-10 میں"',
-              ),
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            AppCard(
-              backgroundColor: sem.creamCard,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: InkWell(
-                      onTap: _isExtracting ? null : () => _recordVoiceIntro(loc),
-                      customBorder: const CircleBorder(),
-                      child: Container(
-                        width: 92,
-                        height: 92,
-                        decoration: const BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
+                  Text(
+                    _isExtracting
+                        ? loc.t('Analyzing Voice...', 'آواز کا تجزیہ ہو رہا ہے...')
+                        : loc.t('Tap to Speak', 'بولنے کے لیے دبائیں'),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    loc.t(
+                      'Tell us your trade, years of experience & Islamabad/Rawalpindi areas.',
+                      'اپنا کام، تجربہ اور علاقہ بتائیں۔',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.8),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  GestureDetector(
+                    onTap: _isExtracting ? null : () => _recordVoiceIntro(loc),
+                    child: Container(
+                      width: 112,
+                      height: 112,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.12),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.24),
+                          width: 2,
                         ),
-                        child: const Icon(
-                          Icons.mic_rounded,
-                          color: AppColors.accent,
-                          size: 42,
+                      ),
+                      child: Center(
+                        child: Container(
+                          width: 82,
+                          height: 82,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: _isExtracting
+                              ? const Padding(
+                                  padding: EdgeInsets.all(24),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 3,
+                                    color: AppColors.primary,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.mic_rounded,
+                                  color: AppColors.primary,
+                                  size: 40,
+                                ),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    loc.t('Tap microphone to speak', 'بولنے کے لیے مائیک دبائیں'),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium,
-                  ),
                   const SizedBox(height: AppSpacing.md),
+                  // Decorative waveform bars
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [10, 22, 16, 30, 18, 28, 14, 24, 12]
+                        .map(
+                          (h) => Container(
+                            width: 4,
+                            height: h.toDouble(),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            decoration: BoxDecoration(
+                              color: AppColors.accent.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    loc.t(
+                      'Example: "Mera naam Asif hai, 7 saal se bijli ka kaam karta hoon, G-11 aur G-10 mein"',
+                      'مثال: "میرا نام آصف ہے، 7 سال سے بجلی کا کام کرتا ہوں، G-11 اور G-10 میں"',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.primarySoftLight,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppCard(
+              borderRadius: 20,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   TextField(
                     controller: _introCtrl,
                     maxLines: 3,
@@ -303,11 +372,12 @@ class _WorkerVoiceOnboardingScreenState
             ),
           ] else if (_step == 1) ...[
             Text(
-              loc.t('Confirm your profile details', 'اپنی تفصیلات کی تصدیق کریں'),
+              loc.t('Confirm Your Profile', 'اپنی تفصیلات کی تصدیق کریں'),
               style: theme.textTheme.headlineMedium,
             ),
             const SizedBox(height: AppSpacing.md),
             AppCard(
+              borderRadius: 20,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -324,9 +394,9 @@ class _WorkerVoiceOnboardingScreenState
                       return ChoiceChip(
                         label: Text(loc.isUrdu ? cat.urduLabel : cat.label),
                         selected: sel,
-                        selectedColor: AppColors.primary,
+                        selectedColor: colors.primary,
                         labelStyle: TextStyle(
-                          color: sel ? Colors.white : sem.textPrimary,
+                          color: sel ? colors.onPrimary : sem.textPrimary,
                           fontWeight: FontWeight.w700,
                         ),
                         onSelected: (_) => setState(() => _category = cat),
@@ -354,7 +424,8 @@ class _WorkerVoiceOnboardingScreenState
                           controller: _rateCtrl,
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
-                            labelText: loc.t('Starting Rate (PKR)', 'ریٹ (روپے)'),
+                            labelText:
+                                loc.t('Starting Rate (PKR)', 'ریٹ (روپے)'),
                           ),
                         ),
                       ),
@@ -380,8 +451,11 @@ class _WorkerVoiceOnboardingScreenState
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AppButton(
-                    label: loc.t('Save & Continue to Photos', 'محفوظ کریں اور تصاویر لگائیں'),
-                    icon: Icons.arrow_forward_rounded,
+                    label: loc.t(
+                      'Confirm & Continue to Photos',
+                      'محفوظ کریں اور تصاویر لگائیں',
+                    ),
+                    trailingIcon: Icons.arrow_forward_rounded,
                     isLoading: workerProvider.isSavingProfile,
                     onPressed: workerProvider.isSavingProfile
                         ? null
@@ -392,53 +466,78 @@ class _WorkerVoiceOnboardingScreenState
             ),
           ] else ...[
             Text(
-              loc.t('Add your face & work photos', 'اپنی اور اپنے کام کی تصاویر لگائیں'),
+              loc.t('Upload Work Photos', 'اپنی اور اپنے کام کی تصاویر لگائیں'),
               style: theme.textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              loc.t(
+                'Show customers your profile photo and completed work quality.',
+                'گاہکوں کو اپنے کام کا معیار دکھائیں۔',
+              ),
+              style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.md),
             AppCard(
+              borderRadius: 20,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   OutlinedButton.icon(
                     onPressed: _pickProfilePhoto,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     icon: Icon(
                       _profilePhoto != null
                           ? Icons.check_circle_rounded
                           : Icons.person_outline_rounded,
-                      color: _profilePhoto != null ? sem.success : null,
+                      color: _profilePhoto != null ? sem.success : colors.primary,
                     ),
                     label: Text(
                       _profilePhoto != null
-                          ? loc.t('Profile photo selected', 'پروفائل تصویر منتخب ہے')
+                          ? loc.t(
+                              'Profile photo selected',
+                              'پروفائل تصویر منتخب ہے',
+                            )
                           : loc.t('Pick Profile Photo', 'پروفائل تصویر لگائیں'),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   OutlinedButton.icon(
                     onPressed: _workPhotos.length >= 3 ? null : _pickWorkPhoto,
-                    icon: const Icon(Icons.photo_library_outlined),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: Icon(Icons.add_photo_alternate_outlined,
+                        color: colors.primary),
                     label: Text(
                       loc.t(
-                        'Add Work Photos (${_workPhotos.length}/3)',
-                        'کام کی تصاویر (${_workPhotos.length}/3)',
+                        '+ Add Work Photos (${_workPhotos.length}/3)',
+                        '+ کام کی تصاویر (${_workPhotos.length}/3)',
                       ),
                     ),
                   ),
                   if (_workPhotos.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.sm),
                     SizedBox(
-                      height: 76,
+                      height: 84,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: _workPhotos.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 8),
                         itemBuilder: (_, i) => ClipRRect(
-                          borderRadius: AppSpacing.borderRadiusSm,
+                          borderRadius: BorderRadius.circular(12),
                           child: Image.memory(
                             _workPhotos[i].bytes,
-                            width: 90,
-                            height: 76,
+                            width: 96,
+                            height: 84,
                             fit: BoxFit.cover,
                           ),
                         ),
@@ -448,7 +547,7 @@ class _WorkerVoiceOnboardingScreenState
                   const SizedBox(height: AppSpacing.lg),
                   AppButton(
                     label: loc.t(
-                      'Upload & Submit CNIC Verification',
+                      'Upload & Verify CNIC',
                       'اپلوڈ کریں اور شناختی کارڈ تصدیق کریں',
                     ),
                     icon: Icons.verified_user_outlined,
