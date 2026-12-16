@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../services/id_scanner_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../data/worker_repository.dart';
 import '../models/verification_model.dart';
@@ -21,6 +22,7 @@ class WorkerProvider extends ChangeNotifier {
   bool _hasLoadedOnce = false;
   bool _isSavingProfile = false;
   bool _isSubmittingVerification = false;
+  bool _isScanningCnic = false;
   bool _isTogglingAvailability = false;
   bool _isUploadingPhotos = false;
   String? _loadError;
@@ -33,6 +35,7 @@ class WorkerProvider extends ChangeNotifier {
   bool get hasLoadedOnce => _hasLoadedOnce;
   bool get isSavingProfile => _isSavingProfile;
   bool get isSubmittingVerification => _isSubmittingVerification;
+  bool get isScanningCnic => _isScanningCnic;
   bool get isTogglingAvailability => _isTogglingAvailability;
   bool get isUploadingPhotos => _isUploadingPhotos;
   String? get loadError => _loadError;
@@ -79,10 +82,13 @@ class WorkerProvider extends ChangeNotifier {
   }
 
   Future<bool> saveProfile({
+    String? fullName,
     required ServiceCategory category,
     required List<String> skills,
     required int rate,
+    String? city,
     required String area,
+    String? workingHours,
     required String bio,
     int? experienceYears,
   }) async {
@@ -92,16 +98,22 @@ class WorkerProvider extends ChangeNotifier {
 
     try {
       final updated = await _repository.upsertMyProfile(
+        fullName: fullName,
         category: category,
         skills: skills,
         rate: rate,
+        city: city,
         area: area,
+        workingHours: workingHours,
         bio: bio,
         experienceYears: experienceYears,
       );
       _profile = updated;
       _hasLoadedOnce = true;
-      _authProvider?.syncWorkerProfile(updated.toSummary());
+      _authProvider?.syncWorkerProfile(
+        updated.toSummary(),
+        updatedName: fullName,
+      );
 
       // Refresh verification status so hasProfile becomes true right after first setup.
       _verification = await _repository.fetchMyVerification();
@@ -168,6 +180,7 @@ class WorkerProvider extends ChangeNotifier {
   Future<ExtractedVoiceProfile?> extractProfileFromVoice({
     String transcript = '',
     List<String> answers = const [],
+    String locale = 'ur-PK',
     Uint8List? audioBytes,
     String? audioFileName,
   }) async {
@@ -176,6 +189,7 @@ class WorkerProvider extends ChangeNotifier {
       return await _repository.extractProfileFromVoice(
         transcript: transcript,
         answers: answers,
+        locale: locale,
         audioBytes: audioBytes,
         audioFileName: audioFileName,
       );
@@ -190,12 +204,44 @@ class WorkerProvider extends ChangeNotifier {
     }
   }
 
+  Future<IdScanResult?> scanCnicDocuments({
+    required Uint8List frontBytes,
+    required String frontFileName,
+    Uint8List? backBytes,
+    String? backFileName,
+  }) async {
+    _isScanningCnic = true;
+    _actionError = null;
+    notifyListeners();
+    try {
+      return await _repository.scanCnicDocuments(
+        frontBytes: frontBytes,
+        frontFileName: frontFileName,
+        backBytes: backBytes,
+        backFileName: backFileName,
+      );
+    } on ApiException catch (e) {
+      _actionError = e.message;
+      return null;
+    } catch (_) {
+      _actionError =
+          'Could not scan CNIC right now. Please try again or enter details manually.';
+      return null;
+    } finally {
+      _isScanningCnic = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> submitVerification({
     required String identityDetails,
     String? extractedText,
+    CnicExtractedFields? extractedFields,
     required String skillDetails,
     Uint8List? documentBytes,
     String? documentFileName,
+    Uint8List? backDocumentBytes,
+    String? backDocumentFileName,
   }) async {
     _isSubmittingVerification = true;
     _actionError = null;
@@ -205,9 +251,12 @@ class WorkerProvider extends ChangeNotifier {
       await _repository.submitVerification(
         identityDetails: identityDetails,
         extractedText: extractedText,
+        extractedFields: extractedFields,
         skillDetails: skillDetails,
         documentBytes: documentBytes,
         documentFileName: documentFileName,
+        backDocumentBytes: backDocumentBytes,
+        backDocumentFileName: backDocumentFileName,
       );
       _verification = await _repository.fetchMyVerification();
       return true;

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../models/verification_model.dart';
 
 class VerificationStatusCard extends StatelessWidget {
@@ -374,6 +376,13 @@ class _DocumentPreviewTile extends StatelessWidget {
       );
     }
 
+    String? token;
+    try {
+      token = context.read<AuthProvider>().token;
+    } catch (_) {}
+    final headers =
+        (token != null && token.isNotEmpty) ? {'Authorization': 'Bearer $token'} : null;
+
     return ClipRRect(
       borderRadius: AppSpacing.borderRadiusMd,
       child: Container(
@@ -382,6 +391,7 @@ class _DocumentPreviewTile extends StatelessWidget {
         color: semantic.surfaceSubtle,
         child: Image.network(
           documentUrl,
+          headers: headers,
           fit: BoxFit.cover,
           loadingBuilder: (context, child, loadingProgress) {
             if (loadingProgress == null) return child;

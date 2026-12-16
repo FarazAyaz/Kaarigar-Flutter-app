@@ -13,22 +13,46 @@ import '../providers/worker_provider.dart';
 import '../widgets/unverified_notice_banner.dart';
 
 class VerificationFormScreen extends StatefulWidget {
-  const VerificationFormScreen({super.key});
+  const VerificationFormScreen({
+    super.key,
+    this.initialFrontImage,
+    this.initialBackImage,
+  });
+
+  /// Optional pre-attached images (used by widget tests; null in normal flow).
+  final ({Uint8List bytes, String fileName})? initialFrontImage;
+  final ({Uint8List bytes, String fileName})? initialBackImage;
 
   @override
   State<VerificationFormScreen> createState() => _VerificationFormScreenState();
 }
 
 class _VerificationFormScreenState extends State<VerificationFormScreen> {
+  static const int _maxImageBytes = 5 * 1024 * 1024;
+  static const Set<String> _allowedExtensions = {
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+  };
+
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _fatherNameController = TextEditingController();
   final _cnicController = TextEditingController();
+  final _dobController = TextEditingController();
+  final _issueDateController = TextEditingController();
+  final _expiryDateController = TextEditingController();
   final _skillDetailsController = TextEditingController();
   final _imagePicker = ImagePicker();
 
-  Uint8List? _pickedImageBytes;
-  String? _pickedFileName;
-  String? _pickedFilePath;
+  Uint8List? _frontBytes;
+  String? _frontFileName;
+  String? _frontFilePath;
+
+  Uint8List? _backBytes;
+  String? _backFileName;
+
   IdScanResult? _scanResult;
   bool _isScanning = false;
   bool _showRawOcr = false;
@@ -36,18 +60,41 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialFrontImage != null) {
+      _frontBytes = widget.initialFrontImage!.bytes;
+      _frontFileName = widget.initialFrontImage!.fileName;
+    }
+    if (widget.initialBackImage != null) {
+      _backBytes = widget.initialBackImage!.bytes;
+      _backFileName = widget.initialBackImage!.fileName;
+    }
+
     final latest = context.read<WorkerProvider>().verification.latestRequest;
     if (latest != null) {
-      final parsed = CnicTextParser.parseIdentityDetailsString(
-        latest.identityDetails,
-      );
-      if (parsed.cnic != null) {
-        _cnicController.text = parsed.cnic!;
+      final fields = latest.extractedFields;
+      if (fields != null && fields.hasAnyField) {
+        if (fields.fullName != null) _nameController.text = fields.fullName!;
+        if (fields.fatherOrHusbandName != null) {
+          _fatherNameController.text = fields.fatherOrHusbandName!;
+        }
+        if (fields.cnicNumber != null) {
+          _cnicController.text = fields.cnicNumber!;
+        }
+        if (fields.dateOfBirth != null) {
+          _dobController.text = fields.dateOfBirth!;
+        }
+        if (fields.issueDate != null) {
+          _issueDateController.text = fields.issueDate!;
+        }
+        if (fields.expiryDate != null) {
+          _expiryDateController.text = fields.expiryDate!;
+        }
       } else {
-        _cnicController.text = latest.identityDetails;
-      }
-      if (parsed.name != null) {
-        _nameController.text = parsed.name!;
+        final parsed = CnicTextParser.parseIdentityDetailsString(
+          latest.identityDetails,
+        );
+        _cnicController.text = parsed.cnic ?? latest.identityDetails;
+        if (parsed.name != null) _nameController.text = parsed.name!;
       }
       _skillDetailsController.text = latest.skillDetails;
     }
@@ -56,70 +103,87 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _fatherNameController.dispose();
     _cnicController.dispose();
+    _dobController.dispose();
+    _issueDateController.dispose();
+    _expiryDateController.dispose();
     _skillDetailsController.dispose();
     super.dispose();
   }
 
-  Future<void> _pickAndOptionallyScan(
-    ImageSource source, {
-    required bool autoScan,
+  bool _hasValidImageExtension(String fileName) {
+    final dot = fileName.lastIndexOf('.');
+    if (dot < 0 || dot == fileName.length - 1) return true;
+    final ext = fileName.substring(dot + 1).toLowerCase();
+    return _allowedExtensions.contains(ext);
+  }
+
+  Future<void> _pickCnicImage({
+    required bool isFront,
+    required ImageSource source,
+    bool autoScanAfterPick = false,
   }) async {
     try {
       final picked = await _imagePicker.pickImage(
         source: source,
-        maxWidth: 1600,
+        maxWidth: 1800,
         imageQuality: 88,
       );
       if (picked == null) return;
 
-      final bytes = await picked.readAsBytes();
-      if (bytes.lengthInBytes > 5 * 1024 * 1024) {
+      if (!_hasValidImageExtension(picked.name)) {
         if (!mounted) return;
         showAppSnackBar(
           context,
-          message: 'Image exceeds 5 MB limit. Please select a smaller photo.',
+          message: 'Unsupported file type. Please choose a JPG, PNG, or WebP image.',
+          type: AppSnackBarType.warning,
+        );
+        return;
+      }
+
+      final bytes = await picked.readAsBytes();
+      if (bytes.lengthInBytes > _maxImageBytes) {
+        if (!mounted) return;
+        showAppSnackBar(
+          context,
+          message: 'Image exceeds the 5 MB limit. Please capture or pick a smaller photo.',
           type: AppSnackBarType.warning,
         );
         return;
       }
 
       setState(() {
-        _pickedImageBytes = bytes;
-        _pickedFileName = picked.name;
-        _pickedFilePath = kIsWeb ? null : picked.path;
-        _scanResult = null;
+        if (isFront) {
+          _frontBytes = bytes;
+          _frontFileName = picked.name;
+          _frontFilePath = kIsWeb ? null : picked.path;
+        } else {
+          _backBytes = bytes;
+          _backFileName = picked.name;
+        }
       });
 
-      if (autoScan && mounted) {
-        await _runOcrOnCurrentImage();
+      if (autoScanAfterPick && mounted && _frontBytes != null) {
+        await _runCnicOcr();
       }
     } catch (_) {
       if (!mounted) return;
       showAppSnackBar(
         context,
-        message: 'Unable to access image right now. You can still enter CNIC details manually.',
+        message: 'Could not access camera or gallery. You can still enter CNIC details manually.',
         type: AppSnackBarType.warning,
       );
     }
   }
 
-  Future<void> _openScanCnicPicker() async {
-    final scanner = context.read<IdScannerService>();
-    if (!scanner.isAvailable) {
-      showAppSnackBar(
-        context,
-        message: scanner.statusHint,
-        type: AppSnackBarType.info,
-      );
-      return;
-    }
-
+  Future<void> _openCapturePicker({required bool isFront}) async {
+    final sideLabel = isFront ? 'CNIC Front Side' : 'CNIC Back Side';
     final source = await showAppBottomSheet<ImageSource>(
       context,
-      title: 'Scan CNIC',
+      title: sideLabel,
       subtitle:
-          'Capture or choose a clear photo of the front of your CNIC. Text is recognized on-device.',
+          'Place your Pakistani CNIC flat in bright light with all text clearly visible.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -134,9 +198,8 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
           AppButton(
             label: 'Choose from Gallery',
             icon: Icons.photo_library_outlined,
-            variant: kIsWeb
-                ? AppButtonVariant.primary
-                : AppButtonVariant.outline,
+            variant:
+                kIsWeb ? AppButtonVariant.primary : AppButtonVariant.outline,
             onPressed: () => Navigator.of(context).pop(ImageSource.gallery),
           ),
         ],
@@ -144,71 +207,94 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
     );
 
     if (source == null || !mounted) return;
-    await _pickAndOptionallyScan(source, autoScan: true);
+    await _pickCnicImage(
+      isFront: isFront,
+      source: source,
+      autoScanAfterPick: false,
+    );
   }
 
-  Future<void> _runOcrOnCurrentImage() async {
-    final scanner = context.read<IdScannerService>();
-    if (!scanner.isAvailable) {
+  void _applyOcrResult(IdScanResult result) {
+    setState(() {
+      _scanResult = result;
+      if (result.hasName) _nameController.text = result.fullName!;
+      if (result.hasFatherOrHusbandName) {
+        _fatherNameController.text = result.fatherOrHusbandName!;
+      }
+      if (result.hasCnic) _cnicController.text = result.cnicNumber!;
+      if (result.hasDateOfBirth) _dobController.text = result.dateOfBirth!;
+      if (result.hasIssueDate) _issueDateController.text = result.issueDate!;
+      if (result.hasExpiryDate) {
+        _expiryDateController.text = result.expiryDate!;
+      }
+    });
+  }
+
+  Future<void> _runCnicOcr() async {
+    if (_frontBytes == null) {
       showAppSnackBar(
         context,
-        message: scanner.statusHint,
-        type: AppSnackBarType.info,
+        message: 'Please capture or select the CNIC front-side photo first.',
+        type: AppSnackBarType.warning,
       );
-      return;
-    }
-
-    if (_pickedImageBytes == null) {
-      await _openScanCnicPicker();
       return;
     }
 
     setState(() => _isScanning = true);
+    final workerProvider = context.read<WorkerProvider>();
+    final onDeviceScanner = context.read<IdScannerService>();
+
     try {
-      final result = await scanner.scanIdDocument(
-        _pickedImageBytes!,
-        fileName: _pickedFileName,
-        imagePath: _pickedFilePath,
+      // 1. Primary path: Node.js Tesseract.js backend OCR (works on Android, Web, Desktop without API keys)
+      IdScanResult? result = await workerProvider.scanCnicDocuments(
+        frontBytes: _frontBytes!,
+        frontFileName: _frontFileName ?? 'cnic_front.jpg',
+        backBytes: _backBytes,
+        backFileName: _backFileName,
       );
+
+      // 2. Fallback to on-device ML Kit if backend OCR was unreachable and device OCR is available
+      if (result == null && onDeviceScanner.isAvailable) {
+        result = await onDeviceScanner.scanIdDocument(
+          _frontBytes!,
+          fileName: _frontFileName,
+          imagePath: _frontFilePath,
+        );
+      }
+
       if (!mounted) return;
 
       if (result == null) {
         showAppSnackBar(
           context,
-          message: 'Could not scan this photo. Please enter your CNIC details manually.',
+          message: workerProvider.actionError ??
+              'Could not extract CNIC text. Please retake a clearer photo or enter details manually.',
           type: AppSnackBarType.warning,
         );
         return;
       }
 
-      setState(() {
-        _scanResult = result;
-        if (result.hasCnic) {
-          _cnicController.text = result.cnicNumber!;
-        }
-        if (result.hasName) {
-          _nameController.text = result.fullName!;
-        }
-      });
+      _applyOcrResult(result);
 
       if (result.hasCnic && result.hasName) {
         showAppSnackBar(
           context,
-          message: 'CNIC & name auto-filled! Review and edit if needed.',
+          message:
+              'CNIC details extracted! Please review and edit any missing or misread fields below.',
           type: AppSnackBarType.success,
         );
-      } else if (result.hasIdentityDetails) {
+      } else if (result.hasIdentityDetails || result.hasFatherOrHusbandName) {
         showAppSnackBar(
           context,
           message:
-              'Partially extracted from CNIC. Please verify and complete any missing field.',
+              'Partially extracted from CNIC. Please review and fill in any missing fields.',
           type: AppSnackBarType.info,
         );
       } else {
         showAppSnackBar(
           context,
           message:
-              'Low confidence scan — could not match 5-7-1 CNIC pattern. Please enter details below.',
+              'Could not read CNIC clearly. Retake in bright light or type your details below.',
           type: AppSnackBarType.warning,
         );
       }
@@ -216,7 +302,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
       if (!mounted) return;
       showAppSnackBar(
         context,
-        message: 'OCR failed on this photo. You can still type your CNIC details below.',
+        message: 'OCR failed on this image. You can still type your CNIC details below.',
         type: AppSnackBarType.warning,
       );
     } finally {
@@ -227,10 +313,21 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
   String _composeIdentityDetails() {
     final cnic = _cnicController.text.trim();
     final name = _nameController.text.trim();
-    if (name.isEmpty) {
-      return 'CNIC: $cnic';
-    }
+    if (name.isEmpty) return 'CNIC: $cnic';
     return 'CNIC: $cnic | Name: $name';
+  }
+
+  CnicExtractedFields _buildReviewedFields() {
+    return CnicExtractedFields(
+      fullName: _nameController.text.trim(),
+      fatherOrHusbandName: _fatherNameController.text.trim(),
+      cnicNumber: _cnicController.text.trim(),
+      dateOfBirth: _dobController.text.trim(),
+      issueDate: _issueDateController.text.trim(),
+      expiryDate: _expiryDateController.text.trim(),
+      ocrEngine: _scanResult?.ocrEngine ?? 'manual',
+      confidence: _scanResult?.confidence,
+    );
   }
 
   Future<void> _submit() async {
@@ -241,16 +338,19 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
     final ok = await workerProvider.submitVerification(
       identityDetails: _composeIdentityDetails(),
       extractedText: _scanResult?.rawText,
+      extractedFields: _buildReviewedFields(),
       skillDetails: _skillDetailsController.text,
-      documentBytes: _pickedImageBytes,
-      documentFileName: _pickedFileName,
+      documentBytes: _frontBytes,
+      documentFileName: _frontFileName,
+      backDocumentBytes: _backBytes,
+      backDocumentFileName: _backFileName,
     );
 
     if (!mounted) return;
     if (ok) {
       showAppSnackBar(
         context,
-        message: 'Verification request submitted for admin review!',
+        message: 'Verification request submitted for manual admin review!',
         type: AppSnackBarType.success,
       );
       Navigator.of(context).pop(true);
@@ -263,7 +363,9 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
     final workerProvider = context.watch<WorkerProvider>();
-    final scanner = context.read<IdScannerService>();
+    final busy = workerProvider.isSubmittingVerification ||
+        workerProvider.isScanningCnic ||
+        _isScanning;
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
@@ -277,7 +379,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
               AppSpacing.screenPadding,
               AppSpacing.sm,
               AppSpacing.screenPadding,
-              AppSpacing.xl,
+              96,
             ),
             child: Form(
               key: _formKey,
@@ -296,36 +398,37 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                     message: workerProvider.actionError,
                     onDismiss: workerProvider.clearActionError,
                   ),
-                  // CNIC Photo + On-Device ML Kit Scan Card
+
+                  // 1. CNIC Front & Back Document Capture + OCR Scan Card
                   AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: semantic.tealSurface,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  Icons.document_scanner_outlined,
-                                  size: 22,
-                                  color: colors.primary,
-                                ),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: semantic.tealSurface,
+                                borderRadius: BorderRadius.circular(12),
                               ),
+                              child: Icon(
+                                Icons.document_scanner_outlined,
+                                size: 22,
+                                color: colors.primary,
+                              ),
+                            ),
                             const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'CNIC / ID Document & OCR Scan',
+                                    'Pakistani CNIC Document Scan',
                                     style: theme.textTheme.titleMedium,
                                   ),
                                   Text(
-                                    'Scan your CNIC to auto-fill Name & 5-7-1 number (JPG/PNG, max 5 MB)',
+                                    'Capture or pick Front & Back photos (JPG/PNG/WebP, max 5 MB)',
                                     style: theme.textTheme.bodySmall,
                                   ),
                                 ],
@@ -334,146 +437,95 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                           ],
                         ),
                         const SizedBox(height: AppSpacing.md),
-                        // Prominent "Scan CNIC" CTA
+
+                        // Front Side Capture / Preview
+                        _CnicSideBox(
+                          key: const ValueKey('cnic_front_card'),
+                          title: 'CNIC Front Side',
+                          subtitle: 'Shows photo, Name, Father/Husband Name, CNIC # & Dates',
+                          bytes: _frontBytes,
+                          fileName: _frontFileName,
+                          busy: busy,
+                          onCamera: () => _pickCnicImage(
+                            isFront: true,
+                            source: ImageSource.camera,
+                          ),
+                          onGallery: () => _pickCnicImage(
+                            isFront: true,
+                            source: ImageSource.gallery,
+                          ),
+                          onReplace: () => _openCapturePicker(isFront: true),
+                          onRemove: () => setState(() {
+                            _frontBytes = null;
+                            _frontFileName = null;
+                            _frontFilePath = null;
+                            _scanResult = null;
+                          }),
+                        ),
+                        const SizedBox(height: AppSpacing.sm + 4),
+
+                        // Back Side Capture / Preview
+                        _CnicSideBox(
+                          key: const ValueKey('cnic_back_card'),
+                          title: 'CNIC Back Side (Recommended)',
+                          subtitle: 'Shows address & QR code for admin verification',
+                          bytes: _backBytes,
+                          fileName: _backFileName,
+                          busy: busy,
+                          onCamera: () => _pickCnicImage(
+                            isFront: false,
+                            source: ImageSource.camera,
+                          ),
+                          onGallery: () => _pickCnicImage(
+                            isFront: false,
+                            source: ImageSource.gallery,
+                          ),
+                          onReplace: () => _openCapturePicker(isFront: false),
+                          onRemove: () => setState(() {
+                            _backBytes = null;
+                            _backFileName = null;
+                          }),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+
+                        // Scan CNIC with OCR button
                         AppButton(
+                          key: const ValueKey('cnic_scan_btn'),
                           label: _isScanning
-                              ? 'Recognizing CNIC text...'
+                              ? 'Scanning CNIC text...'
                               : 'Scan CNIC',
                           icon: Icons.qr_code_scanner_rounded,
                           variant: AppButtonVariant.secondary,
                           size: AppButtonSize.medium,
                           isLoading: _isScanning,
-                          onPressed: (workerProvider.isSubmittingVerification ||
-                                  _isScanning)
+                          onPressed: busy
                               ? null
-                              : _openScanCnicPicker,
+                              : (_frontBytes != null
+                                  ? _runCnicOcr
+                                  : () => _openCapturePicker(isFront: true)),
                         ),
-                        if (!scanner.isAvailable) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            scanner.statusHint,
-                            style: theme.textTheme.bodySmall?.copyWith(
+                        const SizedBox(height: AppSpacing.xs + 2),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              size: 14,
                               color: semantic.textMuted,
                             ),
-                          ),
-                        ],
-                        const SizedBox(height: AppSpacing.md),
-                        if (_pickedImageBytes != null) ...[
-                          ClipRRect(
-                            borderRadius: AppSpacing.borderRadiusMd,
-                            child: Image.memory(
-                              _pickedImageBytes!,
-                              height: 170,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${_pickedFileName ?? 'cnic_photo.jpg'} · ${(_pickedImageBytes!.lengthInBytes / 1024).round()} KB',
-                                  style: theme.textTheme.bodySmall,
-                                  overflow: TextOverflow.ellipsis,
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Stored privately for admin review only (never shown publicly). OCR reads printed text only and does not perform NADRA verification.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: semantic.textMuted,
+                                  fontSize: 11.5,
                                 ),
                               ),
-                              if (scanner.isAvailable)
-                                TextButton.icon(
-                                  onPressed: _isScanning
-                                      ? null
-                                      : _runOcrOnCurrentImage,
-                                  icon: const Icon(
-                                    Icons.refresh_rounded,
-                                    size: 16,
-                                  ),
-                                  label: const Text('Re-scan'),
-                                ),
-                              TextButton.icon(
-                                onPressed:
-                                    workerProvider.isSubmittingVerification
-                                        ? null
-                                        : () => setState(() {
-                                              _pickedImageBytes = null;
-                                              _pickedFileName = null;
-                                              _pickedFilePath = null;
-                                              _scanResult = null;
-                                            }),
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  size: 18,
-                                ),
-                                label: const Text('Remove'),
-                              ),
-                            ],
-                          ),
-                        ] else ...[
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              vertical: AppSpacing.md,
-                              horizontal: AppSpacing.md,
                             ),
-                            decoration: BoxDecoration(
-                              color: semantic.tealSurface,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: colors.primary.withValues(alpha: 0.25),
-                              ),
-                            ),
-                            child: Column(
-                              children: [
-                                Icon(
-                                  Icons.add_photo_alternate_outlined,
-                                  size: 30,
-                                  color: semantic.textSecondary,
-                                ),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(
-                                  'Or attach a CNIC photo manually',
-                                  style: theme.textTheme.labelMedium,
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Wrap(
-                                  spacing: AppSpacing.xs,
-                                  runSpacing: AppSpacing.xs,
-                                  alignment: WrapAlignment.center,
-                                  children: [
-                                    AppButton(
-                                      label: 'Gallery',
-                                      icon: Icons.photo_library_outlined,
-                                      variant: AppButtonVariant.outline,
-                                      size: AppButtonSize.medium,
-                                      fullWidth: false,
-                                      onPressed: workerProvider
-                                              .isSubmittingVerification
-                                          ? null
-                                          : () => _pickAndOptionallyScan(
-                                                ImageSource.gallery,
-                                                autoScan: scanner.isAvailable,
-                                              ),
-                                    ),
-                                    if (!kIsWeb)
-                                      AppButton(
-                                        label: 'Camera',
-                                        icon: Icons.camera_alt_outlined,
-                                        variant: AppButtonVariant.outline,
-                                        size: AppButtonSize.medium,
-                                        fullWidth: false,
-                                        onPressed: workerProvider
-                                                .isSubmittingVerification
-                                            ? null
-                                            : () => _pickAndOptionallyScan(
-                                                  ImageSource.camera,
-                                                  autoScan: scanner.isAvailable,
-                                                ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
+
                         if (_scanResult != null) ...[
                           const SizedBox(height: AppSpacing.md),
                           _buildOcrConfidenceCard(context, _scanResult!),
@@ -482,24 +534,26 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  // Editable Extracted Identity & Skills Card
+
+                  // 2. Review & Edit All Extracted CNIC Fields + Trade Skills
                   AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Identity & Skills',
+                          'Review & Edit CNIC Information',
                           style: theme.textTheme.titleMedium,
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Values scanned from your CNIC can be edited freely below.',
+                          'Verify every field extracted by OCR and correct any errors before submitting.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: semantic.textMuted,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.md),
                         AppTextField(
+                          key: const ValueKey('cnic_field_name'),
                           label: 'Full Name (as on CNIC)',
                           hint: 'e.g. Imran Ali Khan',
                           controller: _nameController,
@@ -513,8 +567,19 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                             return null;
                           },
                         ),
-                        const SizedBox(height: AppSpacing.md),
+                        const SizedBox(height: AppSpacing.sm + 4),
                         AppTextField(
+                          key: const ValueKey('cnic_field_father'),
+                          label: 'Father / Husband Name',
+                          hint: 'e.g. Muhammad Tariq',
+                          controller: _fatherNameController,
+                          prefixIcon: Icons.family_restroom_outlined,
+                          textInputAction: TextInputAction.next,
+                          enabled: !workerProvider.isSubmittingVerification,
+                        ),
+                        const SizedBox(height: AppSpacing.sm + 4),
+                        AppTextField(
+                          key: const ValueKey('cnic_field_number'),
                           label: 'CNIC Number (5-7-1 format)',
                           hint: 'e.g. 61101-1234567-1',
                           controller: _cnicController,
@@ -534,8 +599,47 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                             return null;
                           },
                         ),
+                        const SizedBox(height: AppSpacing.sm + 4),
+                        AppTextField(
+                          key: const ValueKey('cnic_field_dob'),
+                          label: 'Date of Birth',
+                          hint: 'DD/MM/YYYY',
+                          controller: _dobController,
+                          prefixIcon: Icons.cake_outlined,
+                          textInputAction: TextInputAction.next,
+                          enabled: !workerProvider.isSubmittingVerification,
+                        ),
+                        const SizedBox(height: AppSpacing.sm + 4),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AppTextField(
+                                key: const ValueKey('cnic_field_issue'),
+                                label: 'Issue Date',
+                                hint: 'DD/MM/YYYY',
+                                controller: _issueDateController,
+                                textInputAction: TextInputAction.next,
+                                enabled:
+                                    !workerProvider.isSubmittingVerification,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: AppTextField(
+                                key: const ValueKey('cnic_field_expiry'),
+                                label: 'Expiry Date',
+                                hint: 'DD/MM/YYYY',
+                                controller: _expiryDateController,
+                                textInputAction: TextInputAction.next,
+                                enabled:
+                                    !workerProvider.isSubmittingVerification,
+                              ),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: AppSpacing.md),
                         AppTextField(
+                          key: const ValueKey('cnic_field_skills'),
                           label: 'Skills, Experience & Certifications',
                           hint:
                               'Describe your trade experience, workshop/area, or certificates (e.g. NAVTTC)',
@@ -554,12 +658,11 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AppButton(
+                    key: const ValueKey('cnic_submit_btn'),
                     label: 'Submit Verification Request',
                     icon: Icons.verified_user_rounded,
                     isLoading: workerProvider.isSubmittingVerification,
-                    onPressed: workerProvider.isSubmittingVerification
-                        ? null
-                        : _submit,
+                    onPressed: busy ? null : _submit,
                   ),
                 ],
               ),
@@ -593,6 +696,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
     final percent = ((result.confidence ?? 0) * 100).round();
 
     return Container(
+      key: const ValueKey('cnic_ocr_summary_card'),
       padding: const EdgeInsets.all(AppSpacing.sm + 2),
       decoration: BoxDecoration(
         color: surface,
@@ -608,7 +712,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
-                  '${level.label} ($percent%)',
+                  '${level.label} ($percent%)${result.ocrEngine != null ? ' · ${result.ocrEngine}' : ''}',
                   style: theme.textTheme.labelLarge?.copyWith(color: accent),
                 ),
               ),
@@ -637,16 +741,40 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
             runSpacing: 6,
             children: [
               _OcrFieldChip(
+                label: result.hasName
+                    ? 'Name: ${result.fullName}'
+                    : 'Name not read',
+                detected: result.hasName,
+              ),
+              _OcrFieldChip(
+                label: result.hasFatherOrHusbandName
+                    ? 'Father/Husband: ${result.fatherOrHusbandName}'
+                    : 'Father/Husband not read',
+                detected: result.hasFatherOrHusbandName,
+              ),
+              _OcrFieldChip(
                 label: result.hasCnic
                     ? 'CNIC: ${result.cnicNumber}'
                     : 'CNIC not matched',
                 detected: result.hasCnic,
               ),
               _OcrFieldChip(
-                label: result.hasName
-                    ? 'Name: ${result.fullName}'
-                    : 'Name not matched',
-                detected: result.hasName,
+                label: result.hasDateOfBirth
+                    ? 'DOB: ${result.dateOfBirth}'
+                    : 'DOB not read',
+                detected: result.hasDateOfBirth,
+              ),
+              _OcrFieldChip(
+                label: result.hasIssueDate
+                    ? 'Issue: ${result.issueDate}'
+                    : 'Issue not read',
+                detected: result.hasIssueDate,
+              ),
+              _OcrFieldChip(
+                label: result.hasExpiryDate
+                    ? 'Expiry: ${result.expiryDate}'
+                    : 'Expiry not read',
+                detected: result.hasExpiryDate,
               ),
             ],
           ),
@@ -674,6 +802,130 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
   }
 }
 
+class _CnicSideBox extends StatelessWidget {
+  const _CnicSideBox({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.bytes,
+    required this.fileName,
+    required this.busy,
+    required this.onCamera,
+    required this.onGallery,
+    required this.onReplace,
+    required this.onRemove,
+  });
+
+  final String title;
+  final String subtitle;
+  final Uint8List? bytes;
+  final String? fileName;
+  final bool busy;
+  final VoidCallback onCamera;
+  final VoidCallback onGallery;
+  final VoidCallback onReplace;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final semantic = context.semanticColors;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.sm + 4),
+      decoration: BoxDecoration(
+        color: semantic.tealSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: semantic.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (bytes != null) ...[
+            ClipRRect(
+              borderRadius: AppSpacing.borderRadiusMd,
+              child: Image.memory(
+                bytes!,
+                height: 150,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  height: 100,
+                  color: semantic.surfaceElevated,
+                  alignment: Alignment.center,
+                  child: const Text('Image selected'),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${fileName ?? 'cnic.jpg'} · ${(bytes!.lengthInBytes / 1024).round()} KB',
+                    style: theme.textTheme.bodySmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: busy ? null : onReplace,
+                  icon: const Icon(Icons.replay_rounded, size: 16),
+                  label: const Text('Retake'),
+                ),
+                TextButton.icon(
+                  onPressed: busy ? null : onRemove,
+                  icon: const Icon(Icons.delete_outline, size: 16),
+                  label: const Text('Remove'),
+                ),
+              ],
+            ),
+          ] else ...[
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                if (!kIsWeb)
+                  AppButton(
+                    label: 'Camera',
+                    icon: Icons.camera_alt_outlined,
+                    variant: AppButtonVariant.primary,
+                    size: AppButtonSize.medium,
+                    fullWidth: false,
+                    onPressed: busy ? null : onCamera,
+                  ),
+                AppButton(
+                  label: 'Gallery',
+                  icon: Icons.photo_library_outlined,
+                  variant: AppButtonVariant.outline,
+                  size: AppButtonSize.medium,
+                  fullWidth: false,
+                  onPressed: busy ? null : onGallery,
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _OcrFieldChip extends StatelessWidget {
   const _OcrFieldChip({
     required this.label,
@@ -692,7 +944,9 @@ class _OcrFieldChip extends StatelessWidget {
         color: semantic.surfaceElevated,
         borderRadius: AppSpacing.borderRadiusPill,
         border: Border.all(
-          color: detected ? semantic.success.withValues(alpha: 0.45) : semantic.border,
+          color: detected
+              ? semantic.success.withValues(alpha: 0.45)
+              : semantic.border,
         ),
       ),
       child: Row(

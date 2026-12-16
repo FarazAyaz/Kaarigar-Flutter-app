@@ -19,6 +19,7 @@ import '../../features/customer/screens/customer_shell_screen.dart';
 import '../../features/customer/screens/worker_detail_screen.dart';
 import '../../features/design_gallery/screens/design_gallery_screen.dart';
 import '../../features/feedback/screens/my_complaints_screen.dart';
+import '../../features/voice_agent/screens/marketplace_assistant_screen.dart';
 import '../../features/worker/screens/verification_form_screen.dart';
 import '../../features/worker/screens/worker_active_job_screen.dart';
 import '../../features/worker/screens/worker_job_done_screen.dart';
@@ -208,6 +209,13 @@ class AppRouter {
       );
     }
 
+    if (path == AppRoutes.customerAssistant) {
+      return _fadeSlideRoute(
+        settings,
+        const MarketplaceAssistantScreen(isWorkerMode: false),
+      );
+    }
+
     if (path == AppRoutes.customerBookingConfirmed) {
       return _fadeSlideRoute(
         settings,
@@ -288,6 +296,12 @@ class AppRouter {
     }
     if (path == AppRoutes.workerVerification) {
       return _fadeSlideRoute(settings, const VerificationFormScreen());
+    }
+    if (path == AppRoutes.workerAssistant) {
+      return _fadeSlideRoute(
+        settings,
+        const MarketplaceAssistantScreen(isWorkerMode: true),
+      );
     }
     if (path == AppRoutes.workerJobDone) {
       return _fadeSlideRoute(

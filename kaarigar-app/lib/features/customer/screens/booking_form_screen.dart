@@ -40,6 +40,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   String? _dateError;
   bool _prefilledFromVoice = false;
   AiDiagnosisModel? _diagnosis;
+  FairPriceEstimateModel? _priceEstimate;
 
   static final _dateFormat = DateFormat('EEE, dd MMM yyyy');
   static final _rateFormat = NumberFormat('#,##0', 'en_US');
@@ -75,7 +76,8 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
     }
 
     try {
-      final diag = context.read<CustomerProvider>().activeDiagnosis;
+      final cp = context.read<CustomerProvider>();
+      final diag = cp.activeDiagnosis;
       if (diag != null) {
         _diagnosis = diag;
         _urgency = diag.urgencySuggestion;
@@ -83,6 +85,10 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
           _descriptionController.text =
               '${diag.issueTitle}. ${diag.explanation}'.trim();
         }
+      }
+      final est = cp.activePriceEstimate;
+      if (est != null && est.canEstimate && est.minPrice != null && est.maxPrice != null) {
+        _priceEstimate = est;
       }
     } catch (_) {}
 
@@ -312,6 +318,53 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: colors.primary,
                                     fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (_priceEstimate != null &&
+                      (worker == null ||
+                          worker.category == _priceEstimate!.category)) ...[
+                    Container(
+                      key: const ValueKey('booking_price_estimate_ref'),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: semantic.infoSurface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: semantic.info.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.payments_outlined,
+                            size: 18,
+                            color: semantic.info,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Preliminary Estimate: ${_priceEstimate!.expectedRangeLabel ?? 'PKR ${_rateFormat.format(_priceEstimate!.minPrice)} – ${_rateFormat.format(_priceEstimate!.maxPrice)}'}',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Reference only — not a confirmed worker quote. Final price is agreed directly with the technician after inspection.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: semantic.textSecondary,
                                   ),
                                 ),
                               ],

@@ -17,14 +17,82 @@ enum VerificationStatusType {
   }
 }
 
+class CnicExtractedFields {
+  const CnicExtractedFields({
+    this.fullName,
+    this.fatherOrHusbandName,
+    this.cnicNumber,
+    this.dateOfBirth,
+    this.issueDate,
+    this.expiryDate,
+    this.ocrEngine,
+    this.confidence,
+  });
+
+  final String? fullName;
+  final String? fatherOrHusbandName;
+  final String? cnicNumber;
+  final String? dateOfBirth;
+  final String? issueDate;
+  final String? expiryDate;
+  final String? ocrEngine;
+  final double? confidence;
+
+  bool get hasAnyField =>
+      (fullName?.isNotEmpty ?? false) ||
+      (fatherOrHusbandName?.isNotEmpty ?? false) ||
+      (cnicNumber?.isNotEmpty ?? false) ||
+      (dateOfBirth?.isNotEmpty ?? false) ||
+      (issueDate?.isNotEmpty ?? false) ||
+      (expiryDate?.isNotEmpty ?? false);
+
+  factory CnicExtractedFields.fromJson(Map<String, dynamic> json) {
+    String? clean(dynamic v) {
+      final s = v?.toString().trim();
+      return (s != null && s.isNotEmpty) ? s : null;
+    }
+
+    return CnicExtractedFields(
+      fullName: clean(json['fullName']),
+      fatherOrHusbandName: clean(json['fatherOrHusbandName']),
+      cnicNumber: clean(json['cnicNumber']),
+      dateOfBirth: clean(json['dateOfBirth']),
+      issueDate: clean(json['issueDate']),
+      expiryDate: clean(json['expiryDate']),
+      ocrEngine: clean(json['ocrEngine']),
+      confidence: (json['confidence'] as num?)?.toDouble(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    String? nonEmpty(String? v) {
+      final t = v?.trim();
+      return (t != null && t.isNotEmpty) ? t : null;
+    }
+
+    return {
+      'fullName': nonEmpty(fullName),
+      'fatherOrHusbandName': nonEmpty(fatherOrHusbandName),
+      'cnicNumber': nonEmpty(cnicNumber),
+      'dateOfBirth': nonEmpty(dateOfBirth),
+      'issueDate': nonEmpty(issueDate),
+      'expiryDate': nonEmpty(expiryDate),
+      'ocrEngine': nonEmpty(ocrEngine),
+      'confidence': confidence,
+    };
+  }
+}
+
 class VerificationRequestModel {
   const VerificationRequestModel({
     required this.id,
     required this.workerId,
     required this.identityDetails,
     this.extractedText,
+    this.extractedFields,
     required this.skillDetails,
     this.documentUrl,
+    this.backDocumentUrl,
     required this.status,
     this.adminRemark,
     required this.createdAt,
@@ -34,8 +102,10 @@ class VerificationRequestModel {
   final String workerId;
   final String identityDetails;
   final String? extractedText;
+  final CnicExtractedFields? extractedFields;
   final String skillDetails;
   final String? documentUrl;
+  final String? backDocumentUrl;
   final VerificationStatusType status;
   final String? adminRemark;
   final DateTime createdAt;
@@ -46,8 +116,14 @@ class VerificationRequestModel {
       workerId: json['workerId']?.toString() ?? '',
       identityDetails: json['identityDetails']?.toString() ?? '',
       extractedText: json['extractedText']?.toString(),
+      extractedFields: json['extractedFields'] is Map<String, dynamic>
+          ? CnicExtractedFields.fromJson(
+              json['extractedFields'] as Map<String, dynamic>,
+            )
+          : null,
       skillDetails: json['skillDetails']?.toString() ?? '',
       documentUrl: json['documentUrl']?.toString(),
+      backDocumentUrl: json['backDocumentUrl']?.toString(),
       status: VerificationStatusType.fromApi(json['status']?.toString()),
       adminRemark: json['adminRemark']?.toString(),
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??

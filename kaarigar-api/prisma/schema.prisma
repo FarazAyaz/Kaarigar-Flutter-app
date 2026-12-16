@@ -121,7 +121,9 @@ model WorkerProfile {
   category          Category
   skills            String[]
   rate              Int
+  city              String    @default("Islamabad")
   area              String
+  workingHours      String    @default("") @map("working_hours")
   bio               String    @default("")
   isVerified        Boolean   @default(false) @map("is_verified")
   isAvailable       Boolean   @default(false) @map("is_available")
@@ -157,8 +159,10 @@ model VerificationRequest {
   workerId        String             @map("worker_id")
   identityDetails String             @map("identity_details")
   extractedText   String?            @map("extracted_text")
+  extractedFields Json?              @map("extracted_fields")
   skillDetails    String             @map("skill_details")
   documentUrl     String?            @map("document_url")
+  backDocumentUrl String?            @map("back_document_url")
   status          VerificationStatus @default(pending)
   adminRemark     String?            @map("admin_remark")
   createdAt       DateTime           @default(now()) @map("created_at")

@@ -19,6 +19,7 @@ import '../../bookings/widgets/booking_card.dart';
 import '../../feedback/providers/feedback_provider.dart';
 import '../../voice_agent/models/voice_intent_model.dart';
 import '../../voice_agent/providers/voice_agent_provider.dart';
+import '../../voice_agent/widgets/voice_assistant_sheet.dart';
 import '../providers/worker_provider.dart';
 import '../widgets/incoming_call_alert_sheet.dart';
 import '../widgets/unverified_notice_banner.dart';
@@ -284,6 +285,68 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
     }
   }
 
+  Future<void> _openWorkerVoiceAssistant() async {
+    HapticFeedback.lightImpact();
+    final voiceProvider = context.read<VoiceAgentProvider>();
+    final localeProvider = context.read<LocaleProvider>();
+    await voiceProvider.resetSession();
+    voiceProvider.setLocale(
+      localeProvider.isUrdu ? VoiceLocale.urdu : VoiceLocale.english,
+    );
+    if (!mounted) return;
+
+    final outcome = await showAppBottomSheet<VoiceAssistantOutcome>(
+      context,
+      title: localeProvider.t('Kaarigar Worker Assistant', 'کاریگر وائس اسسٹنٹ'),
+      subtitle: localeProvider.t(
+        'Ask about bookings, schedule, availability, or how to finish jobs',
+        'آنے والے کام، شیڈول، دستیابی یا کام مکمل کرنے کے بارے میں پوچھیں',
+      ),
+      child: const VoiceAssistantSheetContent(isWorkerMode: true),
+    );
+
+    await _applyWorkerAssistantOutcome(outcome, localeProvider);
+  }
+
+  Future<void> _openWorkerMarketplaceAssistant() async {
+    HapticFeedback.lightImpact();
+    final localeProvider = context.read<LocaleProvider>();
+    final outcome = await Navigator.of(context).pushNamed(
+      AppRoutes.workerAssistant,
+    );
+    if (outcome is VoiceAssistantOutcome) {
+      await _applyWorkerAssistantOutcome(outcome, localeProvider);
+    }
+  }
+
+  Future<void> _applyWorkerAssistantOutcome(
+    VoiceAssistantOutcome? outcome,
+    LocaleProvider localeProvider,
+  ) async {
+    if (outcome == null || !mounted) return;
+
+    if (outcome.action == VoiceAssistantActionType.availabilityUpdated) {
+      await context.read<WorkerProvider>().loadWorkspace(force: true);
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        message: localeProvider.t(
+          'Your availability status has been updated.',
+          'آپ کی دستیابی تبدیل کر دی گئی ہے۔',
+        ),
+        type: AppSnackBarType.success,
+      );
+    } else if (outcome.action == VoiceAssistantActionType.openWorkerJobs) {
+      await context.read<BookingProvider>().loadIncomingBookings();
+      if (!mounted) return;
+      setState(() => _currentIndex = 1);
+    } else if (outcome.action == VoiceAssistantActionType.openWorkerProfile) {
+      await context.read<WorkerProvider>().loadWorkspace(force: true);
+      if (!mounted) return;
+      setState(() => _currentIndex = 3);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
@@ -338,6 +401,16 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
         ],
       ),
       body: _buildBody(context, workerProvider, bookingProvider, localeProvider),
+      floatingActionButton: _currentIndex == 0
+          ? FloatingActionButton.extended(
+              heroTag: 'worker_voice_fab',
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Colors.white,
+              onPressed: _openWorkerVoiceAssistant,
+              icon: const Icon(Icons.mic_rounded),
+              label: Text(localeProvider.t('Voice Help', 'آواز سے مدد')),
+            )
+          : null,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: semantic.border, width: 1)),
@@ -732,6 +805,62 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
             ),
           ),
         ],
+        const SizedBox(height: AppSpacing.md),
+
+        // AI Worker Assistant (Text + Voice Chat) Card
+        AppCard(
+          key: const ValueKey('worker_open_assistant_btn'),
+          borderRadius: 18,
+          onTap: _openWorkerMarketplaceAssistant,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 12,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: semantic.tealSurface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.forum_outlined,
+                  color: colors.primary,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      loc.t(
+                        'AI Worker Assistant (Chat & Voice)',
+                        'کاریگر AI اسسٹنٹ (چیٹ اور آواز)',
+                      ),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      loc.t(
+                        'Ask about your bookings, availability, or CNIC verification',
+                        'اپنے کام، دستیابی یا شناختی تصدیق کے بارے میں پوچھیں',
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: semantic.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: colors.primary),
+            ],
+          ),
+        ),
         const SizedBox(height: AppSpacing.md),
 
         // 2x2 Metrics Dashboard Grid matching Worker Dashboard reference
@@ -1135,12 +1264,27 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${profile.category.label} · ${profile.area}',
+                            '${profile.category.label} · ${profile.area}, ${profile.city}',
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: colors.primary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                          if (profile.experienceYears > 0 ||
+                              profile.workingHours.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              [
+                                if (profile.experienceYears > 0)
+                                  '${profile.experienceYears} yrs exp',
+                                if (profile.workingHours.isNotEmpty)
+                                  profile.workingHours,
+                              ].join(' · '),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: semantic.textSecondary,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 2),
                           Text(
                             user?.phone ?? '',

@@ -8,7 +8,9 @@ class WorkerProfileModel {
     required this.category,
     required this.skills,
     required this.rate,
+    this.city = 'Islamabad',
     required this.area,
+    this.workingHours = '',
     required this.bio,
     required this.isVerified,
     this.isAvailable = false,
@@ -29,7 +31,9 @@ class WorkerProfileModel {
   final ServiceCategory category;
   final List<String> skills;
   final int rate;
+  final String city;
   final String area;
+  final String workingHours;
   final String bio;
   final bool isVerified;
   final bool isAvailable;
@@ -48,6 +52,8 @@ class WorkerProfileModel {
     bool? isAvailable,
     String? profilePhotoUrl,
     List<String>? workPhotoUrls,
+    String? city,
+    String? workingHours,
   }) {
     return WorkerProfileModel(
       id: id,
@@ -55,7 +61,9 @@ class WorkerProfileModel {
       category: category,
       skills: skills,
       rate: rate,
+      city: city ?? this.city,
       area: area,
+      workingHours: workingHours ?? this.workingHours,
       bio: bio,
       isVerified: isVerified,
       isAvailable: isAvailable ?? this.isAvailable,
@@ -84,7 +92,11 @@ class WorkerProfileModel {
           ? rawSkills.map((e) => e.toString()).toList()
           : const [],
       rate: (json['rate'] as num?)?.toInt() ?? 0,
+      city: (json['city']?.toString().trim().isNotEmpty ?? false)
+          ? json['city'].toString().trim()
+          : 'Islamabad',
       area: json['area']?.toString() ?? '',
+      workingHours: json['workingHours']?.toString() ?? '',
       bio: json['bio']?.toString() ?? '',
       isVerified: json['isVerified'] == true,
       isAvailable: json['isAvailable'] == true,
@@ -108,7 +120,9 @@ class WorkerProfileModel {
       'category': category.apiValue,
       'skills': skills,
       'rate': rate,
+      'city': city,
       'area': area,
+      'workingHours': workingHours,
       'bio': bio,
       'experienceYears': experienceYears,
     };
@@ -127,44 +141,136 @@ class WorkerProfileModel {
   }
 }
 
-class ExtractedVoiceProfile {
-  const ExtractedVoiceProfile({
-    this.name,
-    required this.category,
-    required this.experienceYears,
-    required this.area,
-    required this.rate,
-    required this.skills,
-    required this.bioEn,
-    required this.bioUr,
-    required this.source,
+class VoiceProfileFollowUp {
+  const VoiceProfileFollowUp({
+    required this.field,
+    required this.questionEn,
+    required this.questionUr,
   });
 
-  final String? name;
-  final ServiceCategory category;
-  final int experienceYears;
-  final String area;
+  final String field;
+  final String questionEn;
+  final String questionUr;
+
+  String text(bool isUrdu) => isUrdu ? questionUr : questionEn;
+
+  factory VoiceProfileFollowUp.fromJson(Map<String, dynamic> json) {
+    return VoiceProfileFollowUp(
+      field: json['field']?.toString() ?? '',
+      questionEn: json['questionEn']?.toString() ?? '',
+      questionUr: json['questionUr']?.toString() ?? '',
+    );
+  }
+}
+
+class ExtractedVoiceProfile {
+  const ExtractedVoiceProfile({
+    this.fullName,
+    this.category,
+    this.experienceYears,
+    this.city,
+    this.area,
+    this.workingHours,
+    required this.rate,
+    required this.skills,
+    this.suggestedSkills = const [],
+    required this.bioEn,
+    required this.bioUr,
+    this.transcript = '',
+    this.missingFields = const [],
+    this.followUpQuestions = const [],
+    this.followUpQuestionEn,
+    this.followUpQuestionUr,
+    this.isComplete = false,
+    required this.source,
+    this.usedFallback = true,
+    this.fallbackNoticeEn,
+    this.fallbackNoticeUr,
+    this.audioTranscribed = true,
+  });
+
+  final String? fullName;
+  final ServiceCategory? category;
+  final int? experienceYears;
+  final String? city;
+  final String? area;
+  final String? workingHours;
   final int rate;
   final List<String> skills;
+  final List<String> suggestedSkills;
   final String bioEn;
   final String bioUr;
+  final String transcript;
+  final List<String> missingFields;
+  final List<VoiceProfileFollowUp> followUpQuestions;
+  final String? followUpQuestionEn;
+  final String? followUpQuestionUr;
+  final bool isComplete;
   final String source;
+  final bool usedFallback;
+  final String? fallbackNoticeEn;
+  final String? fallbackNoticeUr;
+  final bool audioTranscribed;
+
+  String? get name => fullName;
+
+  String? nextFollowUp(bool isUrdu) =>
+      isUrdu ? (followUpQuestionUr ?? followUpQuestionEn) : followUpQuestionEn;
+
+  String? fallbackNotice(bool isUrdu) =>
+      isUrdu ? (fallbackNoticeUr ?? fallbackNoticeEn) : fallbackNoticeEn;
 
   factory ExtractedVoiceProfile.fromJson(Map<String, dynamic> json) {
     final rawSkills = json['skills'];
+    final rawSuggested = json['suggestedSkills'];
+    final rawMissing = json['missingFields'];
+    final rawFollowUps = json['followUpQuestions'];
+
+    String? cleanStr(dynamic v) {
+      final s = v?.toString().trim();
+      return (s != null && s.isNotEmpty) ? s : null;
+    }
+
     return ExtractedVoiceProfile(
-      name: json['name'] as String?,
-      category: ServiceCategory.fromApi(json['category']?.toString()) ??
-          ServiceCategory.electrician,
-      experienceYears: (json['experienceYears'] as num?)?.toInt() ?? 3,
-      area: json['area']?.toString() ?? 'G-10',
+      fullName: cleanStr(json['fullName']) ?? cleanStr(json['name']),
+      category: ServiceCategory.fromApi(json['category']?.toString()),
+      experienceYears: (json['experienceYears'] as num?)?.toInt(),
+      city: cleanStr(json['city']),
+      area: cleanStr(json['area']),
+      workingHours: cleanStr(json['workingHours']),
       rate: (json['rate'] as num?)?.toInt() ?? 1000,
       skills: rawSkills is List
-          ? rawSkills.map((e) => e.toString()).toList()
-          : const ['General Repair'],
+          ? rawSkills
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList()
+          : const [],
+      suggestedSkills: rawSuggested is List
+          ? rawSuggested
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList()
+          : const [],
       bioEn: json['bioEn']?.toString() ?? '',
       bioUr: json['bioUr']?.toString() ?? '',
+      transcript: json['transcript']?.toString() ?? '',
+      missingFields: rawMissing is List
+          ? rawMissing.map((e) => e.toString()).toList()
+          : const [],
+      followUpQuestions: rawFollowUps is List
+          ? rawFollowUps
+              .whereType<Map<String, dynamic>>()
+              .map(VoiceProfileFollowUp.fromJson)
+              .toList()
+          : const [],
+      followUpQuestionEn: cleanStr(json['followUpQuestionEn']),
+      followUpQuestionUr: cleanStr(json['followUpQuestionUr']),
+      isComplete: json['isComplete'] == true,
       source: json['source']?.toString() ?? 'fallback',
+      usedFallback: json['usedFallback'] ?? (json['source'] != 'ai'),
+      fallbackNoticeEn: cleanStr(json['fallbackNoticeEn']),
+      fallbackNoticeUr: cleanStr(json['fallbackNoticeUr']),
+      audioTranscribed: json['audioTranscribed'] != false,
     );
   }
 }

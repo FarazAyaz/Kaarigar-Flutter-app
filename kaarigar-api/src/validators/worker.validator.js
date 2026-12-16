@@ -10,6 +10,12 @@ const VALID_CATEGORIES = [
 ];
 
 const upsertWorkerProfileSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'Full name must be at least 2 characters')
+    .max(80, 'Full name must be at most 80 characters')
+    .optional(),
   category: z.enum(VALID_CATEGORIES, {
     error:
       'Category must be electrician, plumber, ac, carpenter, mechanic, or painter.',
@@ -38,11 +44,22 @@ const upsertWorkerProfileSchema = z.object({
     .int('Rate must be a whole number in PKR')
     .min(200, 'Minimum starting rate is Rs. 200')
     .max(100000, 'Maximum starting rate is Rs. 100,000'),
+  city: z
+    .string()
+    .trim()
+    .min(2, 'City must be at least 2 characters')
+    .max(60, 'City must be at most 60 characters')
+    .optional(),
   area: z
     .string({ error: 'Service area is required' })
     .trim()
     .min(2, 'Area must be at least 2 characters')
     .max(80, 'Area must be at most 80 characters'),
+  workingHours: z
+    .string()
+    .trim()
+    .max(120, 'Working hours must be at most 120 characters')
+    .optional(),
   bio: z
     .string()
     .trim()

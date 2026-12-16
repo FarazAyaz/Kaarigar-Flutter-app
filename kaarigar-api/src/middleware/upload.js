@@ -5,6 +5,10 @@ const multer = require('multer');
 const AppError = require('../utils/AppError');
 
 const UPLOADS_ROOT = path.resolve(__dirname, '../../uploads');
+// Private directory OUTSIDE public `/uploads` static serving for sensitive CNIC documents
+const PRIVATE_UPLOADS_ROOT = path.resolve(__dirname, '../../private_uploads');
+const PRIVATE_VERIFICATIONS_DIR = path.join(PRIVATE_UPLOADS_ROOT, 'verifications');
+const PRIVATE_CNIC_TMP_DIR = path.join(PRIVATE_UPLOADS_ROOT, 'cnic_tmp');
 const VERIFICATIONS_DIR = path.join(UPLOADS_ROOT, 'verifications');
 const VOICE_DIR = path.join(UPLOADS_ROOT, 'voice');
 const PHOTOS_DIR = path.join(UPLOADS_ROOT, 'photos');
@@ -12,6 +16,8 @@ const COMPLETIONS_DIR = path.join(UPLOADS_ROOT, 'completions');
 const WORKERS_DIR = path.join(UPLOADS_ROOT, 'workers');
 
 for (const dir of [
+  PRIVATE_VERIFICATIONS_DIR,
+  PRIVATE_CNIC_TMP_DIR,
   VERIFICATIONS_DIR,
   VOICE_DIR,
   PHOTOS_DIR,
@@ -91,12 +97,28 @@ function isAllowedAudioFile(file) {
 }
 
 const verificationUpload = multer({
-  storage: makeDiskStorage(VERIFICATIONS_DIR, 'id', '.jpg'),
+  storage: makeDiskStorage(PRIVATE_VERIFICATIONS_DIR, 'cnic', '.jpg'),
   fileFilter: (_req, file, cb) => {
-    if (!ALLOWED_DOC_MIMES.has((file.mimetype || '').toLowerCase())) {
+    if (!ALLOWED_IMAGE_MIMES.has((file.mimetype || '').toLowerCase())) {
       return cb(
         new AppError(
-          'Unsupported document format. Please upload a JPG, PNG, WebP, or PDF file.',
+          'Unsupported CNIC image format. Please upload a JPG, PNG, or WebP image (max 5 MB).',
+          400
+        )
+      );
+    }
+    return cb(null, true);
+  },
+  limits: { fileSize: PHOTO_MAX_BYTES },
+});
+
+const cnicScanUpload = multer({
+  storage: makeDiskStorage(PRIVATE_CNIC_TMP_DIR, 'scan', '.jpg'),
+  fileFilter: (_req, file, cb) => {
+    if (!ALLOWED_IMAGE_MIMES.has((file.mimetype || '').toLowerCase())) {
+      return cb(
+        new AppError(
+          'Unsupported CNIC image format. Please upload a JPG, PNG, or WebP image (max 5 MB).',
           400
         )
       );
@@ -200,11 +222,14 @@ const diagnosisUpload = multer({
 
 module.exports = {
   verificationUpload,
+  cnicScanUpload,
   voiceUpload,
   photoUpload,
   completionUpload,
   workerPhotoUpload,
   diagnosisUpload,
+  PRIVATE_VERIFICATIONS_DIR,
+  PRIVATE_CNIC_TMP_DIR,
   VERIFICATIONS_DIR,
   VOICE_DIR,
   PHOTOS_DIR,

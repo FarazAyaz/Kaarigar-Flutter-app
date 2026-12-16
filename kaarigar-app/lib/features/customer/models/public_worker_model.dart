@@ -167,6 +167,95 @@ class WorkerDetailModel {
   }
 }
 
+class DiagnosisSafetyAlert {
+  const DiagnosisSafetyAlert({
+    this.isDangerous = false,
+    this.level = 'none',
+    this.hazardType,
+    this.titleEn,
+    this.titleUr,
+    this.warningEn,
+    this.warningUr,
+    this.immediateStepsEn = const [],
+    this.immediateStepsUr = const [],
+    this.emergencyNumbers = const [],
+  });
+
+  final bool isDangerous;
+  final String level;
+  final String? hazardType;
+  final String? titleEn;
+  final String? titleUr;
+  final String? warningEn;
+  final String? warningUr;
+  final List<String> immediateStepsEn;
+  final List<String> immediateStepsUr;
+  final List<String> emergencyNumbers;
+
+  String localizedTitle(bool isUrdu) =>
+      isUrdu ? (titleUr ?? titleEn ?? '') : (titleEn ?? titleUr ?? '');
+
+  String localizedWarning(bool isUrdu) =>
+      isUrdu ? (warningUr ?? warningEn ?? '') : (warningEn ?? warningUr ?? '');
+
+  List<String> localizedSteps(bool isUrdu) => isUrdu
+      ? (immediateStepsUr.isNotEmpty ? immediateStepsUr : immediateStepsEn)
+      : (immediateStepsEn.isNotEmpty ? immediateStepsEn : immediateStepsUr);
+
+  factory DiagnosisSafetyAlert.fromJson(Map<String, dynamic> json) {
+    List<String> toList(dynamic raw) => raw is List
+        ? raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : const [];
+
+    return DiagnosisSafetyAlert(
+      isDangerous: json['isDangerous'] == true,
+      level: json['level']?.toString() ?? 'none',
+      hazardType: json['hazardType']?.toString(),
+      titleEn: json['titleEn']?.toString(),
+      titleUr: json['titleUr']?.toString(),
+      warningEn: json['warningEn']?.toString(),
+      warningUr: json['warningUr']?.toString(),
+      immediateStepsEn: toList(json['immediateStepsEn']),
+      immediateStepsUr: toList(json['immediateStepsUr']),
+      emergencyNumbers: toList(json['emergencyNumbers']),
+    );
+  }
+}
+
+class DiagnosisFollowUpQuestion {
+  const DiagnosisFollowUpQuestion({
+    required this.questionEn,
+    required this.questionUr,
+    this.quickAnswersEn = const [],
+    this.quickAnswersUr = const [],
+  });
+
+  final String questionEn;
+  final String questionUr;
+  final List<String> quickAnswersEn;
+  final List<String> quickAnswersUr;
+
+  String localizedQuestion(bool isUrdu) =>
+      isUrdu && questionUr.isNotEmpty ? questionUr : questionEn;
+
+  List<String> localizedQuickAnswers(bool isUrdu) => isUrdu
+      ? (quickAnswersUr.isNotEmpty ? quickAnswersUr : quickAnswersEn)
+      : (quickAnswersEn.isNotEmpty ? quickAnswersEn : quickAnswersUr);
+
+  factory DiagnosisFollowUpQuestion.fromJson(Map<String, dynamic> json) {
+    List<String> toList(dynamic raw) => raw is List
+        ? raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : const [];
+
+    return DiagnosisFollowUpQuestion(
+      questionEn: json['questionEn']?.toString() ?? '',
+      questionUr: json['questionUr']?.toString() ?? '',
+      quickAnswersEn: toList(json['quickAnswersEn']),
+      quickAnswersUr: toList(json['quickAnswersUr']),
+    );
+  }
+}
+
 class AiDiagnosisModel {
   const AiDiagnosisModel({
     required this.issueTitle,
@@ -180,6 +269,25 @@ class AiDiagnosisModel {
     required this.source,
     this.transcript,
     this.photoUrls = const [],
+    this.issueTitleEn = '',
+    this.issueTitleUr = '',
+    this.summaryEn = '',
+    this.summaryUr = '',
+    this.possibleCausesEn = const [],
+    this.possibleCausesUr = const [],
+    this.safeBasicChecksEn = const [],
+    this.safeBasicChecksUr = const [],
+    this.professionalTasksEn = const [],
+    this.professionalTasksUr = const [],
+    this.requiresProfessionalInspection = true,
+    this.needsFollowUp = false,
+    this.followUpQuestions = const [],
+    this.safetyAlert = const DiagnosisSafetyAlert(),
+    this.disclaimerEn = '',
+    this.disclaimerUr = '',
+    this.usedFallback = false,
+    this.fallbackNoticeEn,
+    this.fallbackNoticeUr,
   });
 
   final String issueTitle;
@@ -194,8 +302,124 @@ class AiDiagnosisModel {
   final String? transcript;
   final List<String> photoUrls;
 
+  // Rich AI Diagnosis fields
+  final String issueTitleEn;
+  final String issueTitleUr;
+  final String summaryEn;
+  final String summaryUr;
+  final List<String> possibleCausesEn;
+  final List<String> possibleCausesUr;
+  final List<String> safeBasicChecksEn;
+  final List<String> safeBasicChecksUr;
+  final List<String> professionalTasksEn;
+  final List<String> professionalTasksUr;
+  final bool requiresProfessionalInspection;
+  final bool needsFollowUp;
+  final List<DiagnosisFollowUpQuestion> followUpQuestions;
+  final DiagnosisSafetyAlert safetyAlert;
+  final String disclaimerEn;
+  final String disclaimerUr;
+  final bool usedFallback;
+  final String? fallbackNoticeEn;
+  final String? fallbackNoticeUr;
+
+  String localizedTitle(bool isUrdu) {
+    if (isUrdu && issueTitleUr.isNotEmpty) return issueTitleUr;
+    if (!isUrdu && issueTitleEn.isNotEmpty) return issueTitleEn;
+    return issueTitle;
+  }
+
+  String localizedSummary(bool isUrdu) {
+    if (isUrdu && summaryUr.isNotEmpty) return summaryUr;
+    if (!isUrdu && summaryEn.isNotEmpty) return summaryEn;
+    return explanation;
+  }
+
+  List<String> localizedCauses(bool isUrdu) => isUrdu
+      ? (possibleCausesUr.isNotEmpty ? possibleCausesUr : possibleCausesEn)
+      : (possibleCausesEn.isNotEmpty ? possibleCausesEn : possibleCausesUr);
+
+  List<String> localizedSafeChecks(bool isUrdu) => isUrdu
+      ? (safeBasicChecksUr.isNotEmpty ? safeBasicChecksUr : safeBasicChecksEn)
+      : (safeBasicChecksEn.isNotEmpty ? safeBasicChecksEn : safeBasicChecksUr);
+
+  List<String> localizedProTasks(bool isUrdu) => isUrdu
+      ? (professionalTasksUr.isNotEmpty
+          ? professionalTasksUr
+          : professionalTasksEn)
+      : (professionalTasksEn.isNotEmpty
+          ? professionalTasksEn
+          : professionalTasksUr);
+
+  String localizedDisclaimer(bool isUrdu) {
+    if (isUrdu && disclaimerUr.isNotEmpty) return disclaimerUr;
+    if (!isUrdu && disclaimerEn.isNotEmpty) return disclaimerEn;
+    return isUrdu
+        ? 'یہ صرف ابتدائی رہنمائی ہے، حتمی تشخیص نہیں۔ موقع پر مستند کاریگر سے معائنہ کروائیں۔'
+        : 'Preliminary guidance only — not a guaranteed diagnosis. An in-person inspection by a qualified Kaarigar professional is recommended.';
+  }
+
+  String? localizedFallbackNotice(bool isUrdu) {
+    if (!usedFallback) return null;
+    if (isUrdu && fallbackNoticeUr != null && fallbackNoticeUr!.isNotEmpty) {
+      return fallbackNoticeUr;
+    }
+    if (!isUrdu && fallbackNoticeEn != null && fallbackNoticeEn!.isNotEmpty) {
+      return fallbackNoticeEn;
+    }
+    return isUrdu
+        ? 'یہ رہنمائی رول بیسڈ سسٹم سے تیار کی گئی ہے (لائیو AI کلید سیٹ نہیں ہے)۔'
+        : 'Generated using Kaarigar rule-based fallback (no live AI API key configured).';
+  }
+
+  AiDiagnosisModel copyWith({
+    BookingUrgency? urgencySuggestion,
+    String? transcript,
+  }) {
+    return AiDiagnosisModel(
+      issueTitle: issueTitle,
+      explanation: explanation,
+      urduBrief: urduBrief,
+      confidence: confidence,
+      category: category,
+      urgencySuggestion: urgencySuggestion ?? this.urgencySuggestion,
+      priceMin: priceMin,
+      priceMax: priceMax,
+      source: source,
+      transcript: transcript ?? this.transcript,
+      photoUrls: photoUrls,
+      issueTitleEn: issueTitleEn,
+      issueTitleUr: issueTitleUr,
+      summaryEn: summaryEn,
+      summaryUr: summaryUr,
+      possibleCausesEn: possibleCausesEn,
+      possibleCausesUr: possibleCausesUr,
+      safeBasicChecksEn: safeBasicChecksEn,
+      safeBasicChecksUr: safeBasicChecksUr,
+      professionalTasksEn: professionalTasksEn,
+      professionalTasksUr: professionalTasksUr,
+      requiresProfessionalInspection: requiresProfessionalInspection,
+      needsFollowUp: needsFollowUp,
+      followUpQuestions: followUpQuestions,
+      safetyAlert: safetyAlert,
+      disclaimerEn: disclaimerEn,
+      disclaimerUr: disclaimerUr,
+      usedFallback: usedFallback,
+      fallbackNoticeEn: fallbackNoticeEn,
+      fallbackNoticeUr: fallbackNoticeUr,
+    );
+  }
+
   factory AiDiagnosisModel.fromJson(Map<String, dynamic> json) {
+    List<String> toList(dynamic raw) => raw is List
+        ? raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : const [];
+
     final rawPhotos = json['photoUrls'];
+    final rawFollowUps = json['followUpQuestions'];
+    final rawSafety = json['safetyAlert'];
+    final sourceStr = json['source']?.toString() ?? 'fallback';
+
     return AiDiagnosisModel(
       issueTitle: json['issueTitle']?.toString() ?? 'Home repair issue',
       explanation: json['explanation']?.toString() ?? '',
@@ -207,11 +431,38 @@ class AiDiagnosisModel {
           BookingUrgency.fromApi(json['urgencySuggestion']?.toString()),
       priceMin: (json['priceMin'] as num?)?.toInt() ?? 800,
       priceMax: (json['priceMax'] as num?)?.toInt() ?? 1500,
-      source: json['source']?.toString() ?? 'fallback',
+      source: sourceStr,
       transcript: json['transcript'] as String?,
       photoUrls: rawPhotos is List
           ? rawPhotos.map((e) => e.toString()).toList()
           : const [],
+      issueTitleEn: json['issueTitleEn']?.toString() ?? '',
+      issueTitleUr: json['issueTitleUr']?.toString() ?? '',
+      summaryEn: json['summaryEn']?.toString() ?? '',
+      summaryUr: json['summaryUr']?.toString() ?? '',
+      possibleCausesEn: toList(json['possibleCausesEn']),
+      possibleCausesUr: toList(json['possibleCausesUr']),
+      safeBasicChecksEn: toList(json['safeBasicChecksEn']),
+      safeBasicChecksUr: toList(json['safeBasicChecksUr']),
+      professionalTasksEn: toList(json['professionalTasksEn']),
+      professionalTasksUr: toList(json['professionalTasksUr']),
+      requiresProfessionalInspection:
+          json['requiresProfessionalInspection'] != false,
+      needsFollowUp: json['needsFollowUp'] == true,
+      followUpQuestions: rawFollowUps is List
+          ? rawFollowUps
+              .whereType<Map<String, dynamic>>()
+              .map(DiagnosisFollowUpQuestion.fromJson)
+              .toList()
+          : const [],
+      safetyAlert: rawSafety is Map<String, dynamic>
+          ? DiagnosisSafetyAlert.fromJson(rawSafety)
+          : const DiagnosisSafetyAlert(),
+      disclaimerEn: json['disclaimerEn']?.toString() ?? '',
+      disclaimerUr: json['disclaimerUr']?.toString() ?? '',
+      usedFallback: json['usedFallback'] == true || sourceStr == 'fallback',
+      fallbackNoticeEn: json['fallbackNoticeEn']?.toString(),
+      fallbackNoticeUr: json['fallbackNoticeUr']?.toString(),
     );
   }
 }
@@ -228,6 +479,229 @@ class WorkerListResult {
   final int page;
   final int total;
   final bool hasMore;
+}
+
+class PriceCostRange {
+  const PriceCostRange({
+    required this.min,
+    required this.max,
+    this.noteEn = '',
+    this.noteUr = '',
+  });
+
+  final int min;
+  final int max;
+  final String noteEn;
+  final String noteUr;
+
+  String localizedNote(bool isUrdu) =>
+      isUrdu && noteUr.isNotEmpty ? noteUr : noteEn;
+
+  factory PriceCostRange.fromJson(Map<String, dynamic> json) {
+    return PriceCostRange(
+      min: (json['min'] as num?)?.toInt() ?? 0,
+      max: (json['max'] as num?)?.toInt() ?? 0,
+      noteEn: json['noteEn']?.toString() ?? '',
+      noteUr: json['noteUr']?.toString() ?? '',
+    );
+  }
+}
+
+class PriceFollowUpQuestion {
+  const PriceFollowUpQuestion({
+    required this.field,
+    required this.questionEn,
+    required this.questionUr,
+    this.quickAnswersEn = const [],
+    this.quickAnswersUr = const [],
+  });
+
+  final String field;
+  final String questionEn;
+  final String questionUr;
+  final List<String> quickAnswersEn;
+  final List<String> quickAnswersUr;
+
+  String localizedQuestion(bool isUrdu) =>
+      isUrdu && questionUr.isNotEmpty ? questionUr : questionEn;
+
+  List<String> localizedQuickAnswers(bool isUrdu) => isUrdu
+      ? (quickAnswersUr.isNotEmpty ? quickAnswersUr : quickAnswersEn)
+      : (quickAnswersEn.isNotEmpty ? quickAnswersEn : quickAnswersUr);
+
+  factory PriceFollowUpQuestion.fromJson(Map<String, dynamic> json) {
+    List<String> toList(dynamic raw) => raw is List
+        ? raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : const [];
+
+    return PriceFollowUpQuestion(
+      field: json['field']?.toString() ?? 'details',
+      questionEn: json['questionEn']?.toString() ?? '',
+      questionUr: json['questionUr']?.toString() ?? '',
+      quickAnswersEn: toList(json['quickAnswersEn']),
+      quickAnswersUr: toList(json['quickAnswersUr']),
+    );
+  }
+}
+
+class PriceDataSummary {
+  const PriceDataSummary({
+    this.dataSource = 'configurable_baseline',
+    this.workerRateCount = 0,
+    this.areaWorkerCount = 0,
+    this.completedBookingCount = 0,
+    this.usesConfigurableBaseline = true,
+  });
+
+  final String dataSource;
+  final int workerRateCount;
+  final int areaWorkerCount;
+  final int completedBookingCount;
+  final bool usesConfigurableBaseline;
+
+  factory PriceDataSummary.fromJson(Map<String, dynamic> json) {
+    return PriceDataSummary(
+      dataSource: json['dataSource']?.toString() ?? 'configurable_baseline',
+      workerRateCount: (json['workerRateCount'] as num?)?.toInt() ?? 0,
+      areaWorkerCount: (json['areaWorkerCount'] as num?)?.toInt() ?? 0,
+      completedBookingCount:
+          (json['completedBookingCount'] as num?)?.toInt() ?? 0,
+      usesConfigurableBaseline: json['usesConfigurableBaseline'] == true,
+    );
+  }
+}
+
+class FairPriceEstimateModel {
+  const FairPriceEstimateModel({
+    required this.canEstimate,
+    required this.currency,
+    required this.category,
+    this.city,
+    this.area,
+    this.complexity,
+    this.minPrice,
+    this.maxPrice,
+    this.expectedRangeLabel,
+    this.laborCost,
+    this.materialCost,
+    this.confidenceLevel = 'low',
+    this.reliabilityNoticeEn = '',
+    this.reliabilityNoticeUr = '',
+    this.dataSummary = const PriceDataSummary(),
+    this.assumptionsEn = const [],
+    this.assumptionsUr = const [],
+    this.priceFactorsEn = const [],
+    this.priceFactorsUr = const [],
+    this.needsFollowUp = false,
+    this.followUpQuestions = const [],
+    this.disclaimerEn = '',
+    this.disclaimerUr = '',
+  });
+
+  final bool canEstimate;
+  final String currency;
+  final ServiceCategory category;
+  final String? city;
+  final String? area;
+  final String? complexity;
+  final int? minPrice;
+  final int? maxPrice;
+  final String? expectedRangeLabel;
+  final PriceCostRange? laborCost;
+  final PriceCostRange? materialCost;
+  final String confidenceLevel; // high | medium | low
+  final String reliabilityNoticeEn;
+  final String reliabilityNoticeUr;
+  final PriceDataSummary dataSummary;
+  final List<String> assumptionsEn;
+  final List<String> assumptionsUr;
+  final List<String> priceFactorsEn;
+  final List<String> priceFactorsUr;
+  final bool needsFollowUp;
+  final List<PriceFollowUpQuestion> followUpQuestions;
+  final String disclaimerEn;
+  final String disclaimerUr;
+
+  String localizedReliabilityNotice(bool isUrdu) =>
+      isUrdu && reliabilityNoticeUr.isNotEmpty
+          ? reliabilityNoticeUr
+          : reliabilityNoticeEn;
+
+  List<String> localizedAssumptions(bool isUrdu) => isUrdu
+      ? (assumptionsUr.isNotEmpty ? assumptionsUr : assumptionsEn)
+      : (assumptionsEn.isNotEmpty ? assumptionsEn : assumptionsUr);
+
+  List<String> localizedPriceFactors(bool isUrdu) => isUrdu
+      ? (priceFactorsUr.isNotEmpty ? priceFactorsUr : priceFactorsEn)
+      : (priceFactorsEn.isNotEmpty ? priceFactorsEn : priceFactorsUr);
+
+  String localizedDisclaimer(bool isUrdu) {
+    if (isUrdu && disclaimerUr.isNotEmpty) return disclaimerUr;
+    if (!isUrdu && disclaimerEn.isNotEmpty) return disclaimerEn;
+    return isUrdu
+        ? 'یہ صرف ابتدائی اندازہ ہے — یہ کاریگر کی حتمی قیمت نہیں۔ اصل قیمت موقع پر معائنے کے بعد بدل سکتی ہے۔'
+        : 'Preliminary estimate only — not a confirmed worker quotation. Actual price may change after on-site inspection.';
+  }
+
+  String localizedConfidenceLabel(bool isUrdu) {
+    switch (confidenceLevel) {
+      case 'high':
+        return isUrdu ? 'زیادہ اعتماد' : 'High reliability';
+      case 'medium':
+        return isUrdu ? 'درمیانہ اعتماد' : 'Medium reliability';
+      default:
+        return isUrdu ? 'ابتدائی / کم اعتماد' : 'Low / preliminary';
+    }
+  }
+
+  factory FairPriceEstimateModel.fromJson(Map<String, dynamic> json) {
+    List<String> toList(dynamic raw) => raw is List
+        ? raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : const [];
+
+    final rawFollowUps = json['followUpQuestions'];
+    return FairPriceEstimateModel(
+      canEstimate: json['canEstimate'] == true,
+      currency: json['currency']?.toString() ?? 'PKR',
+      category: ServiceCategory.fromApi(json['category']?.toString()) ??
+          ServiceCategory.electrician,
+      city: json['city'] as String?,
+      area: json['area'] as String?,
+      complexity: json['complexity'] as String?,
+      minPrice: (json['minPrice'] as num?)?.toInt(),
+      maxPrice: (json['maxPrice'] as num?)?.toInt(),
+      expectedRangeLabel: json['expectedRangeLabel'] as String?,
+      laborCost: json['laborCost'] is Map<String, dynamic>
+          ? PriceCostRange.fromJson(json['laborCost'] as Map<String, dynamic>)
+          : null,
+      materialCost: json['materialCost'] is Map<String, dynamic>
+          ? PriceCostRange.fromJson(
+              json['materialCost'] as Map<String, dynamic>,
+            )
+          : null,
+      confidenceLevel: json['confidenceLevel']?.toString() ?? 'low',
+      reliabilityNoticeEn: json['reliabilityNoticeEn']?.toString() ?? '',
+      reliabilityNoticeUr: json['reliabilityNoticeUr']?.toString() ?? '',
+      dataSummary: json['dataSummary'] is Map<String, dynamic>
+          ? PriceDataSummary.fromJson(
+              json['dataSummary'] as Map<String, dynamic>,
+            )
+          : const PriceDataSummary(),
+      assumptionsEn: toList(json['assumptionsEn']),
+      assumptionsUr: toList(json['assumptionsUr']),
+      priceFactorsEn: toList(json['priceFactorsEn']),
+      priceFactorsUr: toList(json['priceFactorsUr']),
+      needsFollowUp: json['needsFollowUp'] == true,
+      followUpQuestions: rawFollowUps is List
+          ? rawFollowUps
+              .whereType<Map<String, dynamic>>()
+              .map(PriceFollowUpQuestion.fromJson)
+              .toList()
+          : const [],
+      disclaimerEn: json['disclaimerEn']?.toString() ?? '',
+      disclaimerUr: json['disclaimerUr']?.toString() ?? '',
+    );
+  }
 }
 
 class WorkerFilters {

@@ -2,8 +2,13 @@ const crypto = require('node:crypto');
 const { z } = require('zod');
 const prisma = require('../../utils/prisma');
 const gemini = require('./geminiProvider');
+const openai = require('./openaiProvider');
 const fallback = require('./fallbackProvider');
 const { clampFairPrice } = require('./fairPrice');
+const {
+  applySafetyOverride,
+  buildRuleBasedDiagnosis,
+} = require('./diagnosisEngine');
 
 const VALID_CATEGORIES = ['electrician', 'plumber', 'ac', 'carpenter', 'mechanic', 'painter'];
 const VALID_URGENCIES = ['now', 'today', 'scheduled'];
@@ -66,29 +71,59 @@ async function setCached(cacheKey, feature, value, ttlMs = 24 * 60 * 60 * 1000) 
 }
 
 const diagnoseSchema = z.object({
-  issueTitle: z.string().min(3).max(160),
-  explanation: z.string().min(5).max(500),
+  issueTitleEn: z.string().min(3).max(160).optional(),
+  issueTitleUr: z.string().min(3).max(200).optional(),
+  issueTitle: z.string().min(3).max(160).optional(),
+  summaryEn: z.string().min(5).max(500).optional(),
+  summaryUr: z.string().min(5).max(500).optional(),
+  explanation: z.string().min(5).max(500).optional(),
   urduBrief: z.string().max(400).optional(),
-  confidence: z.coerce.number().min(0.1).max(1),
+  possibleCausesEn: z.array(z.string().max(180)).max(6).optional().default([]),
+  possibleCausesUr: z.array(z.string().max(220)).max(6).optional().default([]),
+  safeBasicChecksEn: z.array(z.string().max(200)).max(5).optional().default([]),
+  safeBasicChecksUr: z.array(z.string().max(240)).max(5).optional().default([]),
+  professionalTasksEn: z.array(z.string().max(200)).max(5).optional().default([]),
+  professionalTasksUr: z.array(z.string().max(240)).max(5).optional().default([]),
+  needsFollowUp: z.boolean().optional().default(false),
+  followUpQuestions: z
+    .array(
+      z.object({
+        questionEn: z.string().max(220),
+        questionUr: z.string().max(260),
+        quickAnswersEn: z.array(z.string().max(60)).max(5).optional().default([]),
+        quickAnswersUr: z.array(z.string().max(80)).max(5).optional().default([]),
+      })
+    )
+    .max(2)
+    .optional()
+    .default([]),
+  confidence: z.coerce.number().min(0.1).max(1).optional().default(0.75),
   category: z.enum(VALID_CATEGORIES),
   urgencySuggestion: z.enum(VALID_URGENCIES).optional().default('today'),
-  priceMin: z.coerce.number().optional(),
-  priceMax: z.coerce.number().optional(),
 });
 
 async function diagnoseProblem({
   text = '',
+  answers = [],
+  categoryHint = null,
   photoFiles = [],
   audioFile = null,
   locale = 'en',
   userId = null,
 }) {
   const cleanText = (text || '').trim();
+  const cleanAnswers = Array.isArray(answers)
+    ? answers.map((a) => String(a || '').trim()).filter(Boolean)
+    : [];
   const hasMedia = photoFiles.length > 0 || Boolean(audioFile);
 
-  // Cache text-only diagnoses aggressively to preserve Gemini free-tier quota
   const cacheKey = !hasMedia
-    ? makeCacheKey('diagnose', { text: cleanText.toLowerCase(), locale })
+    ? makeCacheKey('diagnose_v2', {
+        text: cleanText.toLowerCase(),
+        answers: cleanAnswers.map((a) => a.toLowerCase()),
+        categoryHint: categoryHint || '',
+        locale,
+      })
     : null;
 
   if (cacheKey) {
@@ -103,64 +138,143 @@ async function diagnoseProblem({
     const tx = await transcribeAudio({
       filePath: audioFile.path,
       mimeType: audioFile.mimetype,
+      locale,
       userId,
     });
     audioTranscript = tx.transcript || '';
   }
 
+  const combinedText = [cleanText, audioTranscript, ...cleanAnswers]
+    .filter(Boolean)
+    .join('\n')
+    .trim();
+
+  // Always compute safe deterministic baseline first (guarantees complete bilingual fields & safety rules)
+  const fallbackBaseline = buildRuleBasedDiagnosis({
+    text: cleanText,
+    answers: cleanAnswers,
+    categoryHint,
+    photoCount: photoFiles.length,
+    audioTranscript,
+    locale,
+  });
+
+  const canUseGemini = gemini.isConfigured() && checkAndIncrementQuota(userId);
+  const canUseOpenAi = !canUseGemini && openai.isConfigured() && checkAndIncrementQuota(userId);
+
   let result = null;
-  if (gemini.isConfigured() && checkAndIncrementQuota(userId)) {
+  if (canUseGemini || canUseOpenAi) {
     try {
-      const parts = [
-        {
-          text: [
-            `Locale: ${locale}`,
-            cleanText ? `Customer description: ${cleanText}` : '',
-            audioTranscript ? `Voice transcript: ${audioTranscript}` : '',
-            'Analyze the home-repair issue for Islamabad/Rawalpindi, Pakistan.',
-          ]
-            .filter(Boolean)
-            .join('\n'),
-        },
-      ];
+      const systemPrompt = [
+        'You are Kaarigar AI Home-Service Troubleshooting Assistant for Pakistan (Urdu, Roman Urdu, and English).',
+        'RULES:',
+        '1. Present POSSIBLE causes cautiously — NEVER claim certainty or guarantee a diagnosis.',
+        '2. NEVER instruct customers to open electrical panels, touch live wires, repair gas pipes/cylinders, or dismantle dangerous equipment.',
+        '3. Distinguish safe basic checks from tasks requiring a qualified professional.',
+        '4. NEVER invent worker availability, prices, or booking details.',
+        '5. If the description is brief or unclear, set needsFollowUp=true and provide 1-2 simple bilingual follow-up questions.',
+        'Return strict JSON with keys:',
+        '{ "issueTitleEn": string, "issueTitleUr": string, "summaryEn": string, "summaryUr": string, "possibleCausesEn": string[], "possibleCausesUr": string[], "safeBasicChecksEn": string[], "safeBasicChecksUr": string[], "professionalTasksEn": string[], "professionalTasksUr": string[], "needsFollowUp": boolean, "followUpQuestions": [{ "questionEn": string, "questionUr": string, "quickAnswersEn": string[], "quickAnswersUr": string[] }], "confidence": number (0.1-1.0), "category": "electrician"|"plumber"|"ac"|"carpenter"|"mechanic"|"painter", "urgencySuggestion": "now"|"today"|"scheduled" }',
+      ].join('\n');
 
-      for (const photo of photoFiles.slice(0, 3)) {
-        parts.push(gemini.fileToInlinePart(photo.path, photo.mimetype));
+      const promptBody = [
+        `Locale: ${locale}`,
+        categoryHint ? `Customer selected category: ${categoryHint}` : '',
+        cleanText ? `Customer description: ${cleanText}` : '',
+        audioTranscript ? `Voice transcript: ${audioTranscript}` : '',
+        cleanAnswers.length > 0
+          ? `Follow-up answers:\n${cleanAnswers.map((a, i) => `${i + 1}. ${a}`).join('\n')}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      let raw = null;
+      if (canUseGemini) {
+        const parts = [{ text: promptBody }];
+        for (const photo of photoFiles.slice(0, 3)) {
+          parts.push(gemini.fileToInlinePart(photo.path, photo.mimetype));
+        }
+        raw = await gemini.generateJson({
+          systemPrompt,
+          userParts: parts,
+          temperature: 0.2,
+        });
+      } else {
+        raw = await openai.generateJson({
+          systemPrompt,
+          messages: [{ role: 'user', content: promptBody }],
+          temperature: 0.2,
+        });
       }
-
-      const raw = await gemini.generateJson({
-        systemPrompt: [
-          'You are Kaarigar AI home-service diagnostician for Islamabad & Rawalpindi, Pakistan.',
-          'Return strict JSON with keys:',
-          '{ "issueTitle": string, "explanation": string, "urduBrief": string (1 short Urdu sentence), "confidence": number (0.1-1.0), "category": "electrician"|"plumber"|"ac"|"carpenter"|"mechanic"|"painter", "urgencySuggestion": "now"|"today"|"scheduled", "priceMin": integer PKR, "priceMax": integer PKR }',
-        ].join('\n'),
-        userParts: parts,
-      });
 
       const parsed = diagnoseSchema.safeParse(raw);
       if (parsed.success) {
-        const clamped = clampFairPrice(
-          parsed.data.category,
-          `${cleanText} ${parsed.data.issueTitle}`,
-          parsed.data.priceMin,
-          parsed.data.priceMax
+        const d = parsed.data;
+        const preferUr = String(locale || '').toLowerCase().startsWith('ur');
+        const issueTitleEn = d.issueTitleEn || d.issueTitle || fallbackBaseline.issueTitleEn;
+        const issueTitleUr = d.issueTitleUr || fallbackBaseline.issueTitleUr;
+        const summaryEn = d.summaryEn || d.explanation || fallbackBaseline.summaryEn;
+        const summaryUr = d.summaryUr || d.urduBrief || fallbackBaseline.summaryUr;
+        const clamped = clampFairPrice(d.category, combinedText);
+
+        result = applySafetyOverride(
+          {
+            ...fallbackBaseline,
+            issueTitle: preferUr ? issueTitleUr : issueTitleEn,
+            issueTitleEn,
+            issueTitleUr,
+            explanation: preferUr ? summaryUr : summaryEn,
+            summaryEn,
+            summaryUr,
+            urduBrief: summaryUr,
+            possibleCausesEn:
+              d.possibleCausesEn.length > 0
+                ? d.possibleCausesEn
+                : fallbackBaseline.possibleCausesEn,
+            possibleCausesUr:
+              d.possibleCausesUr.length > 0
+                ? d.possibleCausesUr
+                : fallbackBaseline.possibleCausesUr,
+            safeBasicChecksEn:
+              d.safeBasicChecksEn.length > 0
+                ? d.safeBasicChecksEn
+                : fallbackBaseline.safeBasicChecksEn,
+            safeBasicChecksUr:
+              d.safeBasicChecksUr.length > 0
+                ? d.safeBasicChecksUr
+                : fallbackBaseline.safeBasicChecksUr,
+            professionalTasksEn:
+              d.professionalTasksEn.length > 0
+                ? d.professionalTasksEn
+                : fallbackBaseline.professionalTasksEn,
+            professionalTasksUr:
+              d.professionalTasksUr.length > 0
+                ? d.professionalTasksUr
+                : fallbackBaseline.professionalTasksUr,
+            needsFollowUp: d.needsFollowUp,
+            followUpQuestions:
+              d.followUpQuestions.length > 0
+                ? d.followUpQuestions
+                : d.needsFollowUp
+                  ? fallbackBaseline.followUpQuestions
+                  : [],
+            confidence: Number(d.confidence.toFixed(2)),
+            category: d.category,
+            urgencySuggestion: d.urgencySuggestion,
+            priceMin: clamped.priceMin,
+            priceMax: clamped.priceMax,
+            currency: 'PKR',
+            transcript: audioTranscript || null,
+            photoUrls: photoFiles.map((f) => `/uploads/photos/${f.filename}`),
+            source: 'ai',
+            usedFallback: false,
+            fallbackNoticeEn: null,
+            fallbackNoticeUr: null,
+            locale: preferUr ? 'ur' : 'en',
+          },
+          combinedText
         );
-        result = {
-          issueTitle: parsed.data.issueTitle,
-          explanation: parsed.data.explanation,
-          urduBrief:
-            parsed.data.urduBrief ||
-            fallback.diagnose({ text: cleanText, locale: 'ur' }).urduBrief,
-          confidence: Number(parsed.data.confidence.toFixed(2)),
-          category: parsed.data.category,
-          urgencySuggestion: parsed.data.urgencySuggestion,
-          priceMin: clamped.priceMin,
-          priceMax: clamped.priceMax,
-          currency: 'PKR',
-          transcript: audioTranscript || null,
-          photoUrls: photoFiles.map((f) => `/uploads/photos/${f.filename}`),
-          source: 'ai',
-        };
       }
     } catch (_) {
       result = null;
@@ -169,12 +283,7 @@ async function diagnoseProblem({
 
   if (!result) {
     result = {
-      ...fallback.diagnose({
-        text: cleanText,
-        photoCount: photoFiles.length,
-        audioTranscript,
-        locale,
-      }),
+      ...fallbackBaseline,
       transcript: audioTranscript || null,
       photoUrls: photoFiles.map((f) => `/uploads/photos/${f.filename}`),
     };
@@ -186,14 +295,24 @@ async function diagnoseProblem({
   return { ...result, cached: false };
 }
 
-async function transcribeAudio({ filePath, mimeType, hintText = '', userId = null }) {
+async function transcribeAudio({
+  filePath,
+  mimeType,
+  hintText = '',
+  locale = 'ur-PK',
+  userId = null,
+}) {
   if (filePath && gemini.isConfigured() && checkAndIncrementQuota(userId)) {
     try {
       const raw = await gemini.generateJson({
-        systemPrompt:
-          'Transcribe the audio clip accurately. It may be Urdu, Roman Urdu, Punjabi, or English. Return strict JSON: { "transcript": string, "language": "en"|"ur" }',
+        systemPrompt: [
+          'Transcribe the audio clip accurately for Kaarigar (Pakistan home-services app).',
+          'Speakers commonly use Pakistani Urdu, Roman Urdu, Punjabi, or mixed Urdu-English (e.g. "Mera AC cooling nahi kar raha G-10 mein").',
+          'Preserve exact area codes (G-10, G-11, F-8, I-8, Saddar, Bahria Town, DHA) and numbers.',
+          'Return strict JSON: { "transcript": string, "language": "en"|"ur" }',
+        ].join('\n'),
         userParts: [
-          { text: 'Transcribe this audio clip.' },
+          { text: `Preferred locale hint: ${locale}. Transcribe this audio clip.` },
           gemini.fileToInlinePart(filePath, mimeType || 'audio/mp4'),
         ],
         temperature: 0.1,
@@ -202,9 +321,23 @@ async function transcribeAudio({ filePath, mimeType, hintText = '', userId = nul
         return {
           transcript: raw.transcript.trim(),
           language: raw.language === 'ur' ? 'ur' : 'en',
+          transcribed: true,
+          requiresProviderKey: false,
           source: 'ai',
         };
       }
+    } catch (_) {
+      // Try OpenAI Whisper next
+    }
+  }
+
+  if (filePath && openai.isConfigured() && checkAndIncrementQuota(userId)) {
+    try {
+      return await openai.transcribeAudioFile({
+        filePath,
+        mimeType,
+        languageHint: locale,
+      });
     } catch (_) {
       // Fallback below
     }
@@ -260,30 +393,46 @@ async function translateText({ text, from = 'auto', to = 'ur', userId = null }) 
 }
 
 const workerVoiceSchema = z.object({
-  name: z.string().nullable().optional(),
-  category: z.enum(VALID_CATEGORIES),
-  experienceYears: z.coerce.number().int().min(0).max(50).optional().default(3),
-  area: z.string().min(2).max(80).optional().default('G-10'),
-  rate: z.coerce.number().int().min(300).max(50000).optional().default(1000),
-  skills: z.array(z.string()).min(1).max(8).optional(),
-  bioEn: z.string().min(5).max(400),
-  bioUr: z.string().min(5).max(400),
+  fullName: z.string().trim().min(2).max(80).nullable().optional(),
+  name: z.string().trim().min(2).max(80).nullable().optional(),
+  category: z.enum(VALID_CATEGORIES).nullable().optional(),
+  experienceYears: z.coerce.number().int().min(0).max(50).nullable().optional(),
+  city: z.string().trim().min(2).max(60).nullable().optional(),
+  area: z.string().trim().min(2).max(80).nullable().optional(),
+  workingHours: z.string().trim().max(120).nullable().optional(),
+  rate: z.coerce.number().int().min(200).max(100000).optional(),
+  skills: z.array(z.string().trim().min(2).max(50)).max(12).optional().default([]),
+  bioEn: z.string().trim().max(500).optional().default(''),
+  bioUr: z.string().trim().max(500).optional().default(''),
 });
 
 async function extractWorkerProfileFromVoice({
   transcript = '',
   answers = [],
   audioFile = null,
+  locale = 'ur-PK',
   userId = null,
 }) {
   let effectiveTranscript = (transcript || '').trim();
+  let audioTranscribed = true;
+  let audioNoticeEn = null;
+  let audioNoticeUr = null;
+
   if (audioFile && !effectiveTranscript) {
     const tx = await transcribeAudio({
       filePath: audioFile.path,
       mimeType: audioFile.mimetype,
+      locale,
       userId,
     });
-    effectiveTranscript = tx.transcript || '';
+    effectiveTranscript = (tx.transcript || '').trim();
+    audioTranscribed = Boolean(tx.transcribed && effectiveTranscript);
+    if (!audioTranscribed) {
+      audioNoticeEn =
+        'Uploaded audio could not be transcribed because no live AI provider key is configured on the server. Please use live voice dictation or type your details below.';
+      audioNoticeUr =
+        'آڈیو فائل ٹرانسکرائب نہیں ہو سکی کیونکہ سرور پر لائیو AI کلید موجود نہیں۔ براہ کرم براہِ راست مائیک سے بولیں یا نیچے لکھ دیں۔';
+    }
   }
 
   const joined = [effectiveTranscript, ...(Array.isArray(answers) ? answers : [])]
@@ -291,32 +440,92 @@ async function extractWorkerProfileFromVoice({
     .join('\n')
     .trim();
 
-  if (gemini.isConfigured() && joined && checkAndIncrementQuota(userId)) {
+  // If audio upload produced no transcript and there is no text/answers, return honest incomplete state
+  if (!joined) {
+    const emptyBase = fallback.extractWorkerProfile({ transcript: '', answers: [] });
+    return {
+      ...emptyBase,
+      transcript: '',
+      audioTranscribed: false,
+      fallbackNoticeEn: audioNoticeEn || emptyBase.fallbackNoticeEn,
+      fallbackNoticeUr: audioNoticeUr || emptyBase.fallbackNoticeUr,
+    };
+  }
+
+  const promptText = [
+    'Extract a structured Kaarigar worker profile in Pakistan (Islamabad / Rawalpindi) from spoken Urdu, Roman Urdu, English, or mixed Urdu-English.',
+    'Do NOT invent missing details — set any field the worker did not mention to null (or [] for skills).',
+    'Return ONLY strict JSON with these keys:',
+    '{ "fullName": string|null, "category": "electrician"|"plumber"|"ac"|"carpenter"|"mechanic"|"painter"|null, "skills": string[], "experienceYears": int|null, "city": string|null, "area": string|null, "workingHours": string|null, "rate": int, "bioEn": string, "bioUr": string }',
+  ].join('\n');
+
+  const canUseGemini = gemini.isConfigured() && checkAndIncrementQuota(userId);
+  const canUseOpenAi = !canUseGemini && openai.isConfigured() && checkAndIncrementQuota(userId);
+
+  if (canUseGemini || canUseOpenAi) {
     try {
-      const raw = await gemini.generateJson({
-        systemPrompt: [
-          'Extract a Kaarigar worker profile in Islamabad/Rawalpindi from spoken Urdu/Roman-Urdu/English answers.',
-          'Return strict JSON: { "name": string|null, "category": "electrician"|"plumber"|"ac"|"carpenter"|"mechanic"|"painter", "experienceYears": int, "area": string, "rate": int PKR, "skills": string[], "bioEn": string, "bioUr": string }',
-        ].join('\n'),
-        userParts: [{ text: joined }],
-      });
+      const raw = canUseGemini
+        ? await gemini.generateJson({
+            systemPrompt: promptText,
+            userParts: [{ text: joined }],
+            temperature: 0.15,
+          })
+        : await openai.generateJson({
+            systemPrompt: promptText,
+            messages: [{ role: 'user', content: joined }],
+            temperature: 0.15,
+          });
+
       const parsed = workerVoiceSchema.safeParse(raw);
       if (parsed.success) {
+        const d = parsed.data;
+        const fullName = d.fullName || d.name || null;
+        const skills = Array.isArray(d.skills) ? d.skills.filter(Boolean) : [];
+        const fallbackDraft = fallback.extractWorkerProfile({
+          transcript: effectiveTranscript,
+          answers,
+        });
+        const followUps = fallback.buildMissingFieldsAndFollowUps({
+          fullName,
+          category: d.category || null,
+          skills,
+          skillsExtracted: skills.length > 0,
+          experienceYears: d.experienceYears ?? null,
+          area: d.area || null,
+          workingHours: d.workingHours || null,
+        });
+
         return {
-          ...parsed.data,
-          skills: parsed.data.skills?.length ? parsed.data.skills : ['General Repair'],
+          fullName,
+          name: fullName,
+          category: d.category || null,
+          experienceYears: d.experienceYears ?? null,
+          city: d.city || (d.area ? fallbackDraft.city : null),
+          area: d.area || null,
+          workingHours: d.workingHours || null,
+          rate: d.rate || fallbackDraft.rate || 1000,
+          skills,
+          suggestedSkills: fallbackDraft.suggestedSkills,
+          bioEn: d.bioEn || fallbackDraft.bioEn,
+          bioUr: d.bioUr || fallbackDraft.bioUr,
+          ...followUps,
           transcript: joined,
+          audioTranscribed,
           source: 'ai',
+          usedFallback: false,
+          fallbackNoticeEn: null,
+          fallbackNoticeUr: null,
         };
       }
     } catch (_) {
-      // Fallback below
+      // Fall back gracefully below
     }
   }
 
   return {
     ...fallback.extractWorkerProfile({ transcript: effectiveTranscript, answers }),
     transcript: joined,
+    audioTranscribed,
   };
 }
 

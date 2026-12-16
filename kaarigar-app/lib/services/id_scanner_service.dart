@@ -16,25 +16,74 @@ class IdScanResult {
   const IdScanResult({
     this.cnicNumber,
     this.fullName,
+    this.fatherOrHusbandName,
+    this.dateOfBirth,
+    this.issueDate,
+    this.expiryDate,
     this.rawText,
     this.confidence,
     this.cnicConfidence,
     this.nameConfidence,
     this.confidenceHint,
+    this.ocrEngine,
+    this.missingFields = const [],
+    this.warnings = const [],
   });
 
   final String? cnicNumber;
   final String? fullName;
+  final String? fatherOrHusbandName;
+  final String? dateOfBirth;
+  final String? issueDate;
+  final String? expiryDate;
   final String? rawText;
   final double? confidence;
   final double? cnicConfidence;
   final double? nameConfidence;
   final String? confidenceHint;
+  final String? ocrEngine;
+  final List<String> missingFields;
+  final List<String> warnings;
 
   bool get hasCnic => cnicNumber != null && cnicNumber!.trim().isNotEmpty;
   bool get hasName => fullName != null && fullName!.trim().isNotEmpty;
+  bool get hasFatherOrHusbandName =>
+      fatherOrHusbandName != null && fatherOrHusbandName!.trim().isNotEmpty;
+  bool get hasDateOfBirth =>
+      dateOfBirth != null && dateOfBirth!.trim().isNotEmpty;
+  bool get hasIssueDate => issueDate != null && issueDate!.trim().isNotEmpty;
+  bool get hasExpiryDate => expiryDate != null && expiryDate!.trim().isNotEmpty;
   bool get hasIdentityDetails => hasCnic || hasName;
   bool get hasRawText => rawText != null && rawText!.trim().isNotEmpty;
+
+  factory IdScanResult.fromBackendJson(Map<String, dynamic> json) {
+    String? clean(dynamic v) {
+      final s = v?.toString().trim();
+      return (s != null && s.isNotEmpty) ? s : null;
+    }
+
+    final rawMissing = json['missingFields'] is List
+        ? (json['missingFields'] as List).map((e) => e.toString()).toList()
+        : const <String>[];
+    final rawWarnings = json['warnings'] is List
+        ? (json['warnings'] as List).map((e) => e.toString()).toList()
+        : const <String>[];
+
+    return IdScanResult(
+      cnicNumber: clean(json['cnicNumber']),
+      fullName: clean(json['fullName']),
+      fatherOrHusbandName: clean(json['fatherOrHusbandName']),
+      dateOfBirth: clean(json['dateOfBirth']),
+      issueDate: clean(json['issueDate']),
+      expiryDate: clean(json['expiryDate']),
+      rawText: json['rawText']?.toString() ?? '',
+      confidence: (json['confidence'] as num?)?.toDouble(),
+      confidenceHint: rawWarnings.isNotEmpty ? rawWarnings.first : null,
+      ocrEngine: clean(json['ocrEngine']),
+      missingFields: rawMissing,
+      warnings: rawWarnings,
+    );
+  }
 
   ScanConfidenceLevel get confidenceLevel {
     final score = confidence ?? 0;

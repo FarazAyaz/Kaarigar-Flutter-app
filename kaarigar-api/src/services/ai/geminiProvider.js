@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const env = require('../../utils/env');
 
-const GEMINI_TIMEOUT_MS = 12000;
+const GEMINI_TIMEOUT_MS = env.llmTimeoutMs || 12000;
 
 function extractJsonObject(text) {
   if (!text || typeof text !== 'string') return null;
@@ -34,10 +34,19 @@ function fileToInlinePart(filePath, mimeType) {
 }
 
 function isConfigured() {
-  return Boolean(env.geminiApiKey && env.geminiApiKey.trim().length > 10);
+  return env.isRealSecret(env.geminiApiKey);
 }
 
-async function generateJson({ systemPrompt, userParts, temperature = 0.2 }) {
+/**
+ * Calls Google Gemini REST API for strict JSON output.
+ * Supports either single-turn `userParts` or multi-turn `contents` array.
+ */
+async function generateJson({
+  systemPrompt,
+  userParts,
+  contents,
+  temperature = 0.2,
+}) {
   if (!isConfigured()) {
     throw new Error('GEMINI_API_KEY is not configured');
   }
@@ -47,16 +56,21 @@ async function generateJson({ systemPrompt, userParts, temperature = 0.2 }) {
     model
   )}:generateContent?key=${encodeURIComponent(env.geminiApiKey)}`;
 
+  const resolvedContents =
+    Array.isArray(contents) && contents.length > 0
+      ? contents
+      : [
+          {
+            role: 'user',
+            parts: userParts || [],
+          },
+        ];
+
   const payloadBody = JSON.stringify({
     systemInstruction: systemPrompt
       ? { parts: [{ text: systemPrompt }] }
       : undefined,
-    contents: [
-      {
-        role: 'user',
-        parts: userParts,
-      },
-    ],
+    contents: resolvedContents,
     generationConfig: {
       temperature,
       responseMimeType: 'application/json',
@@ -64,7 +78,7 @@ async function generateJson({ systemPrompt, userParts, temperature = 0.2 }) {
   });
 
   let lastError = null;
-  // Attempt once + retry once on 5xx
+  // Attempt once + retry once on 5xx / timeout
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);

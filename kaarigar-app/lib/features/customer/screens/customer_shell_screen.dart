@@ -18,6 +18,7 @@ import '../../chat/screens/chat_screen.dart';
 import '../../feedback/providers/feedback_provider.dart';
 import '../../feedback/widgets/complaint_bottom_sheet.dart';
 import '../../feedback/widgets/review_bottom_sheet.dart';
+import '../../voice_agent/models/voice_intent_model.dart';
 import '../../voice_agent/providers/voice_agent_provider.dart';
 import '../../voice_agent/widgets/voice_assistant_sheet.dart';
 import '../models/public_worker_model.dart';
@@ -273,19 +274,96 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   Future<void> _openVoiceAssistant() async {
     HapticFeedback.lightImpact();
     final voiceProvider = context.read<VoiceAgentProvider>();
+    final localeProvider = context.read<LocaleProvider>();
     await voiceProvider.resetSession();
+    voiceProvider.setLocale(
+      localeProvider.isUrdu ? VoiceLocale.urdu : VoiceLocale.english,
+    );
     if (!mounted) return;
 
     final outcome = await showAppBottomSheet<VoiceAssistantOutcome>(
       context,
       title: 'Kaarigar Voice Assistant',
-      subtitle: 'Speak in English or Urdu to find & book a verified pro',
+      subtitle: localeProvider.t(
+        'Speak in Urdu or English to book, diagnose, or check bookings',
+        'اردو یا انگلش میں بول کر کاریگر بک کریں، تشخیص کریں یا بکنگ چیک کریں',
+      ),
       child: const VoiceAssistantSheetContent(),
     );
 
+    await _applyAssistantOutcome(outcome, localeProvider);
+  }
+
+  Future<void> _openMarketplaceAssistant() async {
+    HapticFeedback.lightImpact();
+    final localeProvider = context.read<LocaleProvider>();
+    final outcome = await Navigator.of(context).pushNamed(
+      AppRoutes.customerAssistant,
+    );
+    if (outcome is VoiceAssistantOutcome) {
+      await _applyAssistantOutcome(outcome, localeProvider);
+    }
+  }
+
+  Future<void> _applyAssistantOutcome(
+    VoiceAssistantOutcome? outcome,
+    LocaleProvider localeProvider,
+  ) async {
     if (outcome == null || !mounted) return;
 
+    // 1. Route to AI Diagnosis Screen
+    if (outcome.action == VoiceAssistantActionType.openDiagnosis) {
+      Navigator.of(context).pushNamed(
+        AppRoutes.customerAiDiagnosis,
+        arguments: {
+          'initialText': outcome.diagnosisText ?? outcome.intent?.description,
+        },
+      );
+      return;
+    }
+
+    // 2. Open / Refresh My Bookings (status check, voice-confirmed create or cancel)
+    if (outcome.action == VoiceAssistantActionType.openBookings ||
+        outcome.action == VoiceAssistantActionType.bookingCreated ||
+        outcome.action == VoiceAssistantActionType.bookingCancelled) {
+      await context.read<BookingProvider>().loadCustomerBookings();
+      if (!mounted) return;
+      setState(() => _currentIndex = 2);
+      if (outcome.action == VoiceAssistantActionType.bookingCreated) {
+        showAppSnackBar(
+          context,
+          message: localeProvider.t(
+            'Booking request sent via Voice Assistant!',
+            'آپ کی بکنگ درخواست کامیابی سے بھیج دی گئی!',
+          ),
+          type: AppSnackBarType.success,
+        );
+      } else if (outcome.action == VoiceAssistantActionType.bookingCancelled) {
+        showAppSnackBar(
+          context,
+          message: localeProvider.t(
+            'Your booking has been cancelled.',
+            'آپ کی بکنگ منسوخ کر دی گئی ہے۔',
+          ),
+          type: AppSnackBarType.info,
+        );
+      }
+      return;
+    }
+
+    // 3. Book a specific verified worker selected inside Voice Assistant
+    if (outcome.action == VoiceAssistantActionType.bookSpecificWorker &&
+        outcome.workerId != null &&
+        outcome.workerId!.isNotEmpty) {
+      Navigator.of(context).pushNamed(
+        '/customer/workers/${outcome.workerId}/book',
+      );
+      return;
+    }
+
     final intent = outcome.intent;
+    if (intent == null) return;
+
     final customerProvider = context.read<CustomerProvider>();
     final nextFilters = WorkerFilters(
       category: intent.category,
@@ -298,7 +376,8 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
 
     if (!mounted) return;
 
-    if (outcome.action == VoiceAssistantActionType.quickBook) {
+    if (outcome.action == VoiceAssistantActionType.quickBook &&
+        intent.category != null) {
       final verifiedMatches =
           customerProvider.workers.where((w) => w.isVerified).toList();
       if (verifiedMatches.isNotEmpty) {
@@ -685,6 +764,65 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 _AskAiPromoCard(
                   isUrdu: loc.isUrdu,
                   onTap: () => _openAiDiagnosis(),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+
+                // Conversational AI Marketplace Assistant (Text + Voice)
+                AppCard(
+                  key: const ValueKey('customer_open_assistant_btn'),
+                  borderRadius: 18,
+                  onTap: _openMarketplaceAssistant,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: context.semanticColors.tealSurface,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.forum_outlined,
+                          color: colors.primary,
+                          size: 21,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              loc.t(
+                                'Chat with AI Marketplace Assistant',
+                                'Kaarigar AI اسسٹنٹ سے بات کریں',
+                              ),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              loc.t(
+                                'Find pros, estimate PKR costs, or check bookings in Urdu & English',
+                                'اردو یا انگلش میں کاریگر، قیمت اور بکنگ کے بارے میں پوچھیں',
+                              ),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: context.semanticColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: colors.primary,
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
 

@@ -13,6 +13,7 @@ class CustomerProvider extends ChangeNotifier {
   List<PublicWorkerModel> _workers = const [];
   WorkerFilters _filters = const WorkerFilters();
   AiDiagnosisModel? _activeDiagnosis;
+  FairPriceEstimateModel? _activePriceEstimate;
 
   int _page = 1;
   int _total = 0;
@@ -27,6 +28,7 @@ class CustomerProvider extends ChangeNotifier {
   List<PublicWorkerModel> get workers => _workers;
   WorkerFilters get filters => _filters;
   AiDiagnosisModel? get activeDiagnosis => _activeDiagnosis;
+  FairPriceEstimateModel? get activePriceEstimate => _activePriceEstimate;
   int get total => _total;
   bool get hasMore => _hasMore;
   bool get isLoading => _isLoading;
@@ -153,8 +155,20 @@ class CustomerProvider extends ChangeNotifier {
   }
 
   void clearActiveDiagnosis() {
-    if (_activeDiagnosis == null) return;
+    if (_activeDiagnosis == null && _activePriceEstimate == null) return;
     _activeDiagnosis = null;
+    _activePriceEstimate = null;
+    notifyListeners();
+  }
+
+  void setActivePriceEstimate(FairPriceEstimateModel? estimate) {
+    _activePriceEstimate = estimate;
+    notifyListeners();
+  }
+
+  void clearActivePriceEstimate() {
+    if (_activePriceEstimate == null) return;
+    _activePriceEstimate = null;
     notifyListeners();
   }
 
@@ -163,6 +177,7 @@ class CustomerProvider extends ChangeNotifier {
     _workers = const [];
     _filters = const WorkerFilters();
     _activeDiagnosis = null;
+    _activePriceEstimate = null;
     _page = 1;
     _total = 0;
     _hasMore = false;

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../services/id_scanner_service.dart';
 import '../models/verification_model.dart';
 import '../models/worker_profile_model.dart';
 
@@ -28,20 +29,29 @@ class WorkerRepository {
   }
 
   Future<WorkerProfileModel> upsertMyProfile({
+    String? fullName,
     required ServiceCategory category,
     required List<String> skills,
     required int rate,
+    String? city,
     required String area,
+    String? workingHours,
     required String bio,
     int? experienceYears,
   }) async {
+    final cleanName = fullName?.trim();
+    final cleanCity = city?.trim();
+    final cleanHours = workingHours?.trim();
     final response = await _apiClient.put(
       '/workers/me/profile',
       body: {
+        if (cleanName != null && cleanName.length >= 2) 'fullName': cleanName,
         'category': category.apiValue,
         'skills': skills,
         'rate': rate,
+        if (cleanCity != null && cleanCity.length >= 2) 'city': cleanCity,
         'area': area.trim(),
+        'workingHours': ?cleanHours,
         'bio': bio.trim(),
         'experienceYears': ?experienceYears,
       },
@@ -105,6 +115,7 @@ class WorkerRepository {
   Future<ExtractedVoiceProfile> extractProfileFromVoice({
     String transcript = '',
     List<String> answers = const [],
+    String locale = 'ur-PK',
     Uint8List? audioBytes,
     String? audioFileName,
   }) async {
@@ -115,6 +126,7 @@ class WorkerRepository {
         fields: {
           if (transcript.trim().isNotEmpty) 'transcript': transcript.trim(),
           if (answers.isNotEmpty) 'answers': jsonEncode(answers),
+          'locale': locale,
         },
         files: [
           MultipartUploadFile(
@@ -137,6 +149,7 @@ class WorkerRepository {
       body: {
         'transcript': transcript.trim(),
         'answers': answers,
+        'locale': locale,
       },
     );
     if (response.data is Map<String, dynamic>) {
@@ -156,12 +169,49 @@ class WorkerRepository {
     throw ApiException.unexpected('Unexpected verification status response.');
   }
 
+  /// Sends CNIC front (and optional back) image to Node.js Tesseract.js OCR endpoint.
+  Future<IdScanResult> scanCnicDocuments({
+    required Uint8List frontBytes,
+    required String frontFileName,
+    Uint8List? backBytes,
+    String? backFileName,
+  }) async {
+    final files = <MultipartUploadFile>[
+      MultipartUploadFile(
+        field: 'frontImage',
+        bytes: frontBytes,
+        fileName: frontFileName,
+      ),
+      if (backBytes != null && backBytes.isNotEmpty)
+        MultipartUploadFile(
+          field: 'backImage',
+          bytes: backBytes,
+          fileName: backFileName ?? 'cnic_back.jpg',
+        ),
+    ];
+
+    final response = await _apiClient.sendMultipart(
+      'POST',
+      '/verification/scan-cnic',
+      files: files,
+    );
+    if (response.data is Map<String, dynamic>) {
+      return IdScanResult.fromBackendJson(
+        response.data as Map<String, dynamic>,
+      );
+    }
+    throw ApiException.unexpected('Unexpected CNIC OCR response.');
+  }
+
   Future<VerificationRequestModel> submitVerification({
     required String identityDetails,
     String? extractedText,
+    CnicExtractedFields? extractedFields,
     required String skillDetails,
     Uint8List? documentBytes,
     String? documentFileName,
+    Uint8List? backDocumentBytes,
+    String? backDocumentFileName,
   }) async {
     final fields = <String, String>{
       'identityDetails': identityDetails.trim(),
@@ -170,13 +220,30 @@ class WorkerRepository {
     if (extractedText != null && extractedText.trim().isNotEmpty) {
       fields['extractedText'] = extractedText.trim();
     }
+    if (extractedFields != null && extractedFields.hasAnyField) {
+      fields['extractedFields'] = jsonEncode(extractedFields.toJson());
+    }
 
-    final response = await _apiClient.postMultipart(
+    final files = <MultipartUploadFile>[
+      if (documentBytes != null && documentBytes.isNotEmpty)
+        MultipartUploadFile(
+          field: 'document',
+          bytes: documentBytes,
+          fileName: documentFileName ?? 'cnic_front.jpg',
+        ),
+      if (backDocumentBytes != null && backDocumentBytes.isNotEmpty)
+        MultipartUploadFile(
+          field: 'backImage',
+          bytes: backDocumentBytes,
+          fileName: backDocumentFileName ?? 'cnic_back.jpg',
+        ),
+    ];
+
+    final response = await _apiClient.sendMultipart(
+      'POST',
       '/verification',
       fields: fields,
-      fileBytes: documentBytes,
-      fileName: documentFileName,
-      fileField: 'document',
+      files: files,
     );
     final data = response.data;
     if (data is Map<String, dynamic> &&

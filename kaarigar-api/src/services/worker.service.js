@@ -297,10 +297,13 @@ async function getMyProfile(userId) {
 
 async function upsertMyProfile(userId, payload) {
   const {
+    fullName,
     category,
     skills,
     rate,
+    city,
     area,
+    workingHours,
     bio,
     experienceYears,
     profilePhotoUrl,
@@ -309,53 +312,64 @@ async function upsertMyProfile(userId, payload) {
   } = payload;
 
   const optionalUpdate = {
+    ...(city !== undefined ? { city } : {}),
+    ...(workingHours !== undefined ? { workingHours } : {}),
     ...(experienceYears !== undefined ? { experienceYears } : {}),
     ...(profilePhotoUrl !== undefined ? { profilePhotoUrl } : {}),
     ...(workPhotoUrls !== undefined ? { workPhotoUrls } : {}),
     ...(languagePref !== undefined ? { languagePref } : {}),
   };
 
-  const profile = await prisma.workerProfile.upsert({
-    where: { userId },
-    create: {
-      userId,
-      category,
-      skills,
-      rate,
-      area,
-      bio: bio || '',
-      isVerified: false,
-      isAvailable: false,
-      ...optionalUpdate,
-    },
-    update: {
-      category,
-      skills,
-      rate,
-      area,
-      bio: bio || '',
-      ...optionalUpdate,
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-          role: true,
-          createdAt: true,
+  const userUpdateData = {
+    ...(fullName ? { name: fullName } : {}),
+    ...(languagePref ? { languagePref } : {}),
+  };
+
+  const profile = await prisma.$transaction(async (tx) => {
+    if (Object.keys(userUpdateData).length > 0) {
+      await tx.user.update({
+        where: { id: userId },
+        data: userUpdateData,
+      });
+    }
+
+    return tx.workerProfile.upsert({
+      where: { userId },
+      create: {
+        userId,
+        category,
+        skills,
+        rate,
+        city: city || 'Islamabad',
+        area,
+        workingHours: workingHours || '',
+        bio: bio || '',
+        isVerified: false,
+        isAvailable: false,
+        ...optionalUpdate,
+      },
+      update: {
+        category,
+        skills,
+        rate,
+        area,
+        bio: bio || '',
+        ...optionalUpdate,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            role: true,
+            createdAt: true,
+          },
         },
       },
-    },
-  });
-
-  if (languagePref) {
-    await prisma.user.update({
-      where: { id: userId },
-      data: { languagePref },
     });
-  }
+  });
 
   return profile;
 }

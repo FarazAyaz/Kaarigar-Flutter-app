@@ -17,6 +17,7 @@ class AppRoutes {
   static const String customerBookingConfirmed = '/customer/booking-confirmed';
   static const String customerComplaints = '/customer/complaints';
   static const String customerAiDiagnosis = '/customer/ai-diagnosis';
+  static const String customerAssistant = '/customer/assistant';
 
   static const String bookingChat = '/chat';
 
@@ -27,6 +28,7 @@ class AppRoutes {
   static const String workerEditProfile = '/worker/edit-profile';
   static const String workerVerification = '/worker/verification';
   static const String workerJobDone = '/worker/job-done';
+  static const String workerAssistant = '/worker/assistant';
 
   static const String adminHome = '/admin';
   static const String adminVerificationDetail = '/admin/verifications';

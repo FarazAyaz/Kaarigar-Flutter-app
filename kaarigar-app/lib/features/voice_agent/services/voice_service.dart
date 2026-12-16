@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../models/voice_intent_model.dart';
 
@@ -7,11 +8,13 @@ class VoiceInitResult {
   const VoiceInitResult({
     required this.available,
     this.permissionDenied = false,
+    this.permanentlyDenied = false,
     this.message,
   });
 
   final bool available;
   final bool permissionDenied;
+  final bool permanentlyDenied;
   final String? message;
 }
 
@@ -37,7 +40,8 @@ abstract class VoiceService {
   Future<void> dispose();
 }
 
-/// Real device implementation backed by `speech_to_text` and `flutter_tts`.
+/// Real device implementation backed by `speech_to_text`, `flutter_tts`,
+/// and `permission_handler`.
 class DeviceVoiceService implements VoiceService {
   DeviceVoiceService({
     SpeechToText? speechToText,
@@ -49,15 +53,60 @@ class DeviceVoiceService implements VoiceService {
   final FlutterTts _tts;
 
   bool _speechInitialized = false;
+  bool _ttsConfigured = false;
+  String? _lastTtsWarning;
   List<LocaleName> _locales = const [];
   void Function(String errorMessage, bool isPermissionError)? _errorCallback;
   VoidCallback? _doneCallback;
 
+  String? get lastTtsWarning => _lastTtsWarning;
+
   @override
   bool get isListening => _speech.isListening;
 
+  /// Opens OS App Settings so the user can re-enable microphone access after
+  /// permanent permission denial.
+  static Future<bool> openMicrophoneSettings() async {
+    if (kIsWeb) return false;
+    try {
+      return await openAppSettings();
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Future<VoiceInitResult> initializeSpeech() async {
+    // 1. Explicitly check/request microphone permission on mobile platforms.
+    if (!kIsWeb) {
+      try {
+        var status = await Permission.microphone.status;
+        if (!status.isGranted) {
+          status = await Permission.microphone.request();
+        }
+        if (status.isPermanentlyDenied || status.isRestricted) {
+          return const VoiceInitResult(
+            available: false,
+            permissionDenied: true,
+            permanentlyDenied: true,
+            message:
+                'Microphone permission is blocked in phone settings. Tap "Open Settings" to allow microphone access, or type below.',
+          );
+        }
+        if (!status.isGranted) {
+          return const VoiceInitResult(
+            available: false,
+            permissionDenied: true,
+            permanentlyDenied: false,
+            message:
+                'Microphone permission is required for voice commands. Please allow microphone access or type your request below.',
+          );
+        }
+      } catch (_) {
+        // Fall through to speech_to_text permission handling on unsupported platforms
+      }
+    }
+
     if (_speechInitialized && _speech.isAvailable) {
       return const VoiceInitResult(available: true);
     }
@@ -75,12 +124,20 @@ class DeviceVoiceService implements VoiceService {
           final denied = msg.contains('permission') ||
               msg.contains('not_allowed') ||
               msg.contains('audio');
-          _errorCallback?.call(
-            denied
-                ? 'Microphone permission was denied. Please allow microphone access or type your request below.'
-                : 'Could not capture clear speech (${error.errorMsg}). Try again or type below.',
-            denied,
-          );
+          final noSpeech = msg.contains('no_match') ||
+              msg.contains('speech_timeout') ||
+              msg.contains('no_speech');
+          final networkErr = msg.contains('network');
+
+          final friendly = denied
+              ? 'Microphone permission was denied. Allow microphone access or type below.'
+              : noSpeech
+                  ? 'No clear voice detected. Speak a little louder near the mic, or type below.'
+                  : networkErr
+                      ? 'Speech recognition needs an internet connection on this phone. You can type your message below.'
+                      : 'Could not catch that clearly. Please tap the mic and try again, or type below.';
+
+          _errorCallback?.call(friendly, denied);
         },
       );
 
@@ -90,9 +147,10 @@ class DeviceVoiceService implements VoiceService {
         return VoiceInitResult(
           available: false,
           permissionDenied: denied,
+          permanentlyDenied: false,
           message: denied
               ? 'Microphone permission is required for voice booking. Enable microphone access in app settings, or type your request below.'
-              : 'Speech recognition is not available on this device/browser. You can still type your booking request below.',
+              : 'Speech recognition is not available on this device/browser. You can still type your request below.',
         );
       }
 
@@ -155,8 +213,8 @@ class DeviceVoiceService implements VoiceService {
     await _speech.listen(
       listenOptions: SpeechListenOptions(
         localeId: localeId,
-        listenFor: const Duration(seconds: 25),
-        pauseFor: const Duration(seconds: 3),
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 4),
         partialResults: true,
         cancelOnError: true,
         listenMode: ListenMode.dictation,
@@ -176,13 +234,36 @@ class DeviceVoiceService implements VoiceService {
     } catch (_) {}
   }
 
+  Future<String> _resolveTtsLanguage(VoiceLocale requested) async {
+    _lastTtsWarning = null;
+    if (requested == VoiceLocale.english) return 'en-US';
+
+    for (final candidate in const ['ur-PK', 'ur-IN', 'ur']) {
+      try {
+        final avail = await _tts.isLanguageAvailable(candidate);
+        if (avail == true || avail == 1) {
+          return candidate;
+        }
+      } catch (_) {}
+    }
+
+    _lastTtsWarning =
+        'Urdu voice pack is not installed on this device; audio playback may use default speech voice.';
+    return 'ur-PK';
+  }
+
   @override
   Future<void> speak(String text, {required VoiceLocale locale}) async {
     if (text.trim().isEmpty) return;
     try {
+      if (!_ttsConfigured) {
+        await _tts.awaitSpeakCompletion(true);
+        _ttsConfigured = true;
+      }
       await _tts.stop();
-      await _tts.setLanguage(locale.bcp47);
-      await _tts.setSpeechRate(0.48);
+      final resolvedLang = await _resolveTtsLanguage(locale);
+      await _tts.setLanguage(resolvedLang);
+      await _tts.setSpeechRate(locale == VoiceLocale.urdu ? 0.45 : 0.48);
       await _tts.setPitch(1.0);
       await _tts.speak(text);
     } catch (_) {

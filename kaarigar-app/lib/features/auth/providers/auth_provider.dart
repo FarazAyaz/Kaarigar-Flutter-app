@@ -213,19 +213,24 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Keeps cached user.workerProfile in sync without triggering GoRouter refreshListenable.
-  void syncWorkerProfile(WorkerProfileSummary profile) {
+  /// Keeps cached user.workerProfile (and optional updated name) in sync
+  /// without triggering GoRouter auth-status redirects.
+  void syncWorkerProfile(WorkerProfileSummary profile, {String? updatedName}) {
     final current = _user;
     if (current == null) return;
+    final cleanName = updatedName?.trim();
     _user = UserModel(
       id: current.id,
-      name: current.name,
+      name: (cleanName != null && cleanName.length >= 2)
+          ? cleanName
+          : current.name,
       email: current.email,
       phone: current.phone,
       role: current.role,
       createdAt: current.createdAt,
       workerProfile: profile,
     );
+    notifyListeners();
   }
 
   Future<void> _persistAuthenticatedSession(AuthResult result) async {

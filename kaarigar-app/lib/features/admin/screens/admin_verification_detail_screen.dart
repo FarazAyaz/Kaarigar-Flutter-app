@@ -6,6 +6,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/feedback_helpers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../services/id_scanner_service.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../auth/widgets/inline_error_banner.dart';
 import '../../worker/models/verification_model.dart';
 import '../models/admin_verification_model.dart';
@@ -143,7 +144,14 @@ class _AdminVerificationDetailScreenState
     }
   }
 
+  Map<String, String>? _authHeaders(BuildContext context) {
+    final token = context.read<AuthProvider>().token;
+    if (token == null || token.isEmpty) return null;
+    return {'Authorization': 'Bearer $token'};
+  }
+
   void _openFullScreenImage(String imageUrl) {
+    final headers = _authHeaders(context);
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
@@ -157,6 +165,7 @@ class _AdminVerificationDetailScreenState
               maxScale: 4.0,
               child: Image.network(
                 imageUrl,
+                headers: headers,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => const Padding(
                   padding: EdgeInsets.all(24),
@@ -501,10 +510,26 @@ class _AdminVerificationDetailScreenState
                                   builder: (context, constraints) {
                                     final sideBySide =
                                         constraints.maxWidth >= 460;
-                                    final imageWidget = _buildDocumentViewer(
-                                      context,
-                                      item.documentUrl,
-                                      adminProvider,
+                                    final imageWidget = Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        _buildDocumentViewer(
+                                          context,
+                                          item.documentUrl,
+                                          adminProvider,
+                                          label: 'CNIC Front',
+                                        ),
+                                        if (item.hasBackDocument) ...[
+                                          const SizedBox(height: AppSpacing.sm),
+                                          _buildDocumentViewer(
+                                            context,
+                                            item.backDocumentUrl,
+                                            adminProvider,
+                                            label: 'CNIC Back',
+                                          ),
+                                        ],
+                                      ],
                                     );
                                     final ocrWidget = _buildExtractedTextPanel(
                                       context,
@@ -606,9 +631,11 @@ class _AdminVerificationDetailScreenState
   Widget _buildDocumentViewer(
     BuildContext context,
     String? documentUrl,
-    AdminProvider adminProvider,
-  ) {
+    AdminProvider adminProvider, {
+    String label = 'CNIC Document',
+  }) {
     final semantic = context.semanticColors;
+    final headers = _authHeaders(context);
 
     if (documentUrl == null || documentUrl.trim().isEmpty) {
       return Container(
@@ -665,6 +692,7 @@ class _AdminVerificationDetailScreenState
           children: [
             Image.network(
               resolved,
+              headers: headers,
               height: 210,
               width: double.infinity,
               fit: BoxFit.cover,
@@ -678,6 +706,26 @@ class _AdminVerificationDetailScreenState
                 color: semantic.surfaceSubtle,
                 alignment: Alignment.center,
                 child: const Text('Could not preview ID image'),
+              ),
+            ),
+            Positioned(
+              left: 10,
+              top: 10,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.65),
+                  borderRadius: AppSpacing.borderRadiusPill,
+                ),
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
             Positioned(
@@ -716,7 +764,8 @@ class _AdminVerificationDetailScreenState
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
 
-    if (!item.hasExtractedText) {
+    final fields = item.extractedFields;
+    if (!item.hasExtractedText && (fields == null || !fields.hasAnyField)) {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -744,7 +793,7 @@ class _AdminVerificationDetailScreenState
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'No on-device OCR text was captured for this request. Verify the ID photo manually against the submitted credentials above.',
+              'No OCR text was captured for this request. Verify the ID photo manually against the submitted credentials above (not NADRA verified).',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: semantic.textMuted,
               ),
@@ -754,7 +803,12 @@ class _AdminVerificationDetailScreenState
       );
     }
 
-    final ocrParsed = CnicTextParser.parse(item.extractedText!);
+    final ocrParsed = item.hasExtractedText
+        ? CnicTextParser.parse(item.extractedText!)
+        : IdScanResult(
+            cnicNumber: fields?.cnicNumber,
+            fullName: fields?.fullName,
+          );
     final submitted = CnicTextParser.parseIdentityDetailsString(
       item.identityDetails,
     );
@@ -809,67 +863,71 @@ class _AdminVerificationDetailScreenState
                 ),
             ],
           ),
-          if (ocrParsed.hasCnic || ocrParsed.hasName) ...[
+          if (fields != null && fields.hasAnyField) ...[
+            const SizedBox(height: AppSpacing.xs + 2),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: 4,
+              children: [
+                if (fields.fullName != null)
+                  _StructuredFieldChip(label: 'Name: ${fields.fullName}'),
+                if (fields.fatherOrHusbandName != null)
+                  _StructuredFieldChip(
+                    label: 'Father/Husband: ${fields.fatherOrHusbandName}',
+                  ),
+                if (fields.cnicNumber != null)
+                  _StructuredFieldChip(label: 'CNIC: ${fields.cnicNumber}'),
+                if (fields.dateOfBirth != null)
+                  _StructuredFieldChip(label: 'DOB: ${fields.dateOfBirth}'),
+                if (fields.issueDate != null)
+                  _StructuredFieldChip(label: 'Issue: ${fields.issueDate}'),
+                if (fields.expiryDate != null)
+                  _StructuredFieldChip(label: 'Expiry: ${fields.expiryDate}'),
+              ],
+            ),
+          ] else if (ocrParsed.hasCnic || ocrParsed.hasName) ...[
             const SizedBox(height: AppSpacing.xs + 2),
             Wrap(
               spacing: AppSpacing.xs,
               runSpacing: 4,
               children: [
                 if (ocrParsed.hasCnic)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: semantic.surfaceElevated,
-                      borderRadius: AppSpacing.borderRadiusSm,
-                      border: Border.all(color: semantic.border),
-                    ),
-                    child: Text(
-                      'CNIC: ${ocrParsed.cnicNumber}',
-                      style: theme.textTheme.labelSmall,
-                    ),
-                  ),
+                  _StructuredFieldChip(label: 'CNIC: ${ocrParsed.cnicNumber}'),
                 if (ocrParsed.hasName)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: semantic.surfaceElevated,
-                      borderRadius: AppSpacing.borderRadiusSm,
-                      border: Border.all(color: semantic.border),
-                    ),
-                    child: Text(
-                      'Name: ${ocrParsed.fullName}',
-                      style: theme.textTheme.labelSmall,
-                    ),
-                  ),
+                  _StructuredFieldChip(label: 'Name: ${ocrParsed.fullName}'),
               ],
             ),
           ],
-          const SizedBox(height: AppSpacing.xs + 4),
-          Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(maxHeight: 160),
-            padding: const EdgeInsets.all(AppSpacing.xs + 4),
-            decoration: BoxDecoration(
-              color: semantic.surfaceElevated,
-              borderRadius: AppSpacing.borderRadiusSm,
-              border: Border.all(color: semantic.border),
+          const SizedBox(height: 6),
+          Text(
+            'Manual admin verification required — OCR does not verify with NADRA.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: semantic.textMuted,
+              fontSize: 11.5,
             ),
-            child: SingleChildScrollView(
-              child: SelectableText(
-                item.extractedText!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: 'monospace',
-                  color: semantic.textPrimary,
+          ),
+          if (item.hasExtractedText) ...[
+            const SizedBox(height: AppSpacing.xs + 4),
+            Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(maxHeight: 160),
+              padding: const EdgeInsets.all(AppSpacing.xs + 4),
+              decoration: BoxDecoration(
+                color: semantic.surfaceElevated,
+                borderRadius: AppSpacing.borderRadiusSm,
+                border: Border.all(color: semantic.border),
+              ),
+              child: SingleChildScrollView(
+                child: SelectableText(
+                  item.extractedText!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFamily: 'monospace',
+                    color: semantic.textPrimary,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -994,6 +1052,26 @@ class _RemarkSheetFormState extends State<_RemarkSheetForm> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _StructuredFieldChip extends StatelessWidget {
+  const _StructuredFieldChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final semantic = context.semanticColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: semantic.surfaceElevated,
+        borderRadius: AppSpacing.borderRadiusSm,
+        border: Border.all(color: semantic.border),
+      ),
+      child: Text(label, style: Theme.of(context).textTheme.labelSmall),
     );
   }
 }

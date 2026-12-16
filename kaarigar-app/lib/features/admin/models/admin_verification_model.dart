@@ -16,8 +16,10 @@ class AdminVerificationItem {
     required this.isWorkerVerified,
     required this.identityDetails,
     this.extractedText,
+    this.extractedFields,
     required this.skillDetails,
     this.documentUrl,
+    this.backDocumentUrl,
     required this.status,
     this.adminRemark,
     required this.createdAt,
@@ -36,8 +38,10 @@ class AdminVerificationItem {
   final bool isWorkerVerified;
   final String identityDetails;
   final String? extractedText;
+  final CnicExtractedFields? extractedFields;
   final String skillDetails;
   final String? documentUrl;
+  final String? backDocumentUrl;
   final VerificationStatusType status;
   final String? adminRemark;
   final DateTime createdAt;
@@ -45,6 +49,8 @@ class AdminVerificationItem {
   bool get isPending => status == VerificationStatusType.pending;
   bool get hasExtractedText =>
       extractedText != null && extractedText!.trim().isNotEmpty;
+  bool get hasBackDocument =>
+      backDocumentUrl != null && backDocumentUrl!.trim().isNotEmpty;
 
   factory AdminVerificationItem.fromJson(Map<String, dynamic> json) {
     final worker = json['worker'] is Map<String, dynamic>
@@ -72,8 +78,14 @@ class AdminVerificationItem {
       isWorkerVerified: worker['isVerified'] == true,
       identityDetails: json['identityDetails']?.toString() ?? '',
       extractedText: json['extractedText']?.toString(),
+      extractedFields: json['extractedFields'] is Map<String, dynamic>
+          ? CnicExtractedFields.fromJson(
+              json['extractedFields'] as Map<String, dynamic>,
+            )
+          : null,
       skillDetails: json['skillDetails']?.toString() ?? '',
       documentUrl: json['documentUrl']?.toString(),
+      backDocumentUrl: json['backDocumentUrl']?.toString(),
       status: VerificationStatusType.fromApi(json['status']?.toString()),
       adminRemark: json['adminRemark']?.toString(),
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??

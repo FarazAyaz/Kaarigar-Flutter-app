@@ -4,17 +4,42 @@ const agentController = require('../controllers/agent.controller');
 const { authenticate, authorize } = require('../middleware/auth');
 const { agentRateLimiter } = require('../middleware/rateLimiter');
 const validate = require('../middleware/validate');
-const { parseVoiceIntentSchema } = require('../validators/agent.validator');
+const {
+  parseVoiceIntentSchema,
+  confirmAgentActionSchema,
+  resetAgentSessionSchema,
+} = require('../validators/agent.validator');
 
 const router = express.Router();
 
+// Multi-turn conversational voice agent (role-scoped tools enforced inside agent.service.js)
 router.post(
   '/parse',
   agentRateLimiter,
   authenticate,
-  authorize(Role.customer, Role.admin),
+  authorize(Role.customer, Role.worker, Role.admin),
   validate(parseVoiceIntentSchema, 'body'),
   agentController.parseVoiceTranscript
+);
+
+// Explicit confirmation endpoint for mutating actions (booking create/cancel, worker availability)
+router.post(
+  '/confirm',
+  agentRateLimiter,
+  authenticate,
+  authorize(Role.customer, Role.worker, Role.admin),
+  validate(confirmAgentActionSchema, 'body'),
+  agentController.confirmAgentAction
+);
+
+// Clear active conversational session for authenticated user
+router.post(
+  '/reset',
+  agentRateLimiter,
+  authenticate,
+  authorize(Role.customer, Role.worker, Role.admin),
+  validate(resetAgentSessionSchema, 'body'),
+  agentController.resetSession
 );
 
 module.exports = router;

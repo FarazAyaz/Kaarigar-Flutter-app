@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:typed_data';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../models/public_worker_model.dart';
@@ -94,16 +96,26 @@ class CustomerRepository {
 
   Future<AiDiagnosisModel> diagnoseProblem({
     String text = '',
+    ServiceCategory? categoryHint,
+    List<String> answers = const [],
     List<({Uint8List bytes, String fileName})> photos = const [],
     Uint8List? audioBytes,
     String? audioFileName,
     String locale = 'en',
   }) async {
+    final cleanAnswers = answers
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(8)
+        .toList();
+
     if (photos.isEmpty && (audioBytes == null || audioBytes.isEmpty)) {
       final response = await _apiClient.post(
         '/ai/diagnose',
         body: {
           'text': text.trim(),
+          if (categoryHint != null) 'categoryHint': categoryHint.apiValue,
+          if (cleanAnswers.isNotEmpty) 'answers': cleanAnswers,
           'locale': locale,
         },
       );
@@ -135,6 +147,8 @@ class CustomerRepository {
       '/ai/diagnose',
       fields: {
         if (text.trim().isNotEmpty) 'text': text.trim(),
+        if (categoryHint != null) 'categoryHint': categoryHint.apiValue,
+        if (cleanAnswers.isNotEmpty) 'answers': jsonEncode(cleanAnswers),
         'locale': locale,
       },
       files: files,
@@ -144,5 +158,51 @@ class CustomerRepository {
       return AiDiagnosisModel.fromJson(response.data as Map<String, dynamic>);
     }
     throw ApiException.unexpected('Unexpected AI diagnosis response.');
+  }
+
+  Future<FairPriceEstimateModel> estimateFairPrice({
+    required ServiceCategory category,
+    String problemDescription = '',
+    String diagnosisTitle = '',
+    String diagnosisSummary = '',
+    String city = '',
+    String area = '',
+    String? complexity,
+    bool? materialsProvidedByCustomer,
+    List<String> answers = const [],
+    String locale = 'en',
+  }) async {
+    final cleanAnswers = answers
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(8)
+        .toList();
+
+    final response = await _apiClient.post(
+      '/ai/estimate-price',
+      body: {
+        'category': category.apiValue,
+        if (problemDescription.trim().isNotEmpty)
+          'problemDescription': problemDescription.trim(),
+        if (diagnosisTitle.trim().isNotEmpty)
+          'diagnosisTitle': diagnosisTitle.trim(),
+        if (diagnosisSummary.trim().isNotEmpty)
+          'diagnosisSummary': diagnosisSummary.trim(),
+        if (city.trim().isNotEmpty) 'city': city.trim(),
+        if (area.trim().isNotEmpty) 'area': area.trim(),
+        if (complexity != null && complexity.trim().isNotEmpty)
+          'complexity': complexity.trim(),
+        'materialsProvidedByCustomer': ?materialsProvidedByCustomer,
+        if (cleanAnswers.isNotEmpty) 'answers': cleanAnswers,
+        'locale': locale,
+      },
+    );
+
+    if (response.data is Map<String, dynamic>) {
+      return FairPriceEstimateModel.fromJson(
+        response.data as Map<String, dynamic>,
+      );
+    }
+    throw ApiException.unexpected('Unexpected fair price estimate response.');
   }
 }

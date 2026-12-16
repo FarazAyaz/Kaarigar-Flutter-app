@@ -94,10 +94,11 @@ test('Phase 4 Live API: /ai/diagnose (with cache), /ai/translate, /ai/worker-pro
   assert.equal(tr.status, 200, JSON.stringify(tr.json));
   assert.ok(tr.json.data.translatedText, 'Expected translated Urdu text');
 
-  // 3. Worker profile from voice
+  // 3. Worker profile from voice (worker-role authorized)
+  const worker = await login('imran.electrician@demo.kaarigar.pk');
   const wp = await api('/ai/worker-profile-from-voice', {
     method: 'POST',
-    token: customer.token,
+    token: worker.token,
     body: {
       transcript: 'Mera naam Kamran hai, 9 saal se AC ka kaam karta hoon F-10 mein',
     },

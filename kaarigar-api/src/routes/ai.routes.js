@@ -1,7 +1,8 @@
 const express = require('express');
+const { Role } = require('@prisma/client');
 const aiController = require('../controllers/ai.controller');
 const validate = require('../middleware/validate');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, authorize } = require('../middleware/auth');
 const { agentRateLimiter } = require('../middleware/rateLimiter');
 const { diagnosisUpload, voiceUpload } = require('../middleware/upload');
 const {
@@ -9,6 +10,7 @@ const {
   translateSchema,
   workerProfileFromVoiceSchema,
   workerJobLineSchema,
+  estimatePriceSchema,
 } = require('../validators/ai.validator');
 
 const router = express.Router();
@@ -16,6 +18,7 @@ const router = express.Router();
 router.post(
   '/diagnose',
   authenticate,
+  authorize(Role.customer, Role.admin),
   agentRateLimiter,
   diagnosisUpload.fields([
     { name: 'photos', maxCount: 3 },
@@ -44,6 +47,7 @@ router.post(
 router.post(
   '/worker-profile-from-voice',
   authenticate,
+  authorize(Role.worker),
   agentRateLimiter,
   voiceUpload.single('audio'),
   validate(workerProfileFromVoiceSchema),
@@ -56,6 +60,15 @@ router.post(
   agentRateLimiter,
   validate(workerJobLineSchema),
   aiController.workerJobLine
+);
+
+router.post(
+  '/estimate-price',
+  authenticate,
+  authorize(Role.customer, Role.admin),
+  agentRateLimiter,
+  validate(estimatePriceSchema),
+  aiController.estimatePrice
 );
 
 module.exports = router;
