@@ -96,7 +96,15 @@ function errorHandler(err, req, res, _next) {
     }
   }
 
-  if (env.nodeEnv !== 'production') {
+  if (env.nodeEnv === 'production') {
+    // Log minimal diagnostic context for Railway logs without exposing secrets or stack traces to clients
+    console.error('[500 Unhandled Error]', {
+      method: req.method,
+      path: req.originalUrl,
+      name: err?.name || 'Error',
+      message: err?.message || 'Unexpected error',
+    });
+  } else {
     console.error('Unhandled error:', err);
   }
 

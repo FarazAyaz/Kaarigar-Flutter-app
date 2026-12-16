@@ -1,4 +1,3 @@
-const path = require('node:path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -6,10 +5,13 @@ const morgan = require('morgan');
 const env = require('./utils/env');
 const routes = require('./routes');
 const { apiRateLimiter } = require('./middleware/rateLimiter');
+const { UPLOADS_ROOT } = require('./middleware/upload');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 app.disable('x-powered-by');
+// Trust the first reverse proxy hop (e.g. Railway) so express-rate-limit sees real client IPs
+app.set('trust proxy', 1);
 
 app.use(
   helmet({
@@ -29,7 +31,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use(
   '/uploads',
-  express.static(path.resolve(__dirname, '../uploads'), {
+  express.static(UPLOADS_ROOT, {
     maxAge: '1d',
   })
 );

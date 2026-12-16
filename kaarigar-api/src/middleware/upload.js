@@ -4,9 +4,15 @@ const crypto = require('node:crypto');
 const multer = require('multer');
 const AppError = require('../utils/AppError');
 
-const UPLOADS_ROOT = path.resolve(__dirname, '../../uploads');
+const UPLOADS_ROOT =
+  process.env.UPLOADS_DIR && process.env.UPLOADS_DIR.trim()
+    ? path.resolve(process.env.UPLOADS_DIR.trim())
+    : path.resolve(__dirname, '../../uploads');
 // Private directory OUTSIDE public `/uploads` static serving for sensitive CNIC documents
-const PRIVATE_UPLOADS_ROOT = path.resolve(__dirname, '../../private_uploads');
+const PRIVATE_UPLOADS_ROOT =
+  process.env.PRIVATE_UPLOADS_DIR && process.env.PRIVATE_UPLOADS_DIR.trim()
+    ? path.resolve(process.env.PRIVATE_UPLOADS_DIR.trim())
+    : path.resolve(__dirname, '../../private_uploads');
 const PRIVATE_VERIFICATIONS_DIR = path.join(PRIVATE_UPLOADS_ROOT, 'verifications');
 const PRIVATE_CNIC_TMP_DIR = path.join(PRIVATE_UPLOADS_ROOT, 'cnic_tmp');
 const VERIFICATIONS_DIR = path.join(UPLOADS_ROOT, 'verifications');
@@ -228,6 +234,8 @@ module.exports = {
   completionUpload,
   workerPhotoUpload,
   diagnosisUpload,
+  UPLOADS_ROOT,
+  PRIVATE_UPLOADS_ROOT,
   PRIVATE_VERIFICATIONS_DIR,
   PRIVATE_CNIC_TMP_DIR,
   VERIFICATIONS_DIR,
