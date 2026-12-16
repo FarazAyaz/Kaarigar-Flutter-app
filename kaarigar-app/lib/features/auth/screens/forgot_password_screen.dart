@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -40,7 +41,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         resizeToAvoidBottomInset: true,
-        appBar: AppBar(title: const Text('Reset Password')),
+        appBar: AppBar(title: Text(context.tr('Reset Password', 'پاس ورڈ ری سیٹ کریں'))),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -72,13 +73,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                               ),
                               const SizedBox(height: AppSpacing.md),
                               Text(
-                                'Reset Request Noted',
+                                context.tr(
+                                  'Reset Request Noted',
+                                  'ری سیٹ درخواست موصول ہو گئی',
+                                ),
                                 style: theme.textTheme.headlineSmall,
                                 textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: AppSpacing.xs),
                               Text(
-                                'Password recovery emails for ${_emailController.text.trim()} will be enabled once email delivery is connected in an upcoming release.',
+                                context.tr(
+                                  'Password recovery emails for ${_emailController.text.trim()} will be enabled once email delivery is connected in an upcoming release.',
+                                  '${_emailController.text.trim()} کے لیے پاس ورڈ بحالی کی ای میل آئندہ اپ ڈیٹ میں ای میل سروس منسلک ہونے پر فعال ہو جائے گی۔',
+                                ),
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: semantic.textSecondary,
                                 ),
@@ -86,7 +93,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                               ),
                               const SizedBox(height: AppSpacing.lg),
                               AppButton(
-                                label: 'Back to Sign In',
+                                label: context.tr('Back to Sign In', 'سائن ان پر واپس جائیں'),
                                 icon: Icons.arrow_back_rounded,
                                 onPressed: () => Navigator.of(context)
                                     .pushReplacementNamed(AppRoutes.login),
@@ -145,13 +152,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             ),
                             const SizedBox(height: AppSpacing.lg),
                             Text(
-                              'Forgot your password?',
+                              context.tr(
+                                'Forgot your password?',
+                                'پاس ورڈ بھول گئے؟',
+                              ),
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineLarge,
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
-                              'Enter the email linked to your Kaarigar account and we will prepare recovery instructions.',
+                              context.tr(
+                                'Enter the email linked to your Kaarigar account and we will prepare recovery instructions.',
+                                'اپنے کاریگر اکاؤنٹ سے منسلک ای میل درج کریں، ہم پاس ورڈ بحالی کی ہدایات تیار کر دیں گے۔',
+                              ),
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: semantic.textSecondary,
@@ -168,18 +181,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     AppTextField(
-                                      label: 'Email Address',
+                                      label: context.tr('Email Address', 'ای میل ایڈریس'),
                                       hint: 'name@example.com',
                                       controller: _emailController,
                                       prefixIcon: Icons.mail_outline_rounded,
                                       keyboardType: TextInputType.emailAddress,
                                       textInputAction: TextInputAction.done,
-                                      validator: AppValidators.email,
+                                      validator: (v) => AppValidators.email(
+                                        v,
+                                        isUrdu: context.readIsUrdu,
+                                      ),
                                       onFieldSubmitted: (_) => _handleSubmit(),
                                     ),
                                     const SizedBox(height: AppSpacing.lg),
                                     AppButton(
-                                      label: 'Send Reset Link',
+                                      label: context.tr('Send Reset Link', 'ری سیٹ لنک بھیجیں'),
                                       icon: Icons.send_rounded,
                                       onPressed: _handleSubmit,
                                     ),
@@ -193,7 +209,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                   .pushReplacementNamed(AppRoutes.login),
                               icon: const Icon(Icons.arrow_back_rounded, size: 18),
                               label: Text(
-                                'Remembered your password? Sign In',
+                                context.tr(
+                                  'Remembered your password? Sign In',
+                                  'پاس ورڈ یاد آ گیا؟ سائن ان کریں',
+                                ),
                                 style: theme.textTheme.labelLarge?.copyWith(
                                   color: colors.primary,
                                 ),

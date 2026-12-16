@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_provider.dart';
@@ -35,17 +36,17 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   bool _showWorkersDirectory = false;
 
   static const _verificationFilters = [
-    ('pending', 'Pending'),
-    ('approved', 'Approved'),
-    ('rejected', 'Rejected'),
-    ('all', 'All'),
+    ('pending', 'Pending', 'زیر غور'),
+    ('approved', 'Approved', 'منظور شدہ'),
+    ('rejected', 'Rejected', 'مسترد'),
+    ('all', 'All', 'تمام'),
   ];
 
   static const _complaintFilters = [
-    ('open', 'Open'),
-    ('resolved', 'Resolved'),
-    ('dismissed', 'Dismissed'),
-    ('all', 'All'),
+    ('open', 'Open', 'کھلی'),
+    ('resolved', 'Resolved', 'حل شدہ'),
+    ('dismissed', 'Dismissed', 'خارج شدہ'),
+    ('all', 'All', 'تمام'),
   ];
 
   @override
@@ -61,11 +62,15 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   }
 
   Future<void> _handleLogout() async {
+    final isUrdu = context.readIsUrdu;
     final confirmed = await showAppConfirmDialog(
       context,
-      title: 'Sign out of Admin Portal?',
-      message: 'Your session token will be cleared from this device.',
-      confirmLabel: 'Sign Out',
+      title: isUrdu ? 'ایڈمن پورٹل سے سائن آؤٹ کریں؟' : 'Sign out of Admin Portal?',
+      message: isUrdu
+          ? 'آپ کا سیشن اس ڈیوائس سے ہٹا دیا جائے گا۔'
+          : 'Your session token will be cleared from this device.',
+      confirmLabel: isUrdu ? 'سائن آؤٹ' : 'Sign Out',
+      cancelLabel: isUrdu ? 'منسوخ' : 'Cancel',
       isWarning: true,
       icon: Icons.logout_rounded,
     );
@@ -77,7 +82,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     if (!mounted) return;
     showAppSnackBar(
       context,
-      message: 'Signed out successfully.',
+      message: isUrdu ? 'کامیابی سے سائن آؤٹ ہو گئے۔' : 'Signed out successfully.',
       type: AppSnackBarType.info,
     );
   }
@@ -101,12 +106,16 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     ComplaintStatusType decision,
   ) async {
     final isResolve = decision == ComplaintStatusType.resolved;
+    final isUrdu = context.readIsUrdu;
 
     final remark = await showAppBottomSheet<String>(
       context,
-      title: isResolve ? 'Resolve Complaint' : 'Dismiss Complaint',
-      subtitle:
-          'Complaint by ${complaint.customerName} against ${complaint.workerName}',
+      title: isResolve
+          ? (isUrdu ? 'شکایت حل کریں' : 'Resolve Complaint')
+          : (isUrdu ? 'شکایت خارج کریں' : 'Dismiss Complaint'),
+      subtitle: isUrdu
+          ? '${complaint.customerName} کی شکایت بمقابلہ ${complaint.workerName}'
+          : 'Complaint by ${complaint.customerName} against ${complaint.workerName}',
       child: _ComplaintRemarkForm(isResolve: isResolve),
     );
 
@@ -134,18 +143,26 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             size: 28,
           ),
         ),
-        title: Text(isResolve ? 'Confirm Resolution' : 'Confirm Dismissal'),
+        title: Text(
+          isResolve
+              ? (isUrdu ? 'حل کی تصدیق کریں' : 'Confirm Resolution')
+              : (isUrdu ? 'خارج کرنے کی تصدیق کریں' : 'Confirm Dismissal'),
+        ),
         content: Text(
           isResolve
-              ? 'Mark this complaint as Resolved? The customer will see your resolution remark.'
-              : 'Dismiss this complaint? The customer will see your explanation remark.',
+              ? (isUrdu
+                  ? 'کیا اس شکایت کو حل شدہ نشان زد کیا جائے؟ صارف کو آپ کی رائے نظر آئے گی۔'
+                  : 'Mark this complaint as Resolved? The customer will see your resolution remark.')
+              : (isUrdu
+                  ? 'کیا اس شکایت کو خارج کیا جائے؟ صارف کو آپ کی وضاحت نظر آئے گی۔'
+                  : 'Dismiss this complaint? The customer will see your explanation remark.'),
           textAlign: TextAlign.center,
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
           OutlinedButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(isUrdu ? 'منسوخ' : 'Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -155,7 +172,11 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                   : semantic.error,
               foregroundColor: Colors.white,
             ),
-            child: Text(isResolve ? 'Resolve' : 'Dismiss'),
+            child: Text(
+              isResolve
+                  ? (isUrdu ? 'حل کریں' : 'Resolve')
+                  : (isUrdu ? 'خارج کریں' : 'Dismiss'),
+            ),
           ),
         ],
       ),
@@ -175,7 +196,9 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
       context.read<AdminProvider>().loadDashboard(force: true);
       showAppSnackBar(
         context,
-        message: 'Complaint marked as ${decision.label}.',
+        message: isUrdu
+            ? 'شکایت کا اسٹیٹس اپ ڈیٹ کر دیا گیا۔'
+            : 'Complaint marked as ${decision.label}.',
         type: isResolve ? AppSnackBarType.success : AppSnackBarType.warning,
       );
     } else if (feedbackProvider.actionError != null) {
@@ -192,6 +215,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     final themeProvider = context.watch<ThemeProvider>();
     final adminProvider = context.watch<AdminProvider>();
     final feedbackProvider = context.watch<FeedbackProvider>();
+    final isUrdu = context.isUrduLocale;
     final pendingCount = adminProvider.stats?.pendingVerifications ?? 0;
     final openComplaints = adminProvider.stats?.openComplaints ?? 0;
     final openFlags = adminProvider.overview?.openFlagsCount ?? 0;
@@ -199,13 +223,21 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     final isWide = width >= 900;
     final isExtended = width >= 1140;
 
-    final titles = [
-      'Admin Dashboard',
-      'Worker Verifications',
-      'Complaints',
-      'Bookings',
-      'Reviews & Flags',
-    ];
+    final titles = isUrdu
+        ? [
+            'ایڈمن ڈیش بورڈ',
+            'کاریگر تصدیق',
+            'شکایات',
+            'بکنگز',
+            'آراء اور الرٹس',
+          ]
+        : [
+            'Admin Dashboard',
+            'Worker Verifications',
+            'Complaints',
+            'Bookings',
+            'Reviews & Flags',
+          ];
 
     void onSelectTab(int index) {
       setState(() => _currentIndex = index);
@@ -261,9 +293,25 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           ],
         ),
         actions: [
+          Builder(
+            builder: (ctx) {
+              final loc = ctx.watch<LocaleProvider?>();
+              if (loc == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: Center(
+                  child: LanguageTogglePill(
+                    isUrdu: loc.isUrdu,
+                    onChanged: loc.setUrdu,
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
-            tooltip:
-                themeProvider.isDark ? 'Switch to Light' : 'Switch to Dark',
+            tooltip: themeProvider.isDark
+                ? (isUrdu ? 'لائٹ موڈ' : 'Switch to Light')
+                : (isUrdu ? 'ڈارک موڈ' : 'Switch to Dark'),
             icon: Icon(
               themeProvider.isDark
                   ? Icons.light_mode_rounded
@@ -272,7 +320,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             onPressed: themeProvider.toggleTheme,
           ),
           IconButton(
-            tooltip: 'Sign Out',
+            tooltip: isUrdu ? 'سائن آؤٹ' : 'Sign Out',
             icon: const Icon(Icons.logout_rounded),
             onPressed: _handleLogout,
           ),
@@ -331,7 +379,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                                     ),
                                   ),
                                   Text(
-                                    'Admin Console',
+                                    isUrdu ? 'ایڈمن کنسول' : 'Admin Console',
                                     style: TextStyle(
                                       color:
                                           Colors.white.withValues(alpha: 0.7),
@@ -361,10 +409,10 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                           ),
                   ),
                   destinations: [
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.dashboard_outlined),
-                      selectedIcon: Icon(Icons.dashboard_rounded),
-                      label: Text('Dashboard'),
+                    NavigationRailDestination(
+                      icon: const Icon(Icons.dashboard_outlined),
+                      selectedIcon: const Icon(Icons.dashboard_rounded),
+                      label: Text(isUrdu ? 'ڈیش بورڈ' : 'Dashboard'),
                     ),
                     NavigationRailDestination(
                       icon: Badge(
@@ -375,7 +423,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                         child: const Icon(Icons.fact_check_outlined),
                       ),
                       selectedIcon: const Icon(Icons.fact_check_rounded),
-                      label: const Text('Verifications'),
+                      label: Text(isUrdu ? 'تصدیق' : 'Verifications'),
                     ),
                     NavigationRailDestination(
                       icon: Badge(
@@ -385,12 +433,12 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                         child: const Icon(Icons.report_gmailerrorred_outlined),
                       ),
                       selectedIcon: const Icon(Icons.report_rounded),
-                      label: const Text('Complaints'),
+                      label: Text(isUrdu ? 'شکایات' : 'Complaints'),
                     ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.calendar_month_outlined),
-                      selectedIcon: Icon(Icons.calendar_month_rounded),
-                      label: Text('Bookings'),
+                    NavigationRailDestination(
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      selectedIcon: const Icon(Icons.calendar_month_rounded),
+                      label: Text(isUrdu ? 'بکنگز' : 'Bookings'),
                     ),
                     NavigationRailDestination(
                       icon: Badge(
@@ -400,7 +448,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                         child: const Icon(Icons.flag_outlined),
                       ),
                       selectedIcon: const Icon(Icons.flag_rounded),
-                      label: const Text('Flags'),
+                      label: Text(isUrdu ? 'الرٹس' : 'Flags'),
                     ),
                   ],
                 ),
@@ -414,10 +462,10 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
               selectedIndex: _currentIndex,
               onDestinationSelected: onSelectTab,
               destinations: [
-                const NavigationDestination(
-                  icon: Icon(Icons.dashboard_outlined),
-                  selectedIcon: Icon(Icons.dashboard_rounded),
-                  label: 'Dashboard',
+                NavigationDestination(
+                  icon: const Icon(Icons.dashboard_outlined),
+                  selectedIcon: const Icon(Icons.dashboard_rounded),
+                  label: isUrdu ? 'ڈیش بورڈ' : 'Dashboard',
                 ),
                 NavigationDestination(
                   icon: Badge(
@@ -430,7 +478,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     label: Text('$pendingCount'),
                     child: const Icon(Icons.fact_check_rounded),
                   ),
-                  label: 'Verifications',
+                  label: isUrdu ? 'تصدیق' : 'Verifications',
                 ),
                 NavigationDestination(
                   icon: Badge(
@@ -443,12 +491,12 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     label: Text('$openComplaints'),
                     child: const Icon(Icons.report_rounded),
                   ),
-                  label: 'Complaints',
+                  label: isUrdu ? 'شکایات' : 'Complaints',
                 ),
-                const NavigationDestination(
-                  icon: Icon(Icons.calendar_month_outlined),
-                  selectedIcon: Icon(Icons.calendar_month_rounded),
-                  label: 'Bookings',
+                NavigationDestination(
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  selectedIcon: const Icon(Icons.calendar_month_rounded),
+                  label: isUrdu ? 'بکنگز' : 'Bookings',
                 ),
                 NavigationDestination(
                   icon: Badge(
@@ -461,7 +509,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     label: Text('$openFlags'),
                     child: const Icon(Icons.flag_rounded),
                   ),
-                  label: 'Flags',
+                  label: isUrdu ? 'الرٹس' : 'Flags',
                 ),
               ],
             ),
@@ -475,14 +523,15 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   }) {
     final semantic = context.semanticColors;
     final colors = Theme.of(context).colorScheme;
+    final isUrdu = context.isUrduLocale;
     final stats = adminProvider.stats;
 
     if (stats == null) {
       if (adminProvider.dashboardError != null) {
         return ErrorState(
           title: adminProvider.isForbidden
-              ? 'Admin Access Required'
-              : 'Failed to Load Dashboard',
+              ? (isUrdu ? 'ایڈمن رسائی درکار ہے' : 'Admin Access Required')
+              : (isUrdu ? 'ڈیش بورڈ لوڈ نہیں ہو سکا' : 'Failed to Load Dashboard'),
           isOffline: adminProvider.isOffline,
           message: adminProvider.dashboardError!,
           onRetry: () => adminProvider.loadDashboard(force: true),
@@ -515,33 +564,35 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     final data = stats;
 
     final totalUsersCard = AdminStatCard(
-      label: 'Total Users',
+      label: isUrdu ? 'کل صارفین' : 'Total Users',
       value: data.totalUsers,
-      subtitle: '${data.totalCustomers} customers',
+      subtitle: isUrdu ? '${data.totalCustomers} صارفین' : '${data.totalCustomers} customers',
       icon: Icons.people_outline_rounded,
       accentColor: colors.primary,
     );
     final workersCard = AdminStatCard(
-      label: 'Workers',
+      label: isUrdu ? 'کاریگر' : 'Workers',
       value: data.totalWorkers,
-      subtitle: '${data.verifiedWorkers} verified',
+      subtitle: isUrdu ? '${data.verifiedWorkers} تصدیق شدہ' : '${data.verifiedWorkers} verified',
       icon: Icons.engineering_outlined,
       accentColor: semantic.success,
       onTap: () => _jumpToVerifications(status: 'approved'),
     );
     final pendingCard = AdminStatCard(
-      label: 'Pending Reviews',
+      label: isUrdu ? 'زیر غور درخواستیں' : 'Pending Reviews',
       value: data.pendingVerifications,
-      subtitle: data.pendingVerifications > 0 ? 'Needs action' : 'All caught up',
+      subtitle: data.pendingVerifications > 0
+          ? (isUrdu ? 'توجہ درکار' : 'Needs action')
+          : (isUrdu ? 'سب مکمل' : 'All caught up'),
       icon: Icons.pending_actions_rounded,
       accentColor: AppColors.accent,
       highlighted: data.pendingVerifications > 0,
       onTap: () => _jumpToVerifications(status: 'pending'),
     );
     final bookingsCard = AdminStatCard(
-      label: 'Bookings',
+      label: isUrdu ? 'بکنگز' : 'Bookings',
       value: data.totalBookings,
-      subtitle: 'All statuses',
+      subtitle: isUrdu ? 'تمام حالات' : 'All statuses',
       icon: Icons.calendar_month_outlined,
       accentColor: semantic.info,
       onTap: () => setState(() => _currentIndex = 3),
@@ -553,9 +604,11 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.all(isWide ? AppSpacing.lg : AppSpacing.screenPadding),
         children: [
-          const SectionHeader(
-            title: 'Platform Overview',
-            subtitle: 'Live metrics across Islamabad & Rawalpindi',
+          SectionHeader(
+            title: isUrdu ? 'پلیٹ فارم کا جائزہ' : 'Platform Overview',
+            subtitle: isUrdu
+                ? 'اسلام آباد اور راولپنڈی کے لائیو اعداد و شمار'
+                : 'Live metrics across Islamabad & Rawalpindi',
           ),
           const SizedBox(height: AppSpacing.sm),
           if (isWide)
@@ -602,11 +655,11 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           ),
           const SizedBox(height: AppSpacing.sm),
           AdminStatCard(
-            label: 'Open Complaints',
+            label: isUrdu ? 'کھلی شکایات' : 'Open Complaints',
             value: data.openComplaints,
             subtitle: data.openComplaints > 0
-                ? 'Tap to review and resolve'
-                : 'No open complaints',
+                ? (isUrdu ? 'جائزے اور حل کے لیے ٹیپ کریں' : 'Tap to review and resolve')
+                : (isUrdu ? 'کوئی کھلی شکایت نہیں' : 'No open complaints'),
             icon: Icons.report_problem_outlined,
             accentColor: semantic.error,
             highlighted: data.openComplaints > 0,
@@ -614,19 +667,22 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
           SectionHeader(
-            title: 'Recent Activity',
-            subtitle: 'Latest verification requests & platform events',
-            actionLabel: 'Review all',
+            title: isUrdu ? 'حالیہ سرگرمی' : 'Recent Activity',
+            subtitle: isUrdu
+                ? 'تازہ تصدیقی درخواستیں اور پلیٹ فارم ایونٹس'
+                : 'Latest verification requests & platform events',
+            actionLabel: isUrdu ? 'سب دیکھیں' : 'Review all',
             onAction: () => _jumpToVerifications(status: 'all'),
           ),
           const SizedBox(height: AppSpacing.sm),
           if (data.recentActivity.isEmpty)
-            const AppCard(
+            AppCard(
               child: EmptyState(
                 icon: Icons.history_rounded,
-                title: 'No recent activity',
-                subtitle:
-                    'Verification requests, bookings, and complaints will appear here.',
+                title: isUrdu ? 'کوئی حالیہ سرگرمی نہیں' : 'No recent activity',
+                subtitle: isUrdu
+                    ? 'تصدیقی درخواستیں، بکنگز اور شکایات یہاں نظر آئیں گی۔'
+                    : 'Verification requests, bookings, and complaints will appear here.',
               ),
             )
           else
@@ -664,6 +720,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   ) {
     final colors = Theme.of(context).colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
 
     return Column(
       children: [
@@ -685,14 +742,14 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
               children: [
                 Expanded(
                   child: _SegmentButton(
-                    label: 'Queue',
+                    label: isUrdu ? 'قطار' : 'Queue',
                     selected: !_showWorkersDirectory,
                     onTap: () => setState(() => _showWorkersDirectory = false),
                   ),
                 ),
                 Expanded(
                   child: _SegmentButton(
-                    label: 'All Workers',
+                    label: isUrdu ? 'تمام کاریگر' : 'All Workers',
                     selected: _showWorkersDirectory,
                     onTap: () {
                       setState(() => _showWorkersDirectory = true);
@@ -732,9 +789,9 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
               children: _verificationFilters.map((entry) {
                 final selected = adminProvider.selectedFilter == entry.$1;
                 return Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.xs),
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
                   child: ChoiceChip(
-                    label: Text(entry.$2),
+                    label: Text(isUrdu ? entry.$3 : entry.$2),
                     selected: selected,
                     selectedColor: colors.primary,
                     labelStyle:
@@ -778,10 +835,11 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     }
 
     if (adminProvider.verificationsError != null) {
+      final isUrdu = context.isUrduLocale;
       return ErrorState(
         title: adminProvider.isForbidden
-            ? 'Admin Access Required'
-            : 'Could Not Load Verifications',
+            ? (isUrdu ? 'ایڈمن رسائی درکار ہے' : 'Admin Access Required')
+            : (isUrdu ? 'تصدیقات لوڈ نہیں ہو سکیں' : 'Could Not Load Verifications'),
         isOffline: adminProvider.isOffline,
         message: adminProvider.verificationsError!,
         onRetry: () => adminProvider.loadVerifications(),
@@ -789,6 +847,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     }
 
     if (adminProvider.verifications.isEmpty) {
+      final isUrdu = context.isUrduLocale;
       return RefreshIndicator(
         onRefresh: () => adminProvider.loadVerifications(),
         child: ListView(
@@ -798,9 +857,12 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             AppCard(
               child: EmptyState(
                 icon: Icons.verified_user_outlined,
-                title: 'No ${adminProvider.selectedFilter} verifications',
-                subtitle:
-                    'Worker verification requests matching this filter will appear here.',
+                title: isUrdu
+                    ? 'اس فلٹر میں کوئی تصدیق نہیں'
+                    : 'No ${adminProvider.selectedFilter} verifications',
+                subtitle: isUrdu
+                    ? 'اس فلٹر سے مطابقت رکھنے والی کاریگر تصدیقی درخواستیں یہاں نظر آئیں گی۔'
+                    : 'Worker verification requests matching this filter will appear here.',
               ),
             ),
           ],
@@ -837,6 +899,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   ) {
     final colors = Theme.of(context).colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
 
     return Column(
       children: [
@@ -852,9 +915,9 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             children: _complaintFilters.map((entry) {
               final selected = feedbackProvider.adminComplaintFilter == entry.$1;
               return Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.xs),
+                padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
                 child: ChoiceChip(
-                  label: Text(entry.$2),
+                  label: Text(isUrdu ? entry.$3 : entry.$2),
                   selected: selected,
                   selectedColor: colors.primary,
                   labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -886,8 +949,8 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
               : feedbackProvider.adminComplaintsError != null
                   ? ErrorState(
                       title: feedbackProvider.isForbidden
-                          ? 'Admin Access Required'
-                          : 'Could Not Load Complaints',
+                          ? (isUrdu ? 'ایڈمن رسائی درکار ہے' : 'Admin Access Required')
+                          : (isUrdu ? 'شکایات لوڈ نہیں ہو سکیں' : 'Could Not Load Complaints'),
                       isOffline: feedbackProvider.isOffline,
                       message: feedbackProvider.adminComplaintsError!,
                       onRetry: feedbackProvider.loadAdminComplaints,
@@ -904,10 +967,12 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                                 AppCard(
                                   child: EmptyState(
                                     icon: Icons.support_agent_rounded,
-                                    title:
-                                        'No ${feedbackProvider.adminComplaintFilter} complaints',
-                                    subtitle:
-                                        'Customer complaints matching this filter will appear here.',
+                                    title: isUrdu
+                                        ? 'اس فلٹر میں کوئی شکایت نہیں'
+                                        : 'No ${feedbackProvider.adminComplaintFilter} complaints',
+                                    subtitle: isUrdu
+                                        ? 'اس فلٹر سے مطابقت رکھنے والی شکایات یہاں نظر آئیں گی۔'
+                                        : 'Customer complaints matching this filter will appear here.',
                                   ),
                                 ),
                               ],
@@ -1010,21 +1075,29 @@ class _ComplaintRemarkFormState extends State<_ComplaintRemarkForm> {
 
   @override
   Widget build(BuildContext context) {
+    final isUrdu = context.isUrduLocale;
     return Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppTextField(
-            label: 'Admin Resolution Remark',
+            label: isUrdu ? 'ایڈمن کا فیصلہ / تبصرہ' : 'Admin Resolution Remark',
             hint: widget.isResolve
-                ? 'e.g. Spoke with worker and issued formal warning.'
-                : 'e.g. Reviewed booking records; no violation found.',
+                ? (isUrdu
+                    ? 'مثلاً کاریگر سے بات کر کے باقاعدہ تنبیہ جاری کی گئی۔'
+                    : 'e.g. Spoke with worker and issued formal warning.')
+                : (isUrdu
+                    ? 'مثلاً بکنگ ریکارڈ چیک کیا گیا؛ کوئی خلاف ورزی نہیں ملی۔'
+                    : 'e.g. Reviewed booking records; no violation found.'),
             controller: _remarkController,
             maxLines: 3,
             validator: (v) {
               if (v == null || v.trim().length < 5) {
-                return 'Please enter at least 5 characters';
+                return context.trRead(
+                  'Please enter at least 5 characters',
+                  'براہ کرم کم از کم 5 حروف درج کریں',
+                );
               }
               return null;
             },
@@ -1032,8 +1105,8 @@ class _ComplaintRemarkFormState extends State<_ComplaintRemarkForm> {
           const SizedBox(height: AppSpacing.lg),
           AppButton(
             label: widget.isResolve
-                ? 'Continue to Resolve'
-                : 'Continue to Dismiss',
+                ? (isUrdu ? 'حل کی طرف بڑھیں' : 'Continue to Resolve')
+                : (isUrdu ? 'خارج کرنے کی طرف بڑھیں' : 'Continue to Dismiss'),
             icon: widget.isResolve
                 ? Icons.check_circle_outline_rounded
                 : Icons.cancel_outlined,
@@ -1141,6 +1214,7 @@ class _BookingsByCategoryChartCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
 
     final entries = ServiceCategory.values.map((cat) {
       return (cat, bookingsByCategory[cat.apiValue] ?? 0);
@@ -1168,7 +1242,7 @@ class _BookingsByCategoryChartCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Bookings by Trade',
+                  isUrdu ? 'شعبے کے مطابق بکنگز' : 'Bookings by Trade',
                   style: theme.textTheme.titleMedium,
                 ),
               ),
@@ -1180,7 +1254,7 @@ class _BookingsByCategoryChartCard extends StatelessWidget {
                   borderRadius: AppSpacing.borderRadiusPill,
                 ),
                 child: Text(
-                  'By category',
+                  isUrdu ? 'بلحاظ شعبہ' : 'By category',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.primary,
                     fontWeight: FontWeight.w700,
@@ -1258,6 +1332,7 @@ class _A1OverviewAnalyticsSection extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final sem = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final total = overview.totalWorkers.clamp(1, 999999);
 
     final weeklyCard = AppCard(
@@ -1269,7 +1344,7 @@ class _A1OverviewAnalyticsSection extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Bookings this week',
+                  isUrdu ? 'اس ہفتے کی بکنگز' : 'Bookings this week',
                   style: theme.textTheme.titleMedium,
                 ),
               ),
@@ -1280,7 +1355,7 @@ class _A1OverviewAnalyticsSection extends StatelessWidget {
                   borderRadius: AppSpacing.borderRadiusPill,
                 ),
                 child: Text(
-                  'By trade',
+                  isUrdu ? 'بلحاظ پیشہ' : 'By trade',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colors.primary,
                     fontWeight: FontWeight.w700,
@@ -1304,7 +1379,7 @@ class _A1OverviewAnalyticsSection extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Live Worker Status',
+                  isUrdu ? 'کاریگر کی لائیو صورتحال' : 'Live Worker Status',
                   style: theme.textTheme.titleMedium,
                 ),
               ),
@@ -1327,7 +1402,7 @@ class _A1OverviewAnalyticsSection extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      'Live',
+                      isUrdu ? 'لائیو' : 'Live',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: sem.success,
                         fontWeight: FontWeight.w700,
@@ -1362,7 +1437,7 @@ class _A1OverviewAnalyticsSection extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'Total',
+                          isUrdu ? 'کل' : 'Total',
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontSize: 10,
                             color: sem.textMuted,
@@ -1378,21 +1453,21 @@ class _A1OverviewAnalyticsSection extends StatelessWidget {
                 child: Column(
                   children: [
                     _StatusBarRow(
-                      label: 'Free',
+                      label: isUrdu ? 'دستیاب' : 'Free',
                       count: overview.freeWorkers,
                       ratio: overview.freeWorkers / total,
                       color: AppColors.primary,
                     ),
                     const SizedBox(height: 8),
                     _StatusBarRow(
-                      label: 'Busy (on a job)',
+                      label: isUrdu ? 'مصروف (کام پر)' : 'Busy (on a job)',
                       count: overview.busyWorkers,
                       ratio: overview.busyWorkers / total,
                       color: AppColors.accent,
                     ),
                     const SizedBox(height: 8),
                     _StatusBarRow(
-                      label: 'Offline / Unverified',
+                      label: isUrdu ? 'آف لائن / غیر تصدیق شدہ' : 'Offline / Unverified',
                       count: overview.offlineWorkers,
                       ratio: overview.offlineWorkers / total,
                       color: AppColors.slate400,
@@ -1426,8 +1501,12 @@ class _A1OverviewAnalyticsSection extends StatelessWidget {
                 Expanded(
                   child: Text(
                     overview.doubleBookingCount == 0
-                        ? '0 double-bookings — every worker has at most 1 active job'
-                        : '${overview.doubleBookingCount} double-booking alerts detected!',
+                        ? (isUrdu
+                            ? '0 ڈبل بکنگ — ہر کاریگر کے پاس زیادہ سے زیادہ 1 فعال کام ہے'
+                            : '0 double-bookings — every worker has at most 1 active job')
+                        : (isUrdu
+                            ? '${overview.doubleBookingCount} ڈبل بکنگ الرٹس!'
+                            : '${overview.doubleBookingCount} double-booking alerts detected!'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: overview.doubleBookingCount == 0
                           ? sem.textPrimary

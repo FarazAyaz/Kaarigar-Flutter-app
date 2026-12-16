@@ -28,6 +28,7 @@ import '../../features/worker/screens/worker_profile_wizard_screen.dart';
 import '../../features/worker/screens/worker_shell_screen.dart';
 import '../../features/worker/screens/worker_voice_onboarding_screen.dart';
 import '../constants/app_constants.dart';
+import '../widgets/server_diagnostics_screen.dart';
 import 'app_routes.dart';
 
 /// Built-in Flutter Navigator named-route router with role-aware route guards.
@@ -101,7 +102,8 @@ class AppRouter {
     final uri = Uri.tryParse(requestedName);
     final path = uri?.path ?? requestedName;
 
-    if (path == AppRoutes.designGallery) {
+    if (path == AppRoutes.designGallery ||
+        path == AppRoutes.serverDiagnostics) {
       return requestedName;
     }
 
@@ -151,9 +153,12 @@ class AppRouter {
     final args = settings.arguments;
     _currentPath = path;
 
-    // 1. Design Gallery
+    // 1. Design Gallery & Server Connection Diagnostics
     if (path == AppRoutes.designGallery) {
       return _buildPage(settings, const DesignGalleryScreen());
+    }
+    if (path == AppRoutes.serverDiagnostics) {
+      return _buildPage(settings, const ServerDiagnosticsScreen());
     }
 
     // 2. Auth & Public routes

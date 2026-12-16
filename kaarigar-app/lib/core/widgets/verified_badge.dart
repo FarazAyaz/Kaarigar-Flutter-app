@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../localization/locale_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
@@ -20,7 +21,7 @@ class VerifiedBadge extends StatelessWidget {
         Icons.verified_rounded,
         size: 16,
         color: semantic.success,
-        semanticLabel: 'Verified Kaarigar',
+        semanticLabel: context.tr('Verified Kaarigar', 'تصدیق شدہ کاریگر'),
       );
     }
 
@@ -46,7 +47,7 @@ class VerifiedBadge extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            'Verified',
+            context.tr('Verified', 'تصدیق شدہ'),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: semantic.success,
                   fontWeight: FontWeight.w700,

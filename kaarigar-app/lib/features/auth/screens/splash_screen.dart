@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
+import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_button.dart';
@@ -107,15 +109,36 @@ class _SplashScreenState extends State<SplashScreen>
                                 ErrorState(
                                   isOffline: true,
                                   message: auth.errorMessage ??
-                                      'Could not verify your saved session because the server is offline.',
+                                      context.tr(
+                                        'Could not verify your saved session because the server is offline.',
+                                        'سرور آف لائن ہونے کی وجہ سے آپ کا محفوظ سیشن چیک نہیں ہو سکا۔',
+                                      ),
                                   onRetry: () => auth.restoreSession(),
                                 ),
                                 const SizedBox(height: AppSpacing.xs),
                                 AppButton(
-                                  label: 'Sign in with another account',
+                                  label: context.tr(
+                                    'Sign in with another account',
+                                    'دوسرے اکاؤنٹ سے سائن ان کریں',
+                                  ),
                                   variant: AppButtonVariant.outline,
                                   size: AppButtonSize.medium,
                                   onPressed: () => auth.resetToLogin(),
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                TextButton.icon(
+                                  onPressed: () => Navigator.of(context)
+                                      .pushNamed(AppRoutes.serverDiagnostics),
+                                  icon: const Icon(
+                                    Icons.monitor_heart_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    context.tr(
+                                      'Server Connection Diagnostics',
+                                      'سرور کنکشن چیک کریں',
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -142,7 +165,10 @@ class _SplashScreenState extends State<SplashScreen>
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Apka Ghar, Hamara Kaarigar',
+                                    context.tr(
+                                      'Apka Ghar, Hamara Kaarigar',
+                                      'آپ کا گھر، ہمارا کاریگر',
+                                    ),
                                     textAlign: TextAlign.center,
                                     style: theme.textTheme.titleMedium?.copyWith(
                                       color: AppColors.accent,
@@ -151,7 +177,9 @@ class _SplashScreenState extends State<SplashScreen>
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    AppConstants.tagline,
+                                    AppConstants.localizedTagline(
+                                      context.isUrduLocale,
+                                    ),
                                     textAlign: TextAlign.center,
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: Colors.white.withValues(alpha: 0.78),

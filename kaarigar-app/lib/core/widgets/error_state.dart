@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../localization/locale_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import 'app_button.dart';
@@ -23,6 +24,14 @@ class ErrorState extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
+    final resolvedTitle = isOffline
+        ? context.tr('Server Unreachable', 'سرور سے رابطہ نہیں ہو سکا')
+        : (title == 'Something went wrong'
+            ? context.tr('Something went wrong', 'کچھ غلط ہو گیا')
+            : title);
+    final resolvedRetry = retryLabel == 'Try Again'
+        ? context.tr('Try Again', 'دوبارہ کوشش کریں')
+        : retryLabel;
 
     return Center(
       child: Padding(
@@ -50,7 +59,7 @@ class ErrorState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              isOffline ? 'Server Unreachable' : title,
+              resolvedTitle,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge,
             ),
@@ -64,7 +73,7 @@ class ErrorState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
-              label: retryLabel,
+              label: resolvedRetry,
               icon: Icons.refresh_rounded,
               onPressed: onRetry,
               size: AppButtonSize.medium,

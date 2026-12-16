@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 
 function requireEnv(key) {
   const value = process.env[key];
@@ -27,6 +27,7 @@ function isRealSecret(value) {
 }
 
 const env = {
+  host: (process.env.HOST || '0.0.0.0').trim(),
   port: Number.parseInt(process.env.PORT || '5000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
   corsOrigin: process.env.CORS_ORIGIN || '*',

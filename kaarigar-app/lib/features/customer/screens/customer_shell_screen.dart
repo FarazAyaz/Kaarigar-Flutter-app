@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/localization/locale_provider.dart';
@@ -90,10 +90,13 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
 
   Future<void> _openFilterSheet() async {
     final provider = context.read<CustomerProvider>();
+    final isUrdu = context.readIsUrdu;
     final updated = await showAppBottomSheet<WorkerFilters>(
       context,
-      title: 'Filter Kaarigars',
-      subtitle: 'Refine by area, price, rating, and verification',
+      title: isUrdu ? 'کاریگر فلٹر کریں' : 'Filter Kaarigars',
+      subtitle: isUrdu
+          ? 'علاقہ، قیمت، ریٹنگ اور تصدیق کے مطابق تلاش کریں'
+          : 'Refine by area, price, rating, and verification',
       child: WorkerFilterSheetContent(initialFilters: provider.filters),
     );
     if (updated != null && mounted) {
@@ -103,16 +106,19 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
 
   Future<void> _openAreaPicker() async {
     final provider = context.read<CustomerProvider>();
+    final isUrdu = context.readIsUrdu;
     final chosen = await showAppBottomSheet<String>(
       context,
-      title: 'Choose Service Area',
-      subtitle: 'Islamabad & Rawalpindi coverage zones',
+      title: isUrdu ? 'سروس کا علاقہ منتخب کریں' : 'Choose Service Area',
+      subtitle: isUrdu
+          ? 'اسلام آباد اور راولپنڈی کے سروس علاقے'
+          : 'Islamabad & Rawalpindi coverage zones',
       child: Wrap(
         spacing: AppSpacing.xs,
         runSpacing: AppSpacing.xs,
         children: [
           ChoiceChip(
-            label: const Text('All Areas'),
+            label: Text(isUrdu ? 'تمام علاقے' : 'All Areas'),
             selected: provider.filters.area == null,
             onSelected: (_) => Navigator.of(context).pop(''),
           ),
@@ -134,11 +140,15 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   }
 
   Future<void> _handleLogout() async {
+    final isUrdu = context.readIsUrdu;
     final confirmed = await showAppConfirmDialog(
       context,
-      title: 'Sign out of Kaarigar?',
-      message: 'Your session token will be cleared from this device.',
-      confirmLabel: 'Sign Out',
+      title: isUrdu ? 'کاریگر سے سائن آؤٹ کریں؟' : 'Sign out of Kaarigar?',
+      message: isUrdu
+          ? 'آپ کا سیشن اس ڈیوائس سے ہٹا دیا جائے گا۔'
+          : 'Your session token will be cleared from this device.',
+      confirmLabel: isUrdu ? 'سائن آؤٹ' : 'Sign Out',
+      cancelLabel: isUrdu ? 'منسوخ' : 'Cancel',
       isDestructive: true,
       icon: Icons.logout_rounded,
     );
@@ -152,17 +162,23 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     if (!mounted) return;
     showAppSnackBar(
       context,
-      message: 'Signed out successfully.',
+      message: context.trRead(
+        'Signed out successfully.',
+        'آپ کامیابی سے سائن آؤٹ ہو گئے ہیں۔',
+      ),
       type: AppSnackBarType.info,
     );
   }
 
   Future<void> _openReviewSheet(BookingModel booking) async {
+    final isUrdu = context.readIsUrdu;
     context.read<FeedbackProvider>().clearActionError();
     final submitted = await showAppBottomSheet<bool>(
       context,
-      title: 'Rate ${booking.workerName}',
-      subtitle: 'Share your experience with ${booking.workerName}',
+      title: isUrdu ? '${booking.workerName} کو ریٹ کریں' : 'Rate ${booking.workerName}',
+      subtitle: isUrdu
+          ? '${booking.workerName} کے کام کے بارے میں اپنا تجربہ بتائیں'
+          : 'Share your experience with ${booking.workerName}',
       child: ReviewFormSheetContent(
         bookingId: booking.id,
         workerName: booking.workerName,
@@ -171,7 +187,10 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     if (submitted == true && mounted) {
       showAppSnackBar(
         context,
-        message: 'Thank you! Your review has been published.',
+        message: context.trRead(
+          'Thank you! Your review has been published.',
+          'شکریہ! آپ کا ریویو شائع کر دیا گیا ہے۔',
+        ),
         type: AppSnackBarType.success,
       );
       await context.read<BookingProvider>().loadCustomerBookings();
@@ -179,11 +198,14 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   }
 
   Future<void> _openComplaintSheet(BookingModel booking) async {
+    final isUrdu = context.readIsUrdu;
     context.read<FeedbackProvider>().clearActionError();
     final filed = await showAppBottomSheet<bool>(
       context,
-      title: 'File a Complaint',
-      subtitle: 'Report an issue regarding ${booking.workerName}',
+      title: isUrdu ? 'شکایت درج کریں' : 'File a Complaint',
+      subtitle: isUrdu
+          ? '${booking.workerName} سے متعلق شکایت درج کریں'
+          : 'Report an issue regarding ${booking.workerName}',
       child: ComplaintFormSheetContent(
         workerId: booking.workerId,
         workerName: booking.workerName,
@@ -192,7 +214,10 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     if (filed == true && mounted) {
       showAppSnackBar(
         context,
-        message: 'Complaint submitted for admin review.',
+        message: context.trRead(
+          'Complaint submitted for admin review.',
+          'شکایت ایڈمن کے جائزے کے لیے جمع کر دی گئی ہے۔',
+        ),
         type: AppSnackBarType.success,
       );
     }
@@ -215,15 +240,20 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     final chatProvider = context.read<ChatProvider>();
     await chatProvider.loadThreads();
     if (!mounted) return;
+    final isUrdu = context.readIsUrdu;
     await showAppBottomSheet<void>(
       context,
-      title: 'Updates & Messages',
-      subtitle: 'Recent booking conversations and status updates',
+      title: isUrdu ? 'اپ ڈیٹس اور پیغامات' : 'Updates & Messages',
+      subtitle: isUrdu
+          ? 'حالیہ بکنگ گفتگو اور اسٹیٹس اپ ڈیٹس'
+          : 'Recent booking conversations and status updates',
       child: chatProvider.threads.isEmpty
-          ? const EmptyState(
+          ? EmptyState(
               icon: Icons.notifications_none_rounded,
-              title: 'No recent messages',
-              subtitle: 'Start a booking to chat with your verified Kaarigar.',
+              title: isUrdu ? 'کوئی حالیہ پیغام نہیں' : 'No recent messages',
+              subtitle: isUrdu
+                  ? 'تصدیق شدہ کاریگر سے بات چیت کے لیے بکنگ شروع کریں۔'
+                  : 'Start a booking to chat with your verified Kaarigar.',
             )
           : Column(
               mainAxisSize: MainAxisSize.min,
@@ -880,11 +910,17 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                     onRetry: () => customerProvider.loadInitial(force: true),
                   ),
                 ] else if (featuredWorkers.isEmpty) ...[
-                  const AppCard(
+                  AppCard(
                     child: EmptyState(
                       icon: Icons.search_off_rounded,
-                      title: 'No verified workers found yet',
-                      subtitle: 'Pull down to refresh or tap Search to browse.',
+                      title: loc.t(
+                        'No verified workers found yet',
+                        'ابھی کوئی تصدیق شدہ کاریگر نہیں ملا',
+                      ),
+                      subtitle: loc.t(
+                        'Pull down to refresh or tap Search to browse.',
+                        'ریفریش کرنے کے لیے نیچے کھینچیں یا تلاش پر ٹیپ کریں۔',
+                      ),
                     ),
                   ),
                 ] else ...[
@@ -932,6 +968,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final filters = customerProvider.filters;
 
     return RefreshIndicator(
@@ -954,7 +991,9 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   textInputAction: TextInputAction.search,
                   onSubmitted: (val) => customerProvider.updateSearchQuery(val),
                   decoration: InputDecoration(
-                    hintText: 'Search electrician, AC, plumber, G-10...',
+                    hintText: isUrdu
+                        ? 'الیکٹریشن، اے سی، پلمبر، G-10 تلاش کریں...'
+                        : 'Search electrician, AC, plumber, G-10...',
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
@@ -975,7 +1014,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 isLabelVisible: filters.activeSheetFilterCount > 0,
                 label: Text('${filters.activeSheetFilterCount}'),
                 child: IconButton.filledTonal(
-                  tooltip: 'Filter workers',
+                  tooltip: isUrdu ? 'کاریگر فلٹر کریں' : 'Filter workers',
                   onPressed: _openFilterSheet,
                   style: IconButton.styleFrom(
                     backgroundColor: semantic.tealSurface,
@@ -998,7 +1037,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
             child: Row(
               children: [
                 FilterChip(
-                  label: const Text('Available now'),
+                  label: Text(isUrdu ? 'ابھی دستیاب' : 'Available now'),
                   selected: filters.availableNow,
                   selectedColor: colors.primary,
                   checkmarkColor: colors.onPrimary,
@@ -1013,7 +1052,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 FilterChip(
-                  label: const Text('Under 3 km'),
+                  label: Text(isUrdu ? '3 کلومیٹر کے اندر' : 'Under 3 km'),
                   selected: filters.maxDistanceKm == 3,
                   selectedColor: colors.primary,
                   checkmarkColor: colors.onPrimary,
@@ -1033,7 +1072,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 FilterChip(
-                  label: const Text('Verified only'),
+                  label: Text(isUrdu ? 'صرف تصدیق شدہ' : 'Verified only'),
                   selected: filters.verifiedOnly,
                   selectedColor: colors.primary,
                   checkmarkColor: colors.onPrimary,
@@ -1053,7 +1092,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                     size: 15,
                     color: colors.primary,
                   ),
-                  label: Text(filters.area ?? 'Any area'),
+                  label: Text(filters.area ?? (isUrdu ? 'کوئی بھی علاقہ' : 'Any area')),
                   onPressed: _openAreaPicker,
                 ),
                 const SizedBox(width: AppSpacing.xs),
@@ -1076,7 +1115,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 const SizedBox(width: AppSpacing.xs),
                 for (final cat in ServiceCategory.values) ...[
                   FilterChip(
-                    label: Text(cat.label),
+                    label: Text(cat.localizedLabel(isUrdu)),
                     selected: filters.category == cat,
                     selectedColor: colors.primary,
                     checkmarkColor: colors.onPrimary,
@@ -1098,7 +1137,9 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
             children: [
               Expanded(
                 child: Text(
-                  '${customerProvider.total} kaarigars available',
+                  isUrdu
+                      ? '${customerProvider.total} کاریگر دستیاب ہیں'
+                      : '${customerProvider.total} kaarigars available',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -1120,10 +1161,19 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: colors.primary,
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'rating', child: Text('Best match')),
-                    DropdownMenuItem(value: 'distance', child: Text('Nearest')),
-                    DropdownMenuItem(value: 'rate', child: Text('Lowest rate')),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'rating',
+                      child: Text(isUrdu ? 'بہترین میچ' : 'Best match'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'distance',
+                      child: Text(isUrdu ? 'سب سے قریب' : 'Nearest'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'rate',
+                      child: Text(isUrdu ? 'کم ترین نرخ' : 'Lowest rate'),
+                    ),
                   ],
                   onChanged: (val) {
                     if (val != null) {
@@ -1158,10 +1208,13 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
             AppCard(
               child: EmptyState(
                 icon: Icons.search_off_rounded,
-                title: 'No matching workers found',
-                subtitle:
-                    'Try clearing your search or widening your area/price filters.',
-                actionLabel: 'Reset Filters',
+                title: isUrdu
+                    ? 'کوئی ملتا جلتا کاریگر نہیں ملا'
+                    : 'No matching workers found',
+                subtitle: isUrdu
+                    ? 'تلاش صاف کریں یا علاقہ/قیمت کے فلٹر وسیع کریں۔'
+                    : 'Try clearing your search or widening your area/price filters.',
+                actionLabel: isUrdu ? 'فلٹر صاف کریں' : 'Reset Filters',
                 onAction: () {
                   _searchController.clear();
                   customerProvider.clearAllFilters();
@@ -1204,7 +1257,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.xs),
                 child: AppButton(
-                  label: 'Load More Workers',
+                  label: isUrdu ? 'مزید کاریگر لوڈ کریں' : 'Load More Workers',
                   variant: AppButtonVariant.outline,
                   size: AppButtonSize.medium,
                   onPressed: customerProvider.loadMore,
@@ -1223,14 +1276,27 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   ) {
     final colors = Theme.of(context).colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
 
     final tabs = [
-      ('Active', bookingProvider.activeCustomerBookings),
-      ('Completed', bookingProvider.completedCustomerBookings),
-      ('Cancelled', bookingProvider.cancelledCustomerBookings),
+      (
+        isUrdu ? 'جاری' : 'Active',
+        isUrdu ? 'جاری بکنگز نہیں ہیں' : 'No active bookings',
+        bookingProvider.activeCustomerBookings,
+      ),
+      (
+        isUrdu ? 'مکمل' : 'Completed',
+        isUrdu ? 'کوئی مکمل بکنگ نہیں ہے' : 'No completed bookings',
+        bookingProvider.completedCustomerBookings,
+      ),
+      (
+        isUrdu ? 'منسوخ' : 'Cancelled',
+        isUrdu ? 'کوئی منسوخ بکنگ نہیں ہے' : 'No cancelled bookings',
+        bookingProvider.cancelledCustomerBookings,
+      ),
     ];
 
-    final List<BookingModel> visible = tabs[_bookingsTabIndex].$2;
+    final List<BookingModel> visible = tabs[_bookingsTabIndex].$3;
 
     return Column(
       children: [
@@ -1266,7 +1332,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                       ),
                       child: Center(
                         child: Text(
-                          '${tabs[index].$1} (${tabs[index].$2.length})',
+                          '${tabs[index].$1} (${tabs[index].$3.length})',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -1314,11 +1380,11 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                                 AppCard(
                                   child: EmptyState(
                                     icon: Icons.event_note_outlined,
-                                    title:
-                                        'No ${tabs[_bookingsTabIndex].$1.toLowerCase()} bookings',
-                                    subtitle:
-                                        'Browse verified electricians, plumbers, AC technicians, carpenters, mechanics, and painters from Home.',
-                                    actionLabel: 'Explore Workers',
+                                    title: tabs[_bookingsTabIndex].$2,
+                                    subtitle: isUrdu
+                                        ? 'ہوم سے تصدیق شدہ الیکٹریشن، پلمبر، اے سی ٹیکنیشن، کارپینٹر، مکینک اور پینٹر دیکھیں۔'
+                                        : 'Browse verified electricians, plumbers, AC technicians, carpenters, mechanics, and painters from Home.',
+                                    actionLabel: isUrdu ? 'کاریگر دیکھیں' : 'Explore Workers',
                                     onAction: () =>
                                         setState(() => _currentIndex = 0),
                                   ),
@@ -1412,24 +1478,30 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      user?.name ?? 'Customer',
+                      user?.name ?? (loc.isUrdu ? 'صارف' : 'Customer'),
                       style: theme.textTheme.titleLarge?.copyWith(
                         color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      user?.email ?? '',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.85),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        user?.email ?? '',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
                       ),
                     ),
                     if (user?.phone.isNotEmpty == true) ...[
                       const SizedBox(height: 2),
-                      Text(
-                        user!.phone,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.primarySoftLight,
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          user!.phone,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.primarySoftLight,
+                          ),
                         ),
                       ),
                     ],
@@ -1462,9 +1534,15 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('My Complaints', style: theme.textTheme.titleMedium),
                     Text(
-                      'Track submitted complaints and admin remarks',
+                      loc.t('My Complaints', 'میری شکایات'),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    Text(
+                      loc.t(
+                        'Track submitted complaints and admin remarks',
+                        'درج کردہ شکایات اور ایڈمن کی رائے دیکھیں',
+                      ),
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
@@ -1579,7 +1657,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
         ),
         const SizedBox(height: AppSpacing.lg),
         AppButton(
-          label: 'Sign Out',
+          label: loc.t('Sign Out', 'سائن آؤٹ کریں'),
           icon: Icons.logout_rounded,
           variant: AppButtonVariant.outline,
           onPressed: _handleLogout,
@@ -1759,6 +1837,7 @@ class _CustomerBookingCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
     final isDark = theme.brightness == Brightness.dark;
+    final isUrdu = context.isUrduLocale;
 
     return AppCard(
       onTap: onTrack,
@@ -1802,7 +1881,7 @@ class _CustomerBookingCard extends StatelessWidget {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            '· ${booking.category.label}',
+                            '· ${booking.category.localizedLabel(isUrdu)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelSmall?.copyWith(
@@ -1840,7 +1919,9 @@ class _CustomerBookingCard extends StatelessWidget {
               booking.declineReason!.trim().isNotEmpty) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Reason: ${booking.declineReason}',
+              isUrdu
+                  ? 'وجہ: ${booking.declineReason}'
+                  : 'Reason: ${booking.declineReason}',
               style: theme.textTheme.bodySmall?.copyWith(color: semantic.error),
             ),
           ],
@@ -1855,11 +1936,14 @@ class _CustomerBookingCard extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
-                      'PKR ${_rateFormat.format(booking.effectivePrice)}',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: colors.primary,
-                        fontWeight: FontWeight.w800,
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        'PKR ${_rateFormat.format(booking.effectivePrice)}',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     if (booking.status == BookingStatus.completed &&
@@ -1874,7 +1958,7 @@ class _CustomerBookingCard extends StatelessWidget {
                           borderRadius: AppSpacing.borderRadiusPill,
                         ),
                         child: Text(
-                          'Reviewed',
+                          isUrdu ? 'ریویو مکمل' : 'Reviewed',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: semantic.success,
                           ),
@@ -1886,7 +1970,7 @@ class _CustomerBookingCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               if (booking.isActive) ...[
                 IconButton.outlined(
-                  tooltip: 'Chat',
+                  tooltip: isUrdu ? 'چیٹ' : 'Chat',
                   visualDensity: VisualDensity.compact,
                   onPressed: onChat,
                   icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
@@ -1902,11 +1986,11 @@ class _CustomerBookingCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(11),
                     ),
                   ),
-                  child: const Text('Track'),
+                  child: Text(isUrdu ? 'ٹریک کریں' : 'Track'),
                 ),
               ] else if (booking.status == BookingStatus.completed) ...[
                 IconButton.outlined(
-                  tooltip: 'Report an issue',
+                  tooltip: isUrdu ? 'مسئلہ رپورٹ کریں' : 'Report an issue',
                   visualDensity: VisualDensity.compact,
                   onPressed: onReport,
                   icon: const Icon(Icons.flag_outlined, size: 18),
@@ -1921,7 +2005,7 @@ class _CustomerBookingCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(11),
                       ),
                     ),
-                    child: const Text('Book again'),
+                    child: Text(isUrdu ? 'دوبارہ بک کریں' : 'Book again'),
                   )
                 else
                   FilledButton(
@@ -1934,9 +2018,9 @@ class _CustomerBookingCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(11),
                       ),
                     ),
-                    child: const Text(
-                      'Leave Review',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                    child: Text(
+                      isUrdu ? 'ریویو دیں' : 'Leave Review',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
               ] else ...[
@@ -1948,7 +2032,7 @@ class _CustomerBookingCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(11),
                     ),
                   ),
-                  child: const Text('Details'),
+                  child: Text(isUrdu ? 'تفصیلات' : 'Details'),
                 ),
               ],
             ],

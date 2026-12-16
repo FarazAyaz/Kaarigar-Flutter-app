@@ -1,4 +1,5 @@
 const agentService = require('../services/agent.service');
+const { getRequestLocale } = require('../utils/i18n');
 const { sendSuccess } = require('../utils/response');
 
 async function parseVoiceTranscript(req, res) {
@@ -12,7 +13,7 @@ async function parseVoiceTranscript(req, res) {
 
   const result = await agentService.parseVoiceBookingIntent({
     transcript,
-    locale,
+    locale: locale || getRequestLocale(req),
     timezoneOffsetMinutes,
     sessionId,
     resetSession,
@@ -29,7 +30,7 @@ async function confirmAgentAction(req, res) {
     sessionId,
     actionType,
     confirm,
-    locale,
+    locale: locale || getRequestLocale(req),
     payload,
     user: req.user,
   });

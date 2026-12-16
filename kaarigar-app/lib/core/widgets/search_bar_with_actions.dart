@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../localization/locale_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
@@ -37,7 +38,7 @@ class SearchBarWithActions extends StatelessWidget {
     final iconFg = isDark ? AppColors.primaryDarkMode : AppColors.primary;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 5, 5, 5),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 5, 5, 5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(16),
@@ -64,7 +65,12 @@ class SearchBarWithActions extends StatelessWidget {
                 color: isDark ? Colors.white : AppColors.slate900,
               ),
               decoration: InputDecoration(
-                hintText: hintText,
+                hintText: hintText == 'Search services, electrician, AC...'
+                    ? context.tr(
+                        'Search services, electrician, AC...',
+                        'سروسز، الیکٹریشن، اے سی تلاش کریں...',
+                      )
+                    : hintText,
                 hintStyle: theme.textTheme.bodyMedium?.copyWith(
                   color: AppColors.slate400,
                 ),
@@ -79,7 +85,9 @@ class SearchBarWithActions extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           _SquareActionButton(
-            tooltip: micEnabled ? 'Voice booking assistant' : 'Voice coming soon',
+            tooltip: micEnabled
+                ? context.tr('Voice booking assistant', 'آواز سے بکنگ اسسٹنٹ')
+                : context.tr('Voice coming soon', 'وائس جلد آ رہا ہے'),
             backgroundColor: iconTileBg,
             iconColor: micEnabled ? iconFg : iconFg.withValues(alpha: 0.4),
             icon: Icons.mic_none_rounded,
@@ -92,7 +100,9 @@ class SearchBarWithActions extends StatelessWidget {
           ),
           const SizedBox(width: 5),
           _SquareActionButton(
-            tooltip: cameraEnabled ? 'AI photo diagnosis' : 'Photo diagnosis',
+            tooltip: cameraEnabled
+                ? context.tr('AI photo diagnosis', 'تصویر سے AI تشخیص')
+                : context.tr('Photo diagnosis', 'تصویر سے تشخیص'),
             backgroundColor: iconTileBg,
             iconColor: cameraEnabled ? iconFg : iconFg.withValues(alpha: 0.35),
             icon: Icons.camera_alt_outlined,

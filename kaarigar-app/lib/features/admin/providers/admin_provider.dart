@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../../core/network/api_exception.dart';
+import '../../feedback/models/review_analysis_model.dart';
 import '../data/admin_repository.dart';
 import '../models/admin_console_models.dart';
 import '../models/admin_stats_model.dart';
@@ -13,6 +14,7 @@ class AdminProvider extends ChangeNotifier {
   AdminStatsModel? _stats;
   AdminOverviewModel? _overview;
   AdminTrustSummary? _trust;
+  AdminReviewInsightsModel? _reviewInsights;
   List<AdminVerificationItem> _verifications = const [];
   List<AdminWorkerRow> _workers = const [];
   List<AdminBookingRow> _bookings = const [];
@@ -21,22 +23,27 @@ class AdminProvider extends ChangeNotifier {
   String _selectedFilter = 'pending'; // pending | approved | rejected | all
   String _workerTab = 'all';
   String _flagFilter = 'open';
+  String _insightsCategory = 'all';
 
   bool _isLoadingDashboard = false;
   bool _isLoadingVerifications = false;
   bool _isLoadingWorkers = false;
   bool _isLoadingBookings = false;
   bool _isLoadingFlags = false;
+  bool _isLoadingReviewInsights = false;
   bool _isReviewing = false;
   bool _isForbidden = false;
   bool _isOffline = false;
+  bool _isReviewInsightsOffline = false;
   String? _dashboardError;
   String? _verificationsError;
+  String? _reviewInsightsError;
   String? _actionError;
 
   AdminStatsModel? get stats => _stats;
   AdminOverviewModel? get overview => _overview;
   AdminTrustSummary? get trust => _trust;
+  AdminReviewInsightsModel? get reviewInsights => _reviewInsights;
   List<AdminVerificationItem> get verifications => _verifications;
   List<AdminWorkerRow> get workers => _workers;
   List<AdminBookingRow> get bookings => _bookings;
@@ -45,17 +52,21 @@ class AdminProvider extends ChangeNotifier {
   String get selectedFilter => _selectedFilter;
   String get workerTab => _workerTab;
   String get flagFilter => _flagFilter;
+  String get insightsCategory => _insightsCategory;
 
   bool get isLoadingDashboard => _isLoadingDashboard;
   bool get isLoadingVerifications => _isLoadingVerifications;
   bool get isLoadingWorkers => _isLoadingWorkers;
   bool get isLoadingBookings => _isLoadingBookings;
   bool get isLoadingFlags => _isLoadingFlags;
+  bool get isLoadingReviewInsights => _isLoadingReviewInsights;
   bool get isReviewing => _isReviewing;
   bool get isForbidden => _isForbidden;
   bool get isOffline => _isOffline;
+  bool get isReviewInsightsOffline => _isReviewInsightsOffline;
   String? get dashboardError => _dashboardError;
   String? get verificationsError => _verificationsError;
+  String? get reviewInsightsError => _reviewInsightsError;
   String? get actionError => _actionError;
 
   String resolveDocumentUrl(String relativePath) =>
@@ -248,6 +259,32 @@ class AdminProvider extends ChangeNotifier {
       _isLoadingFlags = false;
       notifyListeners();
     }
+    await loadReviewInsights();
+  }
+
+  Future<void> loadReviewInsights({String? category}) async {
+    if (category != null) _insightsCategory = category;
+    _isLoadingReviewInsights = true;
+    _reviewInsightsError = null;
+    _isReviewInsightsOffline = false;
+    notifyListeners();
+
+    try {
+      _reviewInsights = await _repository.fetchReviewInsights(
+        category: _insightsCategory,
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 403) {
+        _isForbidden = true;
+      }
+      _reviewInsightsError = e.message;
+      _isReviewInsightsOffline = e.isNetworkError;
+    } catch (_) {
+      _reviewInsightsError = 'Unable to load marketplace review insights.';
+    } finally {
+      _isLoadingReviewInsights = false;
+      notifyListeners();
+    }
   }
 
   Future<bool> resolveFlag({
@@ -285,17 +322,21 @@ class AdminProvider extends ChangeNotifier {
     _stats = null;
     _overview = null;
     _trust = null;
+    _reviewInsights = null;
     _verifications = const [];
     _workers = const [];
     _bookings = const [];
     _bookingCounts = const {};
     _flags = const [];
     _selectedFilter = 'pending';
+    _insightsCategory = 'all';
     _dashboardError = null;
     _verificationsError = null;
+    _reviewInsightsError = null;
     _actionError = null;
     _isForbidden = false;
     _isOffline = false;
+    _isReviewInsightsOffline = false;
     notifyListeners();
   }
 }

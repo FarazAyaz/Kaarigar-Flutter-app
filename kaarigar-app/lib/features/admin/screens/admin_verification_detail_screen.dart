@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/feedback_helpers.dart';
@@ -58,12 +59,19 @@ class _AdminVerificationDetailScreenState
     final item = _item;
     if (item == null) return;
 
+    final isUrdu = context.readIsUrdu;
     final remark = await showAppBottomSheet<String>(
       context,
-      title: approve ? 'Approve Verification' : 'Reject Verification',
+      title: approve
+          ? (isUrdu ? 'تصدیق منظور کریں' : 'Approve Verification')
+          : (isUrdu ? 'تصدیق مسترد کریں' : 'Reject Verification'),
       subtitle: approve
-          ? 'Optional approval note for ${item.workerName}'
-          : 'Explain why ${item.workerName}\'s submission is rejected',
+          ? (isUrdu
+              ? '${item.workerName} کے لیے اختیاری منظوری نوٹ'
+              : 'Optional approval note for ${item.workerName}')
+          : (isUrdu
+              ? '${item.workerName} کی درخواست مسترد کرنے کی وجہ لکھیں'
+              : 'Explain why ${item.workerName}\'s submission is rejected'),
       child: _RemarkSheetForm(approve: approve),
     );
 
@@ -94,18 +102,26 @@ class _AdminVerificationDetailScreenState
               size: 28,
             ),
           ),
-          title: Text(approve ? 'Confirm Approval' : 'Confirm Rejection'),
+          title: Text(
+            approve
+                ? (isUrdu ? 'منظوری کی تصدیق کریں' : 'Confirm Approval')
+                : (isUrdu ? 'مسترد کرنے کی تصدیق کریں' : 'Confirm Rejection'),
+          ),
           content: Text(
             approve
-                ? 'Approve ${item.workerName}? Their worker profile will immediately be marked Verified and display the Verified badge to customers.'
-                : 'Reject ${item.workerName}\'s verification request? They will see your remark and can submit a corrected request.',
+                ? (isUrdu
+                    ? 'کیا ${item.workerName} کو منظور کیا جائے؟ ان کی پروفائل فوری طور پر تصدیق شدہ ہو جائے گی۔'
+                    : 'Approve ${item.workerName}? Their worker profile will immediately be marked Verified and display the Verified badge to customers.')
+                : (isUrdu
+                    ? 'کیا ${item.workerName} کی تصدیقی درخواست مسترد کی جائے؟ انہیں آپ کی وجہ نظر آئے گی اور وہ دوبارہ درخواست دے سکیں گے۔'
+                    : 'Reject ${item.workerName}\'s verification request? They will see your remark and can submit a corrected request.'),
             textAlign: TextAlign.center,
           ),
           actionsAlignment: MainAxisAlignment.center,
           actions: [
             OutlinedButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
+              child: Text(isUrdu ? 'منسوخ' : 'Cancel'),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -115,7 +131,11 @@ class _AdminVerificationDetailScreenState
                     : semantic.error,
                 foregroundColor: Colors.white,
               ),
-              child: Text(approve ? 'Approve Worker' : 'Reject Request'),
+              child: Text(
+                approve
+                    ? (isUrdu ? 'کاریگر منظور کریں' : 'Approve Worker')
+                    : (isUrdu ? 'درخواست مسترد کریں' : 'Reject Request'),
+              ),
             ),
           ],
         );
@@ -137,8 +157,12 @@ class _AdminVerificationDetailScreenState
       showAppSnackBar(
         context,
         message: approve
-            ? '${updated.workerName} is now Verified!'
-            : 'Verification request rejected with remark.',
+            ? (isUrdu
+                ? '${updated.workerName} اب تصدیق شدہ ہیں!'
+                : '${updated.workerName} is now Verified!')
+            : (isUrdu
+                ? 'تصدیقی درخواست رائے کے ساتھ مسترد کر دی گئی۔'
+                : 'Verification request rejected with remark.'),
         type: approve ? AppSnackBarType.success : AppSnackBarType.warning,
       );
     }
@@ -192,12 +216,15 @@ class _AdminVerificationDetailScreenState
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final adminProvider = context.watch<AdminProvider>();
     final item = _item;
     final rateFormat = NumberFormat('#,##0', 'en_US');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Verification Details')),
+      appBar: AppBar(
+        title: Text(isUrdu ? 'تصدیق کی تفصیلات' : 'Verification Details'),
+      ),
       body: _loading && item == null
           ? ListView(
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
@@ -210,10 +237,12 @@ class _AdminVerificationDetailScreenState
           : item == null
               ? ErrorState(
                   title: adminProvider.isForbidden
-                      ? 'Admin Access Required'
-                      : 'Request Not Found',
+                      ? (isUrdu ? 'ایڈمن رسائی درکار ہے' : 'Admin Access Required')
+                      : (isUrdu ? 'درخواست نہیں ملی' : 'Request Not Found'),
                   message: adminProvider.actionError ??
-                      'Could not load this verification request.',
+                      (isUrdu
+                          ? 'یہ تصدیقی درخواست لوڈ نہیں ہو سکی۔'
+                          : 'Could not load this verification request.'),
                   onRetry: _refreshDetail,
                 )
               : Column(
@@ -357,7 +386,9 @@ class _AdminVerificationDetailScreenState
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        'Submitted Credentials',
+                                        isUrdu
+                                            ? 'جمع کرائی گئی اسناد'
+                                            : 'Submitted Credentials',
                                         style: theme.textTheme.titleMedium,
                                       ),
                                     ),
@@ -377,7 +408,7 @@ class _AdminVerificationDetailScreenState
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Identity Details',
+                                        isUrdu ? 'شناختی تفصیلات' : 'Identity Details',
                                         style: theme.textTheme.labelSmall
                                             ?.copyWith(
                                           color: semantic.textMuted,
@@ -394,7 +425,7 @@ class _AdminVerificationDetailScreenState
                                       ),
                                       const SizedBox(height: AppSpacing.sm),
                                       Text(
-                                        'Skills & Experience',
+                                        isUrdu ? 'مہارتیں اور تجربہ' : 'Skills & Experience',
                                         style: theme.textTheme.labelSmall
                                             ?.copyWith(
                                           color: semantic.textMuted,
@@ -468,7 +499,9 @@ class _AdminVerificationDetailScreenState
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        'Uploaded ID Document & OCR Text',
+                                        isUrdu
+                                            ? 'اپ لوڈ کردہ شناختی کارڈ اور OCR متن'
+                                            : 'Uploaded ID Document & OCR Text',
                                         style: theme.textTheme.titleMedium,
                                       ),
                                     ),
@@ -598,7 +631,7 @@ class _AdminVerificationDetailScreenState
                             children: [
                               Expanded(
                                 child: AppButton(
-                                  label: 'Reject',
+                                  label: isUrdu ? 'مسترد کریں' : 'Reject',
                                   icon: Icons.close_rounded,
                                   variant: AppButtonVariant.danger,
                                   isLoading: adminProvider.isReviewing,
@@ -611,7 +644,7 @@ class _AdminVerificationDetailScreenState
                               const SizedBox(width: AppSpacing.sm),
                               Expanded(
                                 child: AppButton(
-                                  label: 'Approve',
+                                  label: isUrdu ? 'منظور کریں' : 'Approve',
                                   icon: Icons.verified_rounded,
                                   isLoading: adminProvider.isReviewing,
                                   onPressed: adminProvider.isReviewing

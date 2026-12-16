@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../models/chat_message_model.dart';
@@ -87,7 +88,9 @@ class ChatBubble extends StatelessWidget {
     final textColor = isMine ? Colors.white : sem.textPrimary;
 
     return Align(
-      alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: isMine
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 5),
         constraints: BoxConstraints(
@@ -96,11 +99,11 @@ class ChatBubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: bubbleColor,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(18),
-            topRight: const Radius.circular(18),
-            bottomLeft: Radius.circular(isMine ? 18 : 4),
-            bottomRight: Radius.circular(isMine ? 4 : 18),
+          borderRadius: BorderRadiusDirectional.only(
+            topStart: const Radius.circular(18),
+            topEnd: const Radius.circular(18),
+            bottomStart: Radius.circular(isMine ? 18 : 4),
+            bottomEnd: Radius.circular(isMine ? 4 : 18),
           ),
           border: isMine ? null : Border.all(color: sem.border),
         ),
@@ -139,7 +142,7 @@ class ChatBubble extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            'Translated',
+                            isUrdu ? 'ترجمہ شدہ' : 'Translated',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: isMine
                                   ? AppColors.accent
@@ -240,7 +243,14 @@ class _VoiceMessageBubbleState extends State<_VoiceMessageBubble> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not play voice note.')),
+        SnackBar(
+          content: Text(
+            context.trRead(
+              'Could not play voice note.',
+              'وائس نوٹ نہیں چلایا جا سکا۔',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -314,7 +324,9 @@ class _VoiceMessageBubbleState extends State<_VoiceMessageBubble> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '0:${sec.toString().padLeft(2, '0')} voice note',
+                            context.isUrduLocale
+                                ? '0:${sec.toString().padLeft(2, '0')} وائس نوٹ'
+                                : '0:${sec.toString().padLeft(2, '0')} voice note',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: fg.withValues(alpha: 0.78),
                             ),

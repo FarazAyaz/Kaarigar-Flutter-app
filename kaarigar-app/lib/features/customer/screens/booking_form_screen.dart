@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -157,7 +158,10 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
         : _scheduledDateTime;
     if (_urgency != BookingUrgency.now && !scheduled.isAfter(DateTime.now())) {
       setState(() {
-        _dateError = 'Please choose a future date and time.';
+        _dateError = context.trRead(
+          'Please choose a future date and time.',
+          'براہ کرم آنے والی تاریخ اور وقت منتخب کریں۔',
+        );
       });
       return;
     }
@@ -205,10 +209,13 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   Future<PublicWorkerModel?> _showPickAnotherWorkerSheet(
     List<PublicWorkerModel> alternatives,
   ) {
+    final isUrdu = context.readIsUrdu;
     return showAppBottomSheet<PublicWorkerModel>(
       context,
-      title: 'Worker just became busy',
-      subtitle: 'Pick another verified & available Kaarigar nearby',
+      title: isUrdu ? 'کاریگر ابھی مصروف ہو گئے ہیں' : 'Worker just became busy',
+      subtitle: isUrdu
+          ? 'قریبی دستیاب اور تصدیق شدہ کاریگر منتخب کریں'
+          : 'Pick another verified & available Kaarigar nearby',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: alternatives.map((alt) {
@@ -231,11 +238,11 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
               ),
               title: Text(alt.name),
               subtitle: Text(
-                '${alt.area} · PKR ${_rateFormat.format(alt.rate)} · ${alt.avgRating > 0 ? '${alt.avgRating.toStringAsFixed(1)}★' : 'Verified'}',
+                '${alt.area} · PKR ${_rateFormat.format(alt.rate)} · ${alt.avgRating > 0 ? '${alt.avgRating.toStringAsFixed(1)}★' : (isUrdu ? 'تصدیق شدہ' : 'Verified')}',
               ),
               trailing: FilledButton(
                 onPressed: () => Navigator.of(context).pop(alt),
-                child: const Text('Select'),
+                child: Text(isUrdu ? 'منتخب کریں' : 'Select'),
               ),
             ),
           );
@@ -249,6 +256,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final bookingProvider = context.watch<BookingProvider>();
     final worker = _worker;
 
@@ -256,7 +264,9 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         resizeToAvoidBottomInset: true,
-        appBar: AppBar(title: const Text('Request Booking')),
+        appBar: AppBar(
+          title: Text(isUrdu ? 'بکنگ کی درخواست' : 'Request Booking'),
+        ),
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -314,7 +324,9 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${worker.category.label} · ${worker.area} · PKR ${_rateFormat.format(worker.rate)}/visit',
+                                  isUrdu
+                                      ? '${worker.category.urduLabel} · ${worker.area} · PKR ${_rateFormat.format(worker.rate)}/وزٹ'
+                                      : '${worker.category.label} · ${worker.area} · PKR ${_rateFormat.format(worker.rate)}/visit',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: colors.primary,
                                     fontWeight: FontWeight.w600,
@@ -355,14 +367,18 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Preliminary Estimate: ${_priceEstimate!.expectedRangeLabel ?? 'PKR ${_rateFormat.format(_priceEstimate!.minPrice)} – ${_rateFormat.format(_priceEstimate!.maxPrice)}'}',
+                                  isUrdu
+                                      ? 'ابتدائی تخمینہ: ${_priceEstimate!.expectedRangeLabel ?? 'PKR ${_rateFormat.format(_priceEstimate!.minPrice)} – ${_rateFormat.format(_priceEstimate!.maxPrice)}'}'
+                                      : 'Preliminary Estimate: ${_priceEstimate!.expectedRangeLabel ?? 'PKR ${_rateFormat.format(_priceEstimate!.minPrice)} – ${_rateFormat.format(_priceEstimate!.maxPrice)}'}',
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Reference only — not a confirmed worker quote. Final price is agreed directly with the technician after inspection.',
+                                  isUrdu
+                                      ? 'صرف حوالہ — حتمی کوٹیشن نہیں۔ کاریگر معائنے کے بعد حتمی قیمت طے کریں گے۔'
+                                      : 'Reference only — not a confirmed worker quote. Final price is agreed directly with the technician after inspection.',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: semantic.textSecondary,
                                   ),
@@ -399,7 +415,9 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                           const SizedBox(width: AppSpacing.xs),
                           Expanded(
                             child: Text(
-                              'Pre-filled from your Voice Assistant request. Review and add your street/house address.',
+                              isUrdu
+                                  ? 'آپ کے وائس اسسٹنٹ کی تفصیلات خودکار شامل کی گئی ہیں۔ براہ کرم چیک کریں اور گھر کا پتہ لکھیں۔'
+                                  : 'Pre-filled from your Voice Assistant request. Review and add your street/house address.',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colors.onPrimaryContainer,
                                 fontWeight: FontWeight.w600,
@@ -418,37 +436,50 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AppTextField(
-                          label: 'Describe the Work Needed',
-                          hint:
-                              'e.g. Install a 3kW UPS and check lounge circuit breaker',
+                          label: isUrdu
+                              ? 'درکار کام کی تفصیل'
+                              : 'Describe the Work Needed',
+                          hint: isUrdu
+                              ? 'مثلاً 3kW یو پی ایس لگوانا ہے اور بریکر چیک کروانا ہے'
+                              : 'e.g. Install a 3kW UPS and check lounge circuit breaker',
                           controller: _descriptionController,
                           maxLines: 4,
                           enabled: !bookingProvider.isCreating,
                           validator: (v) {
                             if (v == null || v.trim().length < 10) {
-                              return 'Describe the job in at least 10 characters';
+                              return context.trRead(
+                                'Describe the job in at least 10 characters',
+                                'کم از کم 10 حروف میں کام کی تفصیل لکھیں',
+                              );
                             }
                             return null;
                           },
                         ),
                         const SizedBox(height: AppSpacing.md),
                         AppTextField(
-                          label: 'Service Address (Islamabad / Rawalpindi)',
-                          hint: 'e.g. House 14, Street 6, G-10/2, Islamabad',
+                          label: isUrdu
+                              ? 'سروس کا پتہ (اسلام آباد / راولپنڈی)'
+                              : 'Service Address (Islamabad / Rawalpindi)',
+                          hint: isUrdu
+                              ? 'مثلاً مکان 14، گلی 6، G-10/2، اسلام آباد'
+                              : 'e.g. House 14, Street 6, G-10/2, Islamabad',
                           controller: _addressController,
                           prefixIcon: Icons.location_on_outlined,
                           maxLines: 2,
                           enabled: !bookingProvider.isCreating,
                           validator: (v) {
                             if (v == null || v.trim().length < 5) {
-                              return 'Enter a complete service address';
+                              return context.trRead(
+                                'Enter a complete service address',
+                                'مکمل پتہ درج کریں',
+                              );
                             }
                             return null;
                           },
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Text(
-                          'When do you need help?',
+                          isUrdu ? 'آپ کو کب مدد چاہیے؟' : 'When do you need help?',
                           style: theme.textTheme.labelLarge,
                         ),
                         const SizedBox(height: AppSpacing.xs),
@@ -458,7 +489,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                           children: BookingUrgency.values.map((u) {
                             final sel = _urgency == u;
                             return ChoiceChip(
-                              label: Text(u.label),
+                              label: Text(u.localizedLabel(isUrdu)),
                               selected: sel,
                               selectedColor: colors.primary,
                               labelStyle: TextStyle(
@@ -494,7 +525,9 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    'AI fair price estimate: PKR ${_rateFormat.format(_diagnosis!.priceMin)} – ${_rateFormat.format(_diagnosis!.priceMax)}',
+                                    isUrdu
+                                        ? 'AI مناسب قیمت کا اندازہ: PKR ${_rateFormat.format(_diagnosis!.priceMin)} – ${_rateFormat.format(_diagnosis!.priceMax)}'
+                                        : 'AI fair price estimate: PKR ${_rateFormat.format(_diagnosis!.priceMin)} – ${_rateFormat.format(_diagnosis!.priceMax)}',
                                     style: theme.textTheme.labelSmall?.copyWith(
                                       color: colors.primary,
                                       fontWeight: FontWeight.w700,
@@ -507,7 +540,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                         ],
                         const SizedBox(height: AppSpacing.md),
                         Text(
-                          'Select Date & Time',
+                          isUrdu ? 'تاریخ اور وقت منتخب کریں' : 'Select Date & Time',
                           style: theme.textTheme.labelLarge,
                         ),
                         const SizedBox(height: AppSpacing.xs),
@@ -578,7 +611,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AppButton(
-                    label: 'Confirm Booking Request',
+                    label: isUrdu ? 'بکنگ درخواست بھیجیں' : 'Confirm Booking Request',
                     trailingIcon: Icons.arrow_forward_rounded,
                     isLoading: bookingProvider.isCreating,
                     onPressed: bookingProvider.isCreating ? null : _submit,

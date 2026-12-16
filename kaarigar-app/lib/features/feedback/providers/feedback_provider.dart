@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/network/api_exception.dart';
 import '../data/feedback_repository.dart';
 import '../models/complaint_model.dart';
+import '../models/review_analysis_model.dart';
 import '../models/review_model.dart';
 
 class FeedbackProvider extends ChangeNotifier {
@@ -10,37 +11,45 @@ class FeedbackProvider extends ChangeNotifier {
   final FeedbackRepository _repository;
 
   WorkerReviewsSummaryModel _workerReviews = WorkerReviewsSummaryModel.empty;
+  WorkerReviewInsightsModel? _workerReviewInsights;
   List<ComplaintModel> _myComplaints = const [];
   List<ComplaintModel> _adminComplaints = const [];
   String _adminComplaintFilter = 'open';
 
   bool _isLoadingWorkerReviews = false;
+  bool _isLoadingWorkerInsights = false;
   bool _isLoadingMyComplaints = false;
   bool _isLoadingAdminComplaints = false;
   bool _isSubmitting = false;
   String? _resolvingComplaintId;
   bool _isOffline = false;
   bool _isForbidden = false;
+  bool _isWorkerInsightsOffline = false;
 
   String? _workerReviewsError;
+  String? _workerInsightsError;
   String? _myComplaintsError;
   String? _adminComplaintsError;
   String? _actionError;
 
   WorkerReviewsSummaryModel get workerReviews => _workerReviews;
+  WorkerReviewInsightsModel? get workerReviewInsights => _workerReviewInsights;
   List<ComplaintModel> get myComplaints => _myComplaints;
   List<ComplaintModel> get adminComplaints => _adminComplaints;
   String get adminComplaintFilter => _adminComplaintFilter;
 
   bool get isLoadingWorkerReviews => _isLoadingWorkerReviews;
+  bool get isLoadingWorkerInsights => _isLoadingWorkerInsights;
   bool get isLoadingMyComplaints => _isLoadingMyComplaints;
   bool get isLoadingAdminComplaints => _isLoadingAdminComplaints;
   bool get isSubmitting => _isSubmitting;
   String? get resolvingComplaintId => _resolvingComplaintId;
   bool get isOffline => _isOffline;
   bool get isForbidden => _isForbidden;
+  bool get isWorkerInsightsOffline => _isWorkerInsightsOffline;
 
   String? get workerReviewsError => _workerReviewsError;
+  String? get workerInsightsError => _workerInsightsError;
   String? get myComplaintsError => _myComplaintsError;
   String? get adminComplaintsError => _adminComplaintsError;
   String? get actionError => _actionError;
@@ -102,6 +111,25 @@ class FeedbackProvider extends ChangeNotifier {
       _workerReviewsError = 'Unable to load received reviews.';
     } finally {
       _isLoadingWorkerReviews = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadWorkerFeedbackAnalysis() async {
+    _isLoadingWorkerInsights = true;
+    _workerInsightsError = null;
+    _isWorkerInsightsOffline = false;
+    notifyListeners();
+
+    try {
+      _workerReviewInsights = await _repository.fetchWorkerFeedbackAnalysis();
+    } on ApiException catch (e) {
+      _workerInsightsError = e.message;
+      _isWorkerInsightsOffline = e.isNetworkError;
+    } catch (_) {
+      _workerInsightsError = 'Unable to analyze feedback right now.';
+    } finally {
+      _isLoadingWorkerInsights = false;
       notifyListeners();
     }
   }
@@ -228,14 +256,17 @@ class FeedbackProvider extends ChangeNotifier {
 
   void reset() {
     _workerReviews = WorkerReviewsSummaryModel.empty;
+    _workerReviewInsights = null;
     _myComplaints = const [];
     _adminComplaints = const [];
     _adminComplaintFilter = 'open';
     _workerReviewsError = null;
+    _workerInsightsError = null;
     _myComplaintsError = null;
     _adminComplaintsError = null;
     _actionError = null;
     _isOffline = false;
+    _isWorkerInsightsOffline = false;
     _isForbidden = false;
     notifyListeners();
   }

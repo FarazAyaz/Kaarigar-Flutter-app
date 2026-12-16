@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/app_constants.dart';
+import '../localization/locale_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
@@ -17,6 +18,7 @@ class StatusPill extends StatelessWidget {
     final semantic = context.semanticColors;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isUrdu = context.isUrduLocale;
 
     final ({Color fg, Color bg, IconData icon}) palette = switch (status) {
       BookingStatus.pending => (
@@ -76,7 +78,7 @@ class StatusPill extends StatelessWidget {
           Icon(palette.icon, size: 13, color: palette.fg),
           const SizedBox(width: 4),
           Text(
-            status.label,
+            status.localizedLabel(isUrdu),
             style: theme.textTheme.labelSmall?.copyWith(
               color: palette.fg,
               fontWeight: FontWeight.w700,

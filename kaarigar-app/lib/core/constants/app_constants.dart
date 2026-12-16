@@ -10,12 +10,17 @@ class AppConfig {
     defaultValue: '',
   );
 
-  /// Resolves the backend API base URL for Android emulator vs web/desktop.
+  /// True when the app was built/run with an explicit `--dart-define=API_BASE_URL=...`
+  /// (for example, the dynamically detected laptop Wi-Fi IPv4 for multi-device LAN builds).
+  static bool get hasCustomApiBaseUrl => _envBaseUrl.trim().isNotEmpty;
+
+  /// Resolves the central backend API base URL for LAN builds, Android emulator, or desktop/web.
   static String get apiBaseUrl {
-    if (_envBaseUrl.isNotEmpty) {
-      return _envBaseUrl.endsWith('/')
-          ? _envBaseUrl.substring(0, _envBaseUrl.length - 1)
-          : _envBaseUrl;
+    final trimmed = _envBaseUrl.trim();
+    if (trimmed.isNotEmpty) {
+      return trimmed.endsWith('/')
+          ? trimmed.substring(0, trimmed.length - 1)
+          : trimmed;
     }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:5000';
@@ -27,13 +32,16 @@ class AppConfig {
 }
 
 enum UserRole {
-  customer('customer', 'Customer'),
-  worker('worker', 'Worker'),
-  admin('admin', 'Admin');
+  customer('customer', 'Customer', 'صارف'),
+  worker('worker', 'Worker', 'کاریگر'),
+  admin('admin', 'Admin', 'ایڈمن');
 
-  const UserRole(this.apiValue, this.label);
+  const UserRole(this.apiValue, this.label, this.urduLabel);
   final String apiValue;
   final String label;
+  final String urduLabel;
+
+  String localizedLabel(bool isUrdu) => isUrdu ? urduLabel : label;
 
   static UserRole? fromApi(String? value) {
     if (value == null) return null;
@@ -109,6 +117,8 @@ enum ServiceCategory {
   final Color tileBg;
   final Color tileFg;
 
+  String localizedLabel(bool isUrdu) => isUrdu ? urduLabel : label;
+
   static ServiceCategory? fromApi(String? value) {
     if (value == null) return null;
     for (final cat in ServiceCategory.values) {
@@ -132,6 +142,8 @@ enum BookingStatus {
   final String apiValue;
   final String label;
   final String urduLabel;
+
+  String localizedLabel(bool isUrdu) => isUrdu ? urduLabel : label;
 
   bool get isActive =>
       this == BookingStatus.pending ||
@@ -163,6 +175,8 @@ enum BookingUrgency {
   final String label;
   final String urduLabel;
 
+  String localizedLabel(bool isUrdu) => isUrdu ? urduLabel : label;
+
   static BookingUrgency fromApi(String? value) {
     if (value == null) return BookingUrgency.scheduled;
     for (final u in BookingUrgency.values) {
@@ -177,6 +191,10 @@ class AppConstants {
 
   static const String appName = 'Kaarigar';
   static const String tagline = 'Verified Home Services · Islamabad & Rawalpindi';
+
+  static String localizedTagline(bool isUrdu) => isUrdu
+      ? 'تصدیق شدہ گھریلو سروسز · اسلام آباد اور راولپنڈی'
+      : tagline;
 
   static const List<String> serviceAreas = [
     'G-10',

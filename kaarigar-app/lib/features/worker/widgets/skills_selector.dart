@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 
@@ -109,6 +110,7 @@ class _SkillsSelectorState extends State<SkillsSelector> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final suggestions =
         SkillsSelector.suggestedSkills[widget.category] ?? const [];
 
@@ -116,7 +118,9 @@ class _SkillsSelectorState extends State<SkillsSelector> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Suggested ${widget.category.label} Skills',
+          isUrdu
+              ? '${widget.category.urduLabel} کی تجویز کردہ مہارتیں'
+              : 'Suggested ${widget.category.label} Skills',
           style: theme.textTheme.labelLarge,
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -150,15 +154,17 @@ class _SkillsSelectorState extends State<SkillsSelector> {
                 controller: _customController,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _addCustomSkill(),
-                decoration: const InputDecoration(
-                  hintText: 'Add a custom skill (e.g. Solar Wiring)',
+                decoration: InputDecoration(
+                  hintText: isUrdu
+                      ? 'اپنی مہارت شامل کریں (مثلاً سولر وائرنگ)'
+                      : 'Add a custom skill (e.g. Solar Wiring)',
                   isDense: true,
                 ),
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
             IconButton.filled(
-              tooltip: 'Add skill',
+              tooltip: isUrdu ? 'مہارت شامل کریں' : 'Add skill',
               onPressed: _addCustomSkill,
               style: IconButton.styleFrom(
                 backgroundColor: colors.primary,
@@ -175,7 +181,9 @@ class _SkillsSelectorState extends State<SkillsSelector> {
         if (widget.selectedSkills.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Selected (${widget.selectedSkills.length}/12)',
+            isUrdu
+                ? 'منتخب شدہ (${widget.selectedSkills.length}/12)'
+                : 'Selected (${widget.selectedSkills.length}/12)',
             style: theme.textTheme.labelSmall?.copyWith(
               color: semantic.textSecondary,
             ),

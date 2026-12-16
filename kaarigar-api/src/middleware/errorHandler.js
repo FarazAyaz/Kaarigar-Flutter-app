@@ -3,19 +3,25 @@ const { ZodError } = require('zod');
 const multer = require('multer');
 const AppError = require('../utils/AppError');
 const env = require('../utils/env');
+const { getRequestLocale, localizeErrorMessage } = require('../utils/i18n');
 
 function notFoundHandler(req, res) {
+  const isUr = getRequestLocale(req) === 'ur';
   return res.status(404).json({
     success: false,
-    message: `Route not found: ${req.method} ${req.originalUrl}`,
+    message: isUr
+      ? `مطلوبہ راستہ موجود نہیں: ${req.method} ${req.originalUrl}`
+      : `Route not found: ${req.method} ${req.originalUrl}`,
   });
 }
 
-function errorHandler(err, _req, res, _next) {
+function errorHandler(err, req, res, _next) {
+  const locale = getRequestLocale(req);
+
   if (err instanceof AppError) {
     const payload = {
       success: false,
-      message: err.message,
+      message: localizeErrorMessage(err.message, locale),
     };
     if (err.code) {
       payload.code = err.code;
@@ -32,7 +38,7 @@ function errorHandler(err, _req, res, _next) {
   if (err instanceof ZodError) {
     return res.status(400).json({
       success: false,
-      message: 'Validation failed',
+      message: localizeErrorMessage('Validation failed', locale),
       errors: err.issues.map((issue) => ({
         field: issue.path.join('.') || 'body',
         message: issue.message,
@@ -57,14 +63,14 @@ function errorHandler(err, _req, res, _next) {
   if (err.name === 'TokenExpiredError') {
     return res.status(401).json({
       success: false,
-      message: 'Token expired. Please log in again.',
+      message: localizeErrorMessage('Token expired. Please log in again.', locale),
     });
   }
 
   if (err.name === 'JsonWebTokenError') {
     return res.status(401).json({
       success: false,
-      message: 'Invalid authentication token.',
+      message: localizeErrorMessage('Invalid authentication token.', locale),
     });
   }
 

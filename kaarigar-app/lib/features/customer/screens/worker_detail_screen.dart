@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
@@ -75,7 +76,10 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'Unable to load worker profile.';
+        _error = context.trRead(
+          'Unable to load worker profile.',
+          'کاریگر کی پروفائل لوڈ نہیں ہو سکی۔',
+        );
         _isLoading = false;
       });
     }
@@ -95,28 +99,31 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
     final isDark = theme.brightness == Brightness.dark;
+    final isUrdu = context.isUrduLocale;
     final detail = _detail;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Worker Profile'),
+        title: Text(isUrdu ? 'کاریگر پروفائل' : 'Worker Profile'),
         actions: [
           if (detail != null && detail.worker.phone.isNotEmpty)
             IconButton(
-              tooltip: 'Call worker',
+              tooltip: isUrdu ? 'کاریگر کو کال کریں' : 'Call worker',
               icon: const Icon(Icons.call_rounded),
               onPressed: () => _callWorker(detail.worker.phone),
             ),
           if (detail != null)
             IconButton(
-              tooltip: 'Report an issue',
+              tooltip: isUrdu ? 'مسئلہ رپورٹ کریں' : 'Report an issue',
               icon: const Icon(Icons.flag_outlined),
               onPressed: () async {
                 context.read<FeedbackProvider>().clearActionError();
                 final filed = await showAppBottomSheet<bool>(
                   context,
-                  title: 'File a Complaint',
-                  subtitle: 'Report an issue with ${detail.worker.name}',
+                  title: isUrdu ? 'شکایت درج کریں' : 'File a Complaint',
+                  subtitle: isUrdu
+                      ? '${detail.worker.name} سے متعلق شکایت درج کریں'
+                      : 'Report an issue with ${detail.worker.name}',
                   child: ComplaintFormSheetContent(
                     workerId: detail.worker.id,
                     workerName: detail.worker.name,
@@ -125,7 +132,10 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                 if (filed == true && context.mounted) {
                   showAppSnackBar(
                     context,
-                    message: 'Complaint submitted for admin review.',
+                    message: context.trRead(
+                      'Complaint submitted for admin review.',
+                      'شکایت ایڈمن کے جائزے کے لیے جمع کر دی گئی ہے۔',
+                    ),
                     type: AppSnackBarType.success,
                   );
                 }
@@ -145,7 +155,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
           : _error != null || detail == null
               ? ErrorState(
                   isOffline: _isOffline,
-                  message: _error ?? 'Worker not found.',
+                  message: _error ?? (isUrdu ? 'کاریگر نہیں ملا۔' : 'Worker not found.'),
                   onRetry: _load,
                 )
               : Column(
@@ -246,7 +256,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
-                                            '${detail.worker.category.label} · ${detail.worker.area}${detail.worker.experienceYears > 0 ? ' · ${detail.worker.experienceYears}+ Years' : ''}',
+                                            '${detail.worker.category.localizedLabel(isUrdu)} · ${detail.worker.area}${detail.worker.experienceYears > 0 ? (isUrdu ? ' · ${detail.worker.experienceYears}+ سال' : ' · ${detail.worker.experienceYears}+ Years') : ''}',
                                             style: theme.textTheme.bodyMedium
                                                 ?.copyWith(
                                               color: semantic.textSecondary,
@@ -275,7 +285,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                                         .borderRadiusPill,
                                                   ),
                                                   child: Text(
-                                                    'Available Now',
+                                                    isUrdu ? 'ابھی دستیاب' : 'Available Now',
                                                     style: theme
                                                         .textTheme.labelSmall
                                                         ?.copyWith(
@@ -308,12 +318,17 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                                         color: colors.primary,
                                                       ),
                                                       const SizedBox(width: 4),
-                                                      Text(
-                                                        detail.worker.phone,
-                                                        style: theme.textTheme
-                                                            .labelSmall
-                                                            ?.copyWith(
-                                                          color: colors.primary,
+                                                      Directionality(
+                                                        textDirection:
+                                                            TextDirection.ltr,
+                                                        child: Text(
+                                                          detail.worker.phone,
+                                                          style: theme.textTheme
+                                                              .labelSmall
+                                                              ?.copyWith(
+                                                            color:
+                                                                colors.primary,
+                                                          ),
                                                         ),
                                                       ),
                                                     ],
@@ -338,9 +353,10 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                                           0
                                                       ? detail.worker.avgRating
                                                           .toStringAsFixed(1)
-                                                      : 'New',
-                                                  label:
-                                                      '${detail.worker.reviewCount} reviews',
+                                                      : (isUrdu ? 'نیا' : 'New'),
+                                                  label: isUrdu
+                                                      ? '${detail.worker.reviewCount} آراء'
+                                                      : '${detail.worker.reviewCount} reviews',
                                                 ),
                                               ),
                                               Expanded(
@@ -350,7 +366,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                                   iconColor: colors.primary,
                                                   value:
                                                       '${detail.worker.completedJobs}',
-                                                  label: 'jobs done',
+                                                  label: isUrdu ? 'مکمل کام' : 'jobs done',
                                                 ),
                                               ),
                                               Expanded(
@@ -359,7 +375,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                                   iconColor: semantic.info,
                                                   value:
                                                       '${detail.worker.onTimePercent ?? 96}%',
-                                                  label: 'on time',
+                                                  label: isUrdu ? 'بروقت آمد' : 'on time',
                                                 ),
                                               ),
                                             ],
@@ -398,7 +414,9 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
-                                          'What neighbours say — AI summary',
+                                          isUrdu
+                                              ? 'پڑوسیوں کی رائے — AI خلاصہ'
+                                              : 'What neighbours say — AI summary',
                                           style: theme.textTheme.labelMedium
                                               ?.copyWith(
                                             color: colors.primary,
@@ -427,7 +445,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Recent Work Photos',
+                                      isUrdu ? 'حالیہ کام کی تصاویر' : 'Recent Work Photos',
                                       style: theme.textTheme.titleMedium,
                                     ),
                                     const SizedBox(height: AppSpacing.sm),
@@ -480,7 +498,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Skills & Expertise',
+                                    isUrdu ? 'مہارتیں اور تجربہ' : 'Skills & Expertise',
                                     style: theme.textTheme.titleMedium,
                                   ),
                                   const SizedBox(height: AppSpacing.sm),
@@ -512,7 +530,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                   if (detail.worker.bio.isNotEmpty) ...[
                                     const SizedBox(height: AppSpacing.md),
                                     Text(
-                                      'About',
+                                      isUrdu ? 'تعارف' : 'About',
                                       style: theme.textTheme.titleMedium,
                                     ),
                                     const SizedBox(height: 4),
@@ -526,18 +544,22 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                             ),
                             const SizedBox(height: AppSpacing.lg),
                             SectionHeader(
-                              title:
-                                  'Customer Reviews (${detail.reviews.length})',
-                              subtitle: 'Verified from completed bookings only',
+                              title: isUrdu
+                                  ? 'صارفین کی آراء (${detail.reviews.length})'
+                                  : 'Customer Reviews (${detail.reviews.length})',
+                              subtitle: isUrdu
+                                  ? 'صرف مکمل ہونے والی بکنگز سے تصدیق شدہ'
+                                  : 'Verified from completed bookings only',
                             ),
                             const SizedBox(height: AppSpacing.sm),
                             if (detail.reviews.isEmpty)
-                              const AppCard(
+                              AppCard(
                                 child: EmptyState(
                                   icon: Icons.rate_review_outlined,
-                                  title: 'No reviews yet',
-                                  subtitle:
-                                      'Be the first customer to review after completing a booking.',
+                                  title: isUrdu ? 'ابھی تک کوئی رائے نہیں' : 'No reviews yet',
+                                  subtitle: isUrdu
+                                      ? 'کام مکمل کرنے کے بعد پہلا ریویو دینے والے بنیں۔'
+                                      : 'Be the first customer to review after completing a booking.',
                                 ),
                               )
                             else
@@ -630,16 +652,19 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    'Starting rate',
+                                    isUrdu ? 'ابتدائی نرخ' : 'Starting rate',
                                     style: theme.textTheme.labelSmall?.copyWith(
                                       color: semantic.textMuted,
                                     ),
                                   ),
-                                  Text(
-                                    'PKR ${_rateFormat.format(detail.worker.rate)}',
-                                    style: theme.textTheme.titleLarge?.copyWith(
-                                      color: colors.primary,
-                                      fontWeight: FontWeight.w800,
+                                  Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      'PKR ${_rateFormat.format(detail.worker.rate)}',
+                                      style: theme.textTheme.titleLarge?.copyWith(
+                                        color: colors.primary,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -648,7 +673,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                             if (detail.worker.phone.isNotEmpty) ...[
                               const SizedBox(width: 8),
                               IconButton.outlined(
-                                tooltip: 'Call',
+                                tooltip: isUrdu ? 'کال کریں' : 'Call',
                                 onPressed: () =>
                                     _callWorker(detail.worker.phone),
                                 style: IconButton.styleFrom(
@@ -669,8 +694,8 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                               flex: 2,
                               child: AppButton(
                                 label: detail.worker.isVerified
-                                    ? 'Book Now · Request'
-                                    : 'Verification Pending',
+                                    ? (isUrdu ? 'بک کریں' : 'Book Now · Request')
+                                    : (isUrdu ? 'تصدیق زیر التواء' : 'Verification Pending'),
                                 trailingIcon: detail.worker.isVerified
                                     ? Icons.arrow_forward_rounded
                                     : Icons.lock_clock_outlined,

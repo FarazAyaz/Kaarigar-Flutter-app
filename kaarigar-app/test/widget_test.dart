@@ -48,6 +48,12 @@ class InMemorySecureStorage extends SecureStorageService {
 
   @override
   Future<String?> readThemeMode() async => _store['theme'];
+
+  @override
+  Future<void> saveLanguage(String lang) async => _store['language'] = lang;
+
+  @override
+  Future<String?> readLanguage() async => _store['language'];
 }
 
 void main() {

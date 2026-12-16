@@ -27,85 +27,112 @@ class AppValidators {
   static final _pkPhoneRegex = RegExp(r'^(\+92|0)?3\d{9}$');
   static final _pkFormattedPhoneRegex = RegExp(r'^03\d{2}-\d{7}$');
 
-  static String? requiredField(String? value, {String label = 'This field'}) {
+  static String? requiredField(
+    String? value, {
+    String label = 'This field',
+    bool isUrdu = false,
+  }) {
     if (value == null || value.trim().isEmpty) {
-      return '$label is required';
+      return isUrdu ? '$label ضروری ہے' : '$label is required';
     }
     return null;
   }
 
-  static String? fullName(String? value) {
+  static String? fullName(String? value, {bool isUrdu = false}) {
     if (value == null || value.trim().isEmpty) {
-      return 'Full name is required';
+      return isUrdu ? 'پورا نام درج کرنا ضروری ہے' : 'Full name is required';
     }
     final trimmed = value.trim();
     if (trimmed.length < 2) {
-      return 'Name must be at least 2 characters';
+      return isUrdu
+          ? 'نام کم از کم 2 حروف کا ہونا چاہیے'
+          : 'Name must be at least 2 characters';
     }
     if (trimmed.length > 100) {
-      return 'Name must be at most 100 characters';
+      return isUrdu
+          ? 'نام زیادہ سے زیادہ 100 حروف کا ہو سکتا ہے'
+          : 'Name must be at most 100 characters';
     }
     return null;
   }
 
-  static String? email(String? value) {
+  static String? email(String? value, {bool isUrdu = false}) {
     if (value == null || value.trim().isEmpty) {
-      return 'Email address is required';
+      return isUrdu ? 'ای میل ایڈریس ضروری ہے' : 'Email address is required';
     }
     if (!_emailRegex.hasMatch(value.trim())) {
-      return 'Enter a valid email address';
+      return isUrdu
+          ? 'درست ای میل ایڈریس درج کریں'
+          : 'Enter a valid email address';
     }
     return null;
   }
 
   /// Validates Pakistani mobile format (e.g. 0300-1234567, 03001234567, or +923001234567).
-  static String? pakistanPhone(String? value) {
+  static String? pakistanPhone(String? value, {bool isUrdu = false}) {
     if (value == null || value.trim().isEmpty) {
-      return 'Phone number is required';
+      return isUrdu ? 'فون نمبر ضروری ہے' : 'Phone number is required';
     }
     final trimmed = value.trim();
     final compact = trimmed.replaceAll(RegExp(r'[\s-]'), '');
     if (!_pkFormattedPhoneRegex.hasMatch(trimmed) &&
         !_pkPhoneRegex.hasMatch(compact)) {
-      return 'Use format 03XX-XXXXXXX (e.g. 0300-1234567)';
+      return isUrdu
+          ? 'درست فارمیٹ 03XX-XXXXXXX استعمال کریں (مثلاً 0300-1234567)'
+          : 'Use format 03XX-XXXXXXX (e.g. 0300-1234567)';
     }
     return null;
   }
 
-  static String? password(String? value) {
+  static String? password(String? value, {bool isUrdu = false}) {
     if (value == null || value.isEmpty) {
-      return 'Password is required';
+      return isUrdu ? 'پاس ورڈ ضروری ہے' : 'Password is required';
     }
     if (value.length < 8) {
-      return 'Password must be at least 8 characters';
+      return isUrdu
+          ? 'پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے'
+          : 'Password must be at least 8 characters';
     }
     if (!RegExp(r'[A-Za-z]').hasMatch(value)) {
-      return 'Password must include at least one letter';
+      return isUrdu
+          ? 'پاس ورڈ میں کم از کم ایک انگریزی حرف شامل کریں'
+          : 'Password must include at least one letter';
     }
     if (!RegExp(r'\d').hasMatch(value)) {
-      return 'Password must include at least one number';
+      return isUrdu
+          ? 'پاس ورڈ میں کم از کم ایک ہندسہ شامل کریں'
+          : 'Password must include at least one number';
     }
     return null;
   }
 
-  static String? loginPassword(String? value) {
+  static String? loginPassword(String? value, {bool isUrdu = false}) {
     if (value == null || value.isEmpty) {
-      return 'Password is required';
+      return isUrdu ? 'پاس ورڈ ضروری ہے' : 'Password is required';
     }
     return null;
   }
 
-  static String? confirmPassword(String? value, String originalPassword) {
+  static String? confirmPassword(
+    String? value,
+    String originalPassword, {
+    bool isUrdu = false,
+  }) {
     if (value == null || value.isEmpty) {
-      return 'Please confirm your password';
+      return isUrdu
+          ? 'براہ کرم پاس ورڈ کی تصدیق کریں'
+          : 'Please confirm your password';
     }
     if (value != originalPassword) {
-      return 'Passwords do not match';
+      return isUrdu ? 'دونوں پاس ورڈ آپس میں نہیں ملتے' : 'Passwords do not match';
     }
     return null;
   }
 
-  static PasswordStrength evaluatePasswordStrength(String password) {
+  static PasswordStrength evaluatePasswordStrength(
+    String password, {
+    bool isUrdu = false,
+  }) {
     if (password.isEmpty) {
       return const PasswordStrength(
         level: PasswordStrengthLevel.empty,
@@ -136,7 +163,7 @@ class AppValidators {
       return PasswordStrength(
         level: PasswordStrengthLevel.weak,
         score: 0.25,
-        label: 'Weak',
+        label: isUrdu ? 'کمزور' : 'Weak',
         hasMinLength: hasMinLength,
         hasLetter: hasLetter,
         hasNumber: hasNumber,
@@ -147,7 +174,7 @@ class AppValidators {
       return PasswordStrength(
         level: PasswordStrengthLevel.fair,
         score: 0.5,
-        label: 'Fair',
+        label: isUrdu ? 'درمیانہ' : 'Fair',
         hasMinLength: hasMinLength,
         hasLetter: hasLetter,
         hasNumber: hasNumber,
@@ -158,7 +185,7 @@ class AppValidators {
       return PasswordStrength(
         level: PasswordStrengthLevel.good,
         score: 0.75,
-        label: 'Good',
+        label: isUrdu ? 'اچھا' : 'Good',
         hasMinLength: hasMinLength,
         hasLetter: hasLetter,
         hasNumber: hasNumber,
@@ -168,7 +195,7 @@ class AppValidators {
     return PasswordStrength(
       level: PasswordStrengthLevel.strong,
       score: 1.0,
-      label: 'Strong',
+      label: isUrdu ? 'مضبوط' : 'Strong',
       hasMinLength: hasMinLength,
       hasLetter: hasLetter,
       hasNumber: hasNumber,

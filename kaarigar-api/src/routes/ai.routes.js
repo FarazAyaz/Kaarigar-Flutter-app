@@ -11,6 +11,8 @@ const {
   workerProfileFromVoiceSchema,
   workerJobLineSchema,
   estimatePriceSchema,
+  analyzeReviewsSchema,
+  reviewInsightsQuerySchema,
 } = require('../validators/ai.validator');
 
 const router = express.Router();
@@ -69,6 +71,30 @@ router.post(
   agentRateLimiter,
   validate(estimatePriceSchema),
   aiController.estimatePrice
+);
+
+router.post(
+  '/reviews/analyze',
+  authenticate,
+  agentRateLimiter,
+  validate(analyzeReviewsSchema),
+  aiController.analyzeReviews
+);
+
+router.get(
+  '/reviews/worker-summary',
+  authenticate,
+  authorize(Role.worker),
+  validate(reviewInsightsQuerySchema, 'query'),
+  aiController.getWorkerReviewSummary
+);
+
+router.get(
+  '/reviews/admin-insights',
+  authenticate,
+  authorize(Role.admin),
+  validate(reviewInsightsQuerySchema, 'query'),
+  aiController.getAdminReviewInsights
 );
 
 module.exports = router;

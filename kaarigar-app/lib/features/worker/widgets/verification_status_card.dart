@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
@@ -23,8 +24,17 @@ class VerificationStatusCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final status = verification.status;
     final latest = verification.latestRequest;
+
+    final statusLabel = switch (status) {
+      VerificationStatusType.notSubmitted =>
+        isUrdu ? 'جمع نہیں کروائی' : status.label,
+      VerificationStatusType.pending => isUrdu ? 'زیر غور' : status.label,
+      VerificationStatusType.approved => isUrdu ? 'منظور شدہ' : status.label,
+      VerificationStatusType.rejected => isUrdu ? 'مسترد' : status.label,
+    };
 
     final ({Color fg, Color bg, IconData icon}) badge = switch (status) {
       VerificationStatusType.notSubmitted => (
@@ -66,10 +76,15 @@ class VerificationStatusCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Verification Status', style: theme.textTheme.titleLarge),
+                    Text(
+                      isUrdu ? 'تصدیق کی صورتحال' : 'Verification Status',
+                      style: theme.textTheme.titleLarge,
+                    ),
                     const SizedBox(height: 2),
                     Text(
-                      'Earn the Kaarigar Verified trust badge',
+                      isUrdu
+                          ? 'کاریگر تصدیق شدہ بیج حاصل کریں'
+                          : 'Earn the Kaarigar Verified trust badge',
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
@@ -91,7 +106,7 @@ class VerificationStatusCard extends StatelessWidget {
                     Icon(badge.icon, size: 14, color: badge.fg),
                     const SizedBox(width: 5),
                     Text(
-                      status.label,
+                      statusLabel,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: badge.fg,
                         fontWeight: FontWeight.w700,
@@ -111,12 +126,18 @@ class VerificationStatusCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             Divider(color: semantic.border, height: 1),
             const SizedBox(height: AppSpacing.sm),
-            _DetailRow(label: 'Identity', value: latest.identityDetails),
-            const SizedBox(height: AppSpacing.xs),
-            _DetailRow(label: 'Skills', value: latest.skillDetails),
+            _DetailRow(
+              label: isUrdu ? 'شناخت' : 'Identity',
+              value: latest.identityDetails,
+            ),
             const SizedBox(height: AppSpacing.xs),
             _DetailRow(
-              label: 'Submitted',
+              label: isUrdu ? 'مہارتیں' : 'Skills',
+              value: latest.skillDetails,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            _DetailRow(
+              label: isUrdu ? 'تاریخ جمع' : 'Submitted',
               value: DateFormat('dd MMM yyyy, hh:mm a').format(
                 latest.createdAt.toLocal(),
               ),
@@ -160,7 +181,7 @@ class VerificationStatusCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Admin Remark',
+                        isUrdu ? 'ایڈمن کی رائے' : 'Admin Remark',
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: status == VerificationStatusType.rejected
                               ? semantic.error
@@ -184,8 +205,12 @@ class VerificationStatusCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             AppButton(
               label: status == VerificationStatusType.rejected
-                  ? 'Resubmit Verification Request'
-                  : 'Apply for Verification',
+                  ? (isUrdu
+                      ? 'تصدیقی درخواست دوبارہ جمع کروائیں'
+                      : 'Resubmit Verification Request')
+                  : (isUrdu
+                      ? 'تصدیق کے لیے درخواست دیں'
+                      : 'Apply for Verification'),
               icon: Icons.verified_user_outlined,
               size: AppButtonSize.medium,
               onPressed: onApplyTap,
@@ -212,7 +237,9 @@ class VerificationStatusCard extends StatelessWidget {
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Text(
-                      'A request is already pending review. Duplicate requests are disabled.',
+                      isUrdu
+                          ? 'ایک درخواست پہلے سے زیر غور ہے۔ دوسری درخواست فی الحال نہیں دی جا سکتی۔'
+                          : 'A request is already pending review. Duplicate requests are disabled.',
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
@@ -239,7 +266,10 @@ class _VerificationStepperBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final semantic = context.semanticColors;
     final primary = Theme.of(context).colorScheme.primary;
-    final labels = ['Submitted', 'Review', 'Verified'];
+    final isUrdu = context.isUrduLocale;
+    final labels = isUrdu
+        ? ['جمع شدہ', 'جائزہ', 'تصدیق شدہ']
+        : ['Submitted', 'Review', 'Verified'];
 
     return Row(
       children: List.generate(labels.length * 2 - 1, (idx) {

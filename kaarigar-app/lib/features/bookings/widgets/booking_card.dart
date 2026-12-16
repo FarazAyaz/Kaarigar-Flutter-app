@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
@@ -34,6 +35,7 @@ class BookingCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
 
     final counterpartName =
         isWorkerView ? booking.customerName : booking.workerName;
@@ -88,8 +90,10 @@ class BookingCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       isWorkerView
-                          ? '${booking.category.label} Request · #KRG${booking.id.length >= 4 ? booking.id.substring(booking.id.length - 4).toUpperCase() : booking.id.toUpperCase()}'
-                          : '${booking.category.label} · ${booking.workerArea} · PKR ${_rateFormat.format(booking.workerRate)}',
+                          ? (isUrdu
+                              ? '${booking.category.urduLabel} درخواست · #KRG${booking.id.length >= 4 ? booking.id.substring(booking.id.length - 4).toUpperCase() : booking.id.toUpperCase()}'
+                              : '${booking.category.label} Request · #KRG${booking.id.length >= 4 ? booking.id.substring(booking.id.length - 4).toUpperCase() : booking.id.toUpperCase()}')
+                          : '${booking.category.localizedLabel(isUrdu)} · ${booking.workerArea} · PKR ${_rateFormat.format(booking.workerRate)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -139,7 +143,7 @@ class BookingCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: AppButton(
-                      label: 'Decline',
+                      label: isUrdu ? 'انکار کریں' : 'Decline',
                       icon: Icons.close_rounded,
                       variant: AppButtonVariant.danger,
                       size: AppButtonSize.medium,
@@ -150,7 +154,7 @@ class BookingCard extends StatelessWidget {
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: AppButton(
-                      label: 'Accept',
+                      label: isUrdu ? 'قبول کریں' : 'Accept',
                       icon: Icons.check_rounded,
                       size: AppButtonSize.medium,
                       isLoading: isUpdating,
@@ -161,7 +165,7 @@ class BookingCard extends StatelessWidget {
               )
             else if (booking.status == BookingStatus.accepted)
               AppButton(
-                label: 'Mark Complete',
+                label: isUrdu ? 'مکمل نشان زد کریں' : 'Mark Complete',
                 icon: Icons.task_alt_rounded,
                 variant: AppButtonVariant.secondary,
                 size: AppButtonSize.medium,

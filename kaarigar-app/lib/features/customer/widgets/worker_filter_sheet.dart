@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
@@ -74,18 +75,22 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Area (Islamabad / Rawalpindi)', style: theme.textTheme.labelLarge),
+        Text(
+          isUrdu ? 'علاقہ (اسلام آباد / راولپنڈی)' : 'Area (Islamabad / Rawalpindi)',
+          style: theme.textTheme.labelLarge,
+        ),
         const SizedBox(height: AppSpacing.xs),
         Wrap(
           spacing: AppSpacing.xs,
           runSpacing: AppSpacing.xs,
           children: [
             ChoiceChip(
-              label: const Text('All Areas'),
+              label: Text(isUrdu ? 'تمام علاقے' : 'All Areas'),
               selected: _area == null,
               selectedColor: colors.primary,
               labelStyle: theme.textTheme.labelMedium?.copyWith(
@@ -116,13 +121,13 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        Text('Sort By', style: theme.textTheme.labelLarge),
+        Text(isUrdu ? 'ترتیب دیں' : 'Sort By', style: theme.textTheme.labelLarge),
         const SizedBox(height: AppSpacing.xs),
         Wrap(
           spacing: AppSpacing.xs,
           children: [
             ChoiceChip(
-              label: const Text('Top Rated'),
+              label: Text(isUrdu ? 'بہترین ریٹنگ' : 'Top Rated'),
               selected: _sort == 'rating',
               selectedColor: colors.primary,
               labelStyle: theme.textTheme.labelMedium?.copyWith(
@@ -136,7 +141,7 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
               onSelected: (_) => setState(() => _sort = 'rating'),
             ),
             ChoiceChip(
-              label: const Text('Lowest Rate'),
+              label: Text(isUrdu ? 'کم ترین نرخ' : 'Lowest Rate'),
               selected: _sort == 'rate',
               selectedColor: colors.primary,
               labelStyle: theme.textTheme.labelMedium?.copyWith(
@@ -157,8 +162,12 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
             Expanded(
               child: Text(
                 _useMaxRate
-                    ? 'Max Starting Rate: Rs. ${_rateFormat.format(_maxRate.round())}'
-                    : 'Max Starting Rate: Any',
+                    ? (isUrdu
+                        ? 'زیادہ سے زیادہ ابتدائی نرخ: PKR ${_rateFormat.format(_maxRate.round())}'
+                        : 'Max Starting Rate: Rs. ${_rateFormat.format(_maxRate.round())}')
+                    : (isUrdu
+                        ? 'زیادہ سے زیادہ ابتدائی نرخ: کوئی حد نہیں'
+                        : 'Max Starting Rate: Any'),
                 style: theme.textTheme.labelLarge,
               ),
             ),
@@ -175,18 +184,23 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
             min: 500,
             max: 5000,
             divisions: 18,
-            label: 'Rs. ${_rateFormat.format(_maxRate.round())}',
+            label: 'PKR ${_rateFormat.format(_maxRate.round())}',
             onChanged: (v) => setState(() => _maxRate = v),
           ),
         const SizedBox(height: AppSpacing.sm),
-        Text('Minimum Rating', style: theme.textTheme.labelLarge),
+        Text(
+          isUrdu ? 'کم از کم ریٹنگ' : 'Minimum Rating',
+          style: theme.textTheme.labelLarge,
+        ),
         const SizedBox(height: AppSpacing.xs),
         Wrap(
           spacing: AppSpacing.xs,
           children: [0.0, 3.0, 4.0, 4.5].map((rating) {
             final selected = _minRating == rating;
             return ChoiceChip(
-              label: Text(rating == 0 ? 'Any' : '$rating+ ★'),
+              label: Text(
+                rating == 0 ? (isUrdu ? 'کوئی بھی' : 'Any') : '$rating+ ★',
+              ),
               selected: selected,
               selectedColor: colors.primary,
               labelStyle: theme.textTheme.labelMedium?.copyWith(
@@ -203,8 +217,12 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
         const SizedBox(height: AppSpacing.sm),
         SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Verified Workers Only'),
-          subtitle: const Text('Show only admin-approved Kaarigars'),
+          title: Text(isUrdu ? 'صرف تصدیق شدہ کاریگر' : 'Verified Workers Only'),
+          subtitle: Text(
+            isUrdu
+                ? 'صرف ایڈمن سے منظور شدہ کاریگر دکھائیں'
+                : 'Show only admin-approved Kaarigars',
+          ),
           value: _verifiedOnly,
           activeThumbColor: colors.primary,
           onChanged: (val) => setState(() => _verifiedOnly = val),
@@ -214,7 +232,7 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
           children: [
             Expanded(
               child: AppButton(
-                label: 'Reset',
+                label: isUrdu ? 'ری سیٹ' : 'Reset',
                 variant: AppButtonVariant.outline,
                 onPressed: _reset,
               ),
@@ -223,7 +241,7 @@ class _WorkerFilterSheetContentState extends State<WorkerFilterSheetContent> {
             Expanded(
               flex: 2,
               child: AppButton(
-                label: 'Apply Filters',
+                label: isUrdu ? 'فلٹر لاگو کریں' : 'Apply Filters',
                 icon: Icons.check_rounded,
                 onPressed: _apply,
               ),

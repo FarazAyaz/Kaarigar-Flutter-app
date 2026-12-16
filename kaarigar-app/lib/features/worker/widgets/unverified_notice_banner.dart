@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../models/verification_model.dart';
@@ -21,33 +22,50 @@ class UnverifiedNoticeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
 
     final isPending = status == VerificationStatusType.pending;
     final isRejected = status == VerificationStatusType.rejected;
 
     final title = !hasProfile
-        ? 'Complete Your Profile to Get Verified'
+        ? (isUrdu
+            ? 'تصدیق کے لیے اپنی پروفائل مکمل کریں'
+            : 'Complete Your Profile to Get Verified')
         : isPending
-            ? 'Verification Under Admin Review'
+            ? (isUrdu
+                ? 'آپ کی تصدیق ایڈمن کے جائزے میں ہے'
+                : 'Verification Under Admin Review')
             : isRejected
-                ? 'Verification Needs Attention'
-                : 'Not Yet Visible as Verified';
+                ? (isUrdu
+                    ? 'تصدیق میں تصحیح درکار ہے'
+                    : 'Verification Needs Attention')
+                : (isUrdu
+                    ? 'ابھی آپ تصدیق شدہ ظاہر نہیں ہو رہے'
+                    : 'Not Yet Visible as Verified');
 
     final description = !hasProfile
-        ? 'Set up your trade profile first, then apply for verification. Customers only see the Verified badge once an admin approves you.'
+        ? (isUrdu
+            ? 'پہلے اپنی پروفائل بنائیں، پھر تصدیق کے لیے درخواست دیں۔ ایڈمن کی منظوری کے بعد ہی صارفین کو آپ کا تصدیق شدہ بیج نظر آئے گا۔'
+            : 'Set up your trade profile first, then apply for verification. Customers only see the Verified badge once an admin approves you.')
         : isPending
-            ? 'Your request is queued for admin review. You will not appear with the Verified badge until approval is complete.'
+            ? (isUrdu
+                ? 'آپ کی درخواست ایڈمن کے پاس زیر غور ہے۔ منظوری تک تصدیق شدہ بیج ظاہر نہیں ہوگا۔'
+                : 'Your request is queued for admin review. You will not appear with the Verified badge until approval is complete.')
             : isRejected
-                ? 'Your previous submission was rejected. Check the admin remark below and submit updated details to earn your Verified badge.'
-                : 'You are not visible as Verified to customers until an admin approves your identity and skill verification.';
+                ? (isUrdu
+                    ? 'آپ کی پچھلی درخواست مسترد ہوئی تھی۔ نیچے ایڈمن کی رائے پڑھ کر درست تفصیلات دوبارہ جمع کروائیں۔'
+                    : 'Your previous submission was rejected. Check the admin remark below and submit updated details to earn your Verified badge.')
+                : (isUrdu
+                    ? 'ایڈمن کی جانب سے شناخت اور مہارت کی منظوری تک آپ صارفین کو تصدیق شدہ نظر نہیں آئیں گے۔'
+                    : 'You are not visible as Verified to customers until an admin approves your identity and skill verification.');
 
     final actionLabel = !hasProfile
-        ? 'Setup Profile'
+        ? (isUrdu ? 'پروفائل بنائیں' : 'Setup Profile')
         : isRejected
-            ? 'Resubmit'
+            ? (isUrdu ? 'دوبارہ جمع کروائیں' : 'Resubmit')
             : isPending
                 ? null
-                : 'Apply Now';
+                : (isUrdu ? 'ابھی درخواست دیں' : 'Apply Now');
 
     final accentColor = isRejected ? semantic.error : semantic.warning;
     final surfaceColor =

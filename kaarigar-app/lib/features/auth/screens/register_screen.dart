@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -79,30 +80,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (ok && auth.user != null) {
       showAppSnackBar(
         context,
-        message: 'Account created! Welcome to Kaarigar, ${auth.user!.name}.',
+        message: context.trRead(
+          'Account created! Welcome to Kaarigar, ${auth.user!.name}.',
+          'اکاؤنٹ بن گیا! کاریگر میں خوش آمدید، ${auth.user!.name}۔',
+        ),
         type: AppSnackBarType.success,
       );
     }
   }
 
   void _showTermsSheet() {
+    final isUrdu = context.readIsUrdu;
     showAppBottomSheet<void>(
       context,
-      title: 'Terms & Privacy Policy',
-      subtitle: 'Kaarigar — Islamabad & Rawalpindi',
+      title: isUrdu ? 'شرائط اور رازداری کی پالیسی' : 'Terms & Privacy Policy',
+      subtitle: isUrdu
+          ? 'کاریگر — اسلام آباد اور راولپنڈی'
+          : 'Kaarigar — Islamabad & Rawalpindi',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '• Customers agree to provide accurate service addresses and respectful conduct during bookings.\n'
-            '• Workers must submit genuine CNIC and skill details for verification before displaying the Verified badge.\n'
-            '• Reviews are permitted only once per completed booking by the booking customer.\n'
-            '• Admin reserves the right to review complaints and suspend fraudulent accounts.',
+            isUrdu
+                ? '• صارفین درست پتہ درج کرنے اور بکنگ کے دوران شائستہ رویہ اختیار کرنے کے پابند ہیں۔\n'
+                  '• کاریگروں کے لیے تصدیق شدہ بیج حاصل کرنے سے پہلے درست شناختی کارڈ اور مہارت کی تفصیل جمع کرانا ضروری ہے۔\n'
+                  '• ہر مکمل بکنگ پر صرف متعلقہ صارف ہی ایک بار ریویو دے سکتا ہے۔\n'
+                  '• ایڈمن شکایات کا جائزہ لینے اور جعلی یا خلاف ورزی کرنے والے اکاؤنٹس معطل کرنے کا حق رکھتا ہے۔'
+                : '• Customers agree to provide accurate service addresses and respectful conduct during bookings.\n'
+                  '• Workers must submit genuine CNIC and skill details for verification before displaying the Verified badge.\n'
+                  '• Reviews are permitted only once per completed booking by the booking customer.\n'
+                  '• Admin reserves the right to review complaints and suspend fraudulent accounts.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.lg),
           AppButton(
-            label: 'Accept & Close',
+            label: isUrdu ? 'قبول کریں اور بند کریں' : 'Accept & Close',
             onPressed: () {
               setState(() {
                 _acceptedTerms = true;
@@ -128,7 +140,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: Scaffold(
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
-          title: const Text('Create Account'),
+          title: Text(context.tr('Create Account', 'اکاؤنٹ بنائیں')),
+          actions: [
+            Builder(
+              builder: (ctx) {
+                final loc = ctx.watch<LocaleProvider?>();
+                if (loc == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 12),
+                  child: Center(
+                    child: LanguageTogglePill(
+                      isUrdu: loc.isUrdu,
+                      onChanged: loc.setUrdu,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
         ),
         body: SafeArea(
           child: Center(
@@ -157,11 +186,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Join Kaarigar',
+                                context.tr('Join Kaarigar', 'کاریگر میں شامل ہوں'),
                                 style: theme.textTheme.headlineLarge,
                               ),
                               Text(
-                                'Create your ${_selectedRole.label.toLowerCase()} account in under a minute.',
+                                context.tr(
+                                  'Create your ${_selectedRole.label.toLowerCase()} account in under a minute.',
+                                  'ایک منٹ سے کم وقت میں اپنا ${_selectedRole.urduLabel} اکاؤنٹ بنائیں۔',
+                                ),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: semantic.textSecondary,
                                 ),
@@ -194,19 +226,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               onDismiss: auth.clearError,
                             ),
                             AppTextField(
-                              label: 'Full Name',
-                              hint: 'e.g. Hamza Tariq',
+                              label: context.tr('Full Name', 'پورا نام'),
+                              hint: context.tr('e.g. Hamza Tariq', 'مثلاً حمزہ طارق'),
                               controller: _nameController,
                               prefixIcon: Icons.person_outline_rounded,
                               textInputAction: TextInputAction.next,
                               enabled: !auth.isLoading,
                               errorText: auth.fieldErrors['name'],
-                              validator: AppValidators.fullName,
+                              validator: (v) => AppValidators.fullName(
+                                v,
+                                isUrdu: context.readIsUrdu,
+                              ),
                               onChanged: (_) => auth.clearError(),
                             ),
                             const SizedBox(height: AppSpacing.md),
                             AppTextField(
-                              label: 'Email Address',
+                              label: context.tr('Email Address', 'ای میل ایڈریس'),
                               hint: 'name@example.com',
                               controller: _emailController,
                               prefixIcon: Icons.mail_outline_rounded,
@@ -214,12 +249,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               textInputAction: TextInputAction.next,
                               enabled: !auth.isLoading,
                               errorText: auth.fieldErrors['email'],
-                              validator: AppValidators.email,
+                              validator: (v) => AppValidators.email(
+                                v,
+                                isUrdu: context.readIsUrdu,
+                              ),
                               onChanged: (_) => auth.clearError(),
                             ),
                             const SizedBox(height: AppSpacing.md),
                             AppTextField(
-                              label: 'Pakistani Mobile Number',
+                              label: context.tr(
+                                'Pakistani Mobile Number',
+                                'پاکستانی موبائل نمبر',
+                              ),
                               hint: '0300-1234567',
                               controller: _phoneController,
                               prefixIcon: Icons.phone_outlined,
@@ -227,20 +268,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               textInputAction: TextInputAction.next,
                               enabled: !auth.isLoading,
                               errorText: auth.fieldErrors['phone'],
-                              validator: AppValidators.pakistanPhone,
+                              validator: (v) => AppValidators.pakistanPhone(
+                                v,
+                                isUrdu: context.readIsUrdu,
+                              ),
                               onChanged: (_) => auth.clearError(),
                             ),
                             const SizedBox(height: AppSpacing.md),
                             AppTextField(
-                              label: 'Password',
-                              hint: 'Min 8 characters with letters & numbers',
+                              label: context.tr('Password', 'پاس ورڈ'),
+                              hint: context.tr(
+                                'Min 8 characters with letters & numbers',
+                                'کم از کم 8 حروف بمع انگریزی حروف اور ہندسے',
+                              ),
                               controller: _passwordController,
                               prefixIcon: Icons.lock_outline_rounded,
                               isPassword: true,
                               textInputAction: TextInputAction.next,
                               enabled: !auth.isLoading,
                               errorText: auth.fieldErrors['password'],
-                              validator: AppValidators.password,
+                              validator: (v) => AppValidators.password(
+                                v,
+                                isUrdu: context.readIsUrdu,
+                              ),
                               onChanged: (value) {
                                 auth.clearError();
                                 setState(() => _passwordValue = value);
@@ -249,8 +299,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             PasswordStrengthMeter(password: _passwordValue),
                             const SizedBox(height: AppSpacing.md),
                             AppTextField(
-                              label: 'Confirm Password',
-                              hint: 'Re-enter your password',
+                              label: context.tr('Confirm Password', 'پاس ورڈ کی تصدیق'),
+                              hint: context.tr(
+                                'Re-enter your password',
+                                'پاس ورڈ دوبارہ درج کریں',
+                              ),
                               controller: _confirmPasswordController,
                               prefixIcon: Icons.lock_reset_rounded,
                               isPassword: true,
@@ -259,6 +312,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               validator: (val) => AppValidators.confirmPassword(
                                 val,
                                 _passwordController.text,
+                                isUrdu: context.readIsUrdu,
                               ),
                               onFieldSubmitted: (_) {
                                 if (!auth.isLoading) _submit();
@@ -307,13 +361,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             WrapCrossAlignment.center,
                                         children: [
                                           Text(
-                                            'I agree to the ',
+                                            context.tr(
+                                              'I agree to the ',
+                                              'میں متفق ہوں ',
+                                            ),
                                             style: theme.textTheme.bodySmall,
                                           ),
                                           GestureDetector(
                                             onTap: _showTermsSheet,
                                             child: Text(
-                                              'Terms & Privacy Policy',
+                                              context.tr(
+                                                'Terms & Privacy Policy',
+                                                'شرائط اور رازداری کی پالیسی سے',
+                                              ),
                                               style: theme.textTheme.bodySmall
                                                   ?.copyWith(
                                                 color: colors.primary,
@@ -332,12 +392,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                             if (_termsError)
                               Padding(
-                                padding: const EdgeInsets.only(
-                                  left: AppSpacing.xs,
+                                padding: const EdgeInsetsDirectional.only(
+                                  start: AppSpacing.xs,
                                   top: AppSpacing.xxs,
                                 ),
                                 child: Text(
-                                  'Please accept the Terms & Privacy Policy to continue',
+                                  context.tr(
+                                    'Please accept the Terms & Privacy Policy to continue',
+                                    'آگے بڑھنے کے لیے براہ کرم شرائط و ضوابط قبول کریں',
+                                  ),
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: semantic.error,
                                     fontWeight: FontWeight.w500,
@@ -346,7 +409,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                             const SizedBox(height: AppSpacing.lg),
                             AppButton(
-                              label: 'Create ${_selectedRole.label} Account',
+                              label: context.tr(
+                                'Create ${_selectedRole.label} Account',
+                                '${_selectedRole.urduLabel} اکاؤنٹ بنائیں',
+                              ),
                               icon: Icons.person_add_alt_1_rounded,
                               isLoading: auth.isLoading,
                               onPressed: auth.isLoading ? null : _submit,
@@ -361,7 +427,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'Already have an account?',
+                          context.tr(
+                            'Already have an account?',
+                            'پہلے سے اکاؤنٹ موجود ہے؟',
+                          ),
                           style: theme.textTheme.bodyMedium,
                         ),
                         TextButton(
@@ -373,7 +442,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       .pushReplacementNamed(AppRoutes.login);
                                 },
                           child: Text(
-                            'Sign In',
+                            context.tr('Sign In', 'سائن ان کریں'),
                             style: theme.textTheme.labelLarge?.copyWith(
                               color: colors.primary,
                             ),
@@ -419,13 +488,13 @@ class _RoleSegmentedToggle extends StatelessWidget {
           _buildSegment(
             context,
             role: UserRole.customer,
-            label: 'Customer',
+            label: UserRole.customer.localizedLabel(context.isUrduLocale),
             icon: Icons.person_outline_rounded,
           ),
           _buildSegment(
             context,
             role: UserRole.worker,
-            label: 'Worker',
+            label: UserRole.worker.localizedLabel(context.isUrduLocale),
             icon: Icons.engineering_outlined,
           ),
         ],

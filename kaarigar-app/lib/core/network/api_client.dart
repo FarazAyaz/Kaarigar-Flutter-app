@@ -21,6 +21,36 @@ class ApiResponse {
   final int statusCode;
 }
 
+class ServerHealthResult {
+  const ServerHealthResult({
+    required this.isHealthy,
+    required this.serverReachable,
+    required this.apiAvailable,
+    required this.databaseConnected,
+    required this.baseUrl,
+    required this.checkedAt,
+    this.databaseQuery,
+    this.uptimeSeconds,
+    this.environment,
+    this.statusCode,
+    this.errorKind = ApiErrorKind.other,
+    this.message = '',
+  });
+
+  final bool isHealthy;
+  final bool serverReachable;
+  final bool apiAvailable;
+  final bool databaseConnected;
+  final String baseUrl;
+  final DateTime checkedAt;
+  final String? databaseQuery;
+  final int? uptimeSeconds;
+  final String? environment;
+  final int? statusCode;
+  final ApiErrorKind errorKind;
+  final String message;
+}
+
 /// Centralized HTTP client for kaarigar-api.
 /// Attaches Bearer JWT, supports multipart uploads, handles 401 auto-logout,
 /// and translates network failures into friendly [ApiException] instances.
@@ -37,9 +67,17 @@ class ApiClient {
   final String baseUrl;
   final http.Client _httpClient;
   VoidCallback? _onUnauthorized;
+  String Function()? _languageGetter;
+  DateTime? _lastSuccessfulConnectionAt;
+
+  DateTime? get lastSuccessfulConnectionAt => _lastSuccessfulConnectionAt;
 
   void setUnauthorizedHandler(VoidCallback handler) {
     _onUnauthorized = handler;
+  }
+
+  void setLanguageGetter(String Function() getter) {
+    _languageGetter = getter;
   }
 
   /// Resolves relative server asset paths (e.g. /uploads/...) against [baseUrl].
@@ -49,6 +87,61 @@ class ApiClient {
     }
     final normalized = path.startsWith('/') ? path : '/$path';
     return '$baseUrl$normalized';
+  }
+
+  /// Checks `GET /health` and classifies server, database, URL, or network status.
+  Future<ServerHealthResult> checkHealth() async {
+    final checkedAt = DateTime.now();
+    try {
+      final response = await get('/health', authenticated: false);
+      final data = response.data is Map<String, dynamic>
+          ? response.data as Map<String, dynamic>
+          : const <String, dynamic>{};
+      final dbConnected = data['database']?.toString() == 'connected';
+      final dbQuery = data['databaseQuery']?.toString();
+      final dbQueryOk = dbQuery == null || dbQuery == 'SELECT 1 OK';
+      final apiAvail = data['api']?.toString() == 'available' ||
+          (data['api'] == null && response.success);
+      final healthy = response.statusCode == 200 &&
+          response.success &&
+          apiAvail &&
+          dbConnected &&
+          dbQueryOk;
+      return ServerHealthResult(
+        isHealthy: healthy,
+        serverReachable: true,
+        apiAvailable: apiAvail,
+        databaseConnected: dbConnected && dbQueryOk,
+        databaseQuery: dbQuery,
+        uptimeSeconds: (data['uptimeSeconds'] as num?)?.toInt(),
+        baseUrl: baseUrl,
+        checkedAt: checkedAt,
+        environment: data['environment']?.toString(),
+        statusCode: response.statusCode,
+        errorKind: healthy
+            ? ApiErrorKind.other
+            : ApiErrorKind.databaseUnavailable,
+        message: healthy
+            ? 'Backend API and PostgreSQL database are healthy.'
+            : 'Backend responded, but PostgreSQL database health check failed.',
+      );
+    } on ApiException catch (e) {
+      final serverUp = e.errorKind == ApiErrorKind.databaseUnavailable ||
+          e.errorKind == ApiErrorKind.notFound ||
+          e.errorKind == ApiErrorKind.unauthorized ||
+          (e.statusCode != null && e.statusCode! > 0);
+      return ServerHealthResult(
+        isHealthy: false,
+        serverReachable: serverUp,
+        apiAvailable: serverUp && e.errorKind != ApiErrorKind.notFound,
+        databaseConnected: false,
+        baseUrl: baseUrl,
+        checkedAt: checkedAt,
+        statusCode: e.statusCode,
+        errorKind: e.errorKind,
+        message: e.message,
+      );
+    }
   }
 
   Future<ApiResponse> get(
@@ -161,19 +254,10 @@ class ApiClient {
       return _handleResponse(response, hadAuthToken: token != null);
     } on TimeoutException {
       throw ApiException.timeout();
-    } on http.ClientException {
-      throw ApiException.offline();
     } on ApiException {
       rethrow;
     } catch (error) {
-      final raw = error.toString().toLowerCase();
-      if (raw.contains('socketexception') ||
-          raw.contains('failed host lookup') ||
-          raw.contains('connection refused') ||
-          raw.contains('network is unreachable')) {
-        throw ApiException.offline();
-      }
-      throw ApiException.unexpected();
+      throw _mapTransportError(error);
     }
   }
 
@@ -220,19 +304,10 @@ class ApiClient {
       return _handleResponse(response, hadAuthToken: token != null);
     } on TimeoutException {
       throw ApiException.timeout();
-    } on http.ClientException {
-      throw ApiException.offline();
     } on ApiException {
       rethrow;
     } catch (error) {
-      final raw = error.toString().toLowerCase();
-      if (raw.contains('socketexception') ||
-          raw.contains('failed host lookup') ||
-          raw.contains('connection refused') ||
-          raw.contains('network is unreachable')) {
-        throw ApiException.offline();
-      }
-      throw ApiException.unexpected();
+      throw _mapTransportError(error);
     }
   }
 
@@ -261,6 +336,7 @@ class ApiClient {
     final uri = _buildUri(path, queryParameters);
     final headers = <String, String>{
       'Accept': 'application/json',
+      if (_languageGetter != null) 'Accept-Language': _languageGetter!(),
       if (body != null) 'Content-Type': 'application/json',
     };
 
@@ -287,25 +363,42 @@ class ApiClient {
       return _handleResponse(response, hadAuthToken: token != null);
     } on TimeoutException {
       throw ApiException.timeout();
-    } on http.ClientException {
-      throw ApiException.offline();
     } on ApiException {
       rethrow;
     } catch (error) {
-      final raw = error.toString().toLowerCase();
-      if (raw.contains('socketexception') ||
-          raw.contains('failed host lookup') ||
-          raw.contains('connection refused') ||
-          raw.contains('network is unreachable')) {
-        throw ApiException.offline();
-      }
-      throw ApiException.unexpected();
+      throw _mapTransportError(error);
     }
+  }
+
+  ApiException _mapTransportError(Object error) {
+    final raw = error.toString().toLowerCase();
+    if (error is FormatException ||
+        raw.contains('invalid argument') ||
+        raw.contains('no host specified') ||
+        raw.contains('failed host lookup') ||
+        raw.contains('no such host')) {
+      return ApiException.invalidBaseUrl(baseUrl);
+    }
+    if (raw.contains('connection refused') ||
+        raw.contains('actively refused') ||
+        raw.contains('econnrefused')) {
+      return ApiException.serverNotRunning(baseUrl);
+    }
+    if (error is http.ClientException ||
+        raw.contains('socketexception') ||
+        raw.contains('network is unreachable') ||
+        raw.contains('connection reset')) {
+      return ApiException.offline();
+    }
+    return ApiException.unexpected();
   }
 
   Uri _buildUri(String path, Map<String, dynamic>? queryParameters) {
     final normalizedPath = path.startsWith('/') ? path : '/$path';
-    final uri = Uri.parse('$baseUrl$normalizedPath');
+    final uri = Uri.tryParse('$baseUrl$normalizedPath');
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      throw ApiException.invalidBaseUrl(baseUrl);
+    }
     if (queryParameters == null || queryParameters.isEmpty) return uri;
 
     final filtered = <String, String>{};
@@ -335,6 +428,10 @@ class ApiClient {
 
     final statusCode = response.statusCode;
 
+    if (statusCode < 500) {
+      _lastSuccessfulConnectionAt = DateTime.now();
+    }
+
     if (statusCode == 401 && hadAuthToken) {
       _storage.clearAuth();
       _onUnauthorized?.call();
@@ -363,15 +460,25 @@ class ApiClient {
       }
     }
 
+    final code = decoded?['code'] as String?;
+    final errorKind = switch (statusCode) {
+      401 => ApiErrorKind.unauthorized,
+      404 => ApiErrorKind.notFound,
+      503 => ApiErrorKind.databaseUnavailable,
+      _ when code == 'DB_UNAVAILABLE' => ApiErrorKind.databaseUnavailable,
+      _ => ApiErrorKind.other,
+    };
+
     final message = (decoded?['message'] as String?) ??
         _defaultErrorMessage(statusCode);
 
     throw ApiException(
       message: message,
       statusCode: statusCode,
-      code: decoded?['code'] as String?,
+      code: code,
       data: decoded?['data'],
       fieldErrors: fieldErrors,
+      errorKind: errorKind,
     );
   }
 
@@ -380,13 +487,15 @@ class ApiClient {
       case 400:
         return 'Please check the entered details and try again.';
       case 401:
-        return 'Your session has expired. Please sign in again.';
+        return 'Unauthorized. Please check your credentials or sign in again.';
       case 403:
         return 'You do not have permission to perform this action.';
       case 404:
-        return 'The requested resource was not found.';
+        return 'API endpoint or resource not found (HTTP 404).';
       case 409:
         return 'This record already exists.';
+      case 503:
+        return 'Backend is running, but the PostgreSQL database is unavailable.';
       default:
         return statusCode >= 500
             ? 'Server error. Please try again in a moment.'

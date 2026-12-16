@@ -1,7 +1,26 @@
+const os = require('node:os');
 const env = require('./utils/env');
 const prisma = require('./utils/prisma');
 const app = require('./app');
 const { expireStalePendingBookings } = require('./services/booking.service');
+
+function getLanIpv4Addresses() {
+  const nets = os.networkInterfaces();
+  const addresses = [];
+  for (const [name, entries] of Object.entries(nets)) {
+    if (!entries) continue;
+    for (const info of entries) {
+      if (
+        info.family === 'IPv4' &&
+        !info.internal &&
+        !info.address.startsWith('169.254.')
+      ) {
+        addresses.push({ name, address: info.address });
+      }
+    }
+  }
+  return addresses;
+}
 
 async function start() {
   try {
@@ -13,8 +32,14 @@ async function start() {
     }, 5000);
     expiryTimer.unref();
 
-    const server = app.listen(env.port, () => {
-      console.log(`Kaarigar API running on http://localhost:${env.port} (${env.nodeEnv})`);
+    const server = app.listen(env.port, env.host, () => {
+      console.log(
+        `Kaarigar API listening on http://${env.host}:${env.port} (${env.nodeEnv})`
+      );
+      console.log(`  Local: http://localhost:${env.port}/health`);
+      for (const lan of getLanIpv4Addresses()) {
+        console.log(`  LAN (${lan.name}): http://${lan.address}:${env.port}/health`);
+      }
     });
 
     const shutdown = async (signal) => {

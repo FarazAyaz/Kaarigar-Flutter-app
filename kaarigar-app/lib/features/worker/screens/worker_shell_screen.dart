@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/localization/locale_provider.dart';
@@ -17,6 +17,7 @@ import '../../bookings/models/booking_model.dart';
 import '../../bookings/providers/booking_provider.dart';
 import '../../bookings/widgets/booking_card.dart';
 import '../../feedback/providers/feedback_provider.dart';
+import '../../feedback/widgets/worker_feedback_insights_card.dart';
 import '../../voice_agent/models/voice_intent_model.dart';
 import '../../voice_agent/providers/voice_agent_provider.dart';
 import '../../voice_agent/widgets/voice_assistant_sheet.dart';
@@ -43,12 +44,19 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
   bool _alertShowing = false;
 
   static const _jobFilters = [
-    ('all', 'All'),
-    ('pending', 'Pending'),
-    ('accepted', 'Accepted'),
-    ('completed', 'Completed'),
-    ('declined', 'Declined'),
+    ('all', 'All', 'سب'),
+    ('pending', 'Pending', 'زیر التواء'),
+    ('accepted', 'Accepted', 'قبول شدہ'),
+    ('completed', 'Completed', 'مکمل'),
+    ('declined', 'Declined', 'مسترد'),
   ];
+
+  String _jobFilterLabel(String key, LocaleProvider loc) {
+    for (final entry in _jobFilters) {
+      if (entry.$1 == key) return loc.t(entry.$2, entry.$3);
+    }
+    return key;
+  }
 
   @override
   void initState() {
@@ -65,6 +73,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
         workerProvider.loadWorkspace(force: true),
         bookingProvider.loadIncomingBookings(),
         feedbackProvider.loadWorkerReviews(),
+        feedbackProvider.loadWorkerFeedbackAnalysis(),
       ]);
       if (!mounted) return;
       for (final b in bookingProvider.incomingBookings) {
@@ -423,7 +432,9 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
             if (index == 0 || index == 1) {
               bookingProvider.loadIncomingBookings();
             } else if (index == 2) {
-              context.read<FeedbackProvider>().loadWorkerReviews();
+              final feedback = context.read<FeedbackProvider>();
+              feedback.loadWorkerReviews();
+              feedback.loadWorkerFeedbackAnalysis();
             }
           },
           destinations: [
@@ -491,12 +502,13 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
         workerProvider.loadWorkspace(force: true),
         bookingProvider.loadIncomingBookings(),
         context.read<FeedbackProvider>().loadWorkerReviews(),
+        context.read<FeedbackProvider>().loadWorkerFeedbackAnalysis(),
       ]),
       child: switch (_currentIndex) {
         0 => _buildHomeTab(context, workerProvider, bookingProvider, loc),
-        1 => _buildJobsTab(context, workerProvider, bookingProvider),
+        1 => _buildJobsTab(context, workerProvider, bookingProvider, loc),
         2 => _buildReviewsTab(context, workerProvider, loc),
-        _ => _buildProfileTab(context, workerProvider),
+        _ => _buildProfileTab(context, workerProvider, loc),
       },
     );
   }
@@ -807,62 +819,6 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
         ],
         const SizedBox(height: AppSpacing.md),
 
-        // AI Worker Assistant (Text + Voice Chat) Card
-        AppCard(
-          key: const ValueKey('worker_open_assistant_btn'),
-          borderRadius: 18,
-          onTap: _openWorkerMarketplaceAssistant,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: 12,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: semantic.tealSurface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.forum_outlined,
-                  color: colors.primary,
-                  size: 21,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      loc.t(
-                        'AI Worker Assistant (Chat & Voice)',
-                        'کاریگر AI اسسٹنٹ (چیٹ اور آواز)',
-                      ),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      loc.t(
-                        'Ask about your bookings, availability, or CNIC verification',
-                        'اپنے کام، دستیابی یا شناختی تصدیق کے بارے میں پوچھیں',
-                      ),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: semantic.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded, color: colors.primary),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-
         // 2x2 Metrics Dashboard Grid matching Worker Dashboard reference
         Row(
           children: [
@@ -1031,6 +987,63 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
             ],
           ],
         ],
+        const SizedBox(height: AppSpacing.md),
+
+        // AI Worker Assistant (Text + Voice Chat) Card
+        AppCard(
+          key: const ValueKey('worker_open_assistant_btn'),
+          borderRadius: 18,
+          onTap: _openWorkerMarketplaceAssistant,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 12,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: semantic.tealSurface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.forum_outlined,
+                  color: colors.primary,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      loc.t(
+                        'AI Worker Assistant (Chat & Voice)',
+                        'کاریگر AI اسسٹنٹ (چیٹ اور آواز)',
+                      ),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      loc.t(
+                        'Ask about your bookings, availability, or CNIC verification',
+                        'اپنے کام، دستیابی یا شناختی تصدیق کے بارے میں پوچھیں',
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: semantic.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: colors.primary),
+            ],
+          ),
+        ),
+        const SizedBox(height: 80),
       ],
     );
   }
@@ -1039,6 +1052,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
     BuildContext context,
     WorkerProvider workerProvider,
     BookingProvider bookingProvider,
+    LocaleProvider loc,
   ) {
     final colors = Theme.of(context).colorScheme;
     final semantic = context.semanticColors;
@@ -1069,9 +1083,9 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
             children: _jobFilters.map((entry) {
               final selected = _jobFilter == entry.$1;
               return Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.xs),
+                padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
                 child: ChoiceChip(
-                  label: Text(entry.$2),
+                  label: Text(loc.t(entry.$2, entry.$3)),
                   selected: selected,
                   selectedColor: colors.primary,
                   labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -1106,14 +1120,30 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
               icon: Icons.assignment_outlined,
               title: workerProvider.hasProfile
                   ? (_jobFilter == 'all'
-                      ? 'No incoming job requests yet'
-                      : 'No $_jobFilter jobs')
-                  : 'Complete your profile to receive jobs',
+                      ? loc.t(
+                          'No incoming job requests yet',
+                          'ابھی کوئی نئی کام کی درخواست نہیں',
+                        )
+                      : loc.t(
+                          'No $_jobFilter jobs',
+                          '${_jobFilterLabel(_jobFilter, loc)} کام موجود نہیں',
+                        ))
+                  : loc.t(
+                      'Complete your profile to receive jobs',
+                      'کام حاصل کرنے کے لیے اپنا پروفائل مکمل کریں',
+                    ),
               subtitle: workerProvider.hasProfile
-                  ? 'Customer booking requests will appear here. Pull down to refresh.'
-                  : 'Set up your skills, area, and starting rate in 3 quick steps so customers can discover you.',
-              actionLabel:
-                  workerProvider.hasProfile ? null : 'Start Profile Setup',
+                  ? loc.t(
+                      'Customer booking requests will appear here. Pull down to refresh.',
+                      'کسٹمر کی درخواستیں یہاں نظر آئیں گی۔ ریفریش کرنے کے لیے نیچے کھینچیں۔',
+                    )
+                  : loc.t(
+                      'Set up your skills, area, and starting rate in 3 quick steps so customers can discover you.',
+                      '3 آسان مراحل میں اپنی مہارت، علاقہ اور ریٹ شامل کریں تاکہ کسٹمر آپ کو ڈھونڈ سکیں۔',
+                    ),
+              actionLabel: workerProvider.hasProfile
+                  ? null
+                  : loc.t('Start Profile Setup', 'پروفائل سیٹ اپ شروع کریں'),
               onAction: workerProvider.hasProfile ? null : _openProfileWizard,
             ),
           ),
@@ -1145,7 +1175,11 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
     );
   }
 
-  Widget _buildProfileTab(BuildContext context, WorkerProvider workerProvider) {
+  Widget _buildProfileTab(
+    BuildContext context,
+    WorkerProvider workerProvider,
+    LocaleProvider loc,
+  ) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
@@ -1188,13 +1222,19 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
-                  'Set Up Your Kaarigar Profile',
+                  loc.t(
+                    'Set Up Your Kaarigar Profile',
+                    'اپنا کاریگر پروفائل مکمل کریں',
+                  ),
                   style: theme.textTheme.headlineSmall,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Choose your trade, Islamabad/Rawalpindi area, skills, and starting rate in PKR to start receiving customer bookings.',
+                  loc.t(
+                    'Choose your trade, Islamabad/Rawalpindi area, skills, and starting rate in PKR to start receiving customer bookings.',
+                    'کام حاصل کرنے کے لیے اپنا پیشہ، اسلام آباد/راولپنڈی کا علاقہ، مہارت اور کم از کم ریٹ منتخب کریں۔',
+                  ),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: semantic.textSecondary,
@@ -1202,13 +1242,19 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AppButton(
-                  label: 'Start 3-Step Profile Wizard',
+                  label: loc.t(
+                    'Start 3-Step Profile Wizard',
+                    '3 مراحل میں پروفائل بنائیں',
+                  ),
                   icon: Icons.auto_fix_high_rounded,
                   onPressed: _openProfileWizard,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 AppButton(
-                  label: 'Or Build Profile with Voice (AI)',
+                  label: loc.t(
+                    'Or Build Profile with Voice (AI)',
+                    'یا آواز کے ذریعے پروفائل بنائیں (AI)',
+                  ),
                   icon: Icons.mic_rounded,
                   variant: AppButtonVariant.outline,
                   onPressed: _openVoiceOnboarding,
@@ -1256,7 +1302,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
-                                user?.name ?? 'Worker',
+                                user?.name ?? loc.t('Worker', 'کاریگر'),
                                 style: theme.textTheme.titleLarge,
                               ),
                               if (profile.isVerified) const VerifiedBadge(),
@@ -1264,7 +1310,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${profile.category.label} · ${profile.area}, ${profile.city}',
+                            '${profile.category.localizedLabel(loc.isUrdu)} · ${profile.area}, ${profile.city}',
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: colors.primary,
                               fontWeight: FontWeight.w600,
@@ -1276,7 +1322,10 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                             Text(
                               [
                                 if (profile.experienceYears > 0)
-                                  '${profile.experienceYears} yrs exp',
+                                  loc.t(
+                                    '${profile.experienceYears} yrs exp',
+                                    '${profile.experienceYears} سال کا تجربہ',
+                                  ),
                                 if (profile.workingHours.isNotEmpty)
                                   profile.workingHours,
                               ].join(' · '),
@@ -1286,15 +1335,18 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                             ),
                           ],
                           const SizedBox(height: 2),
-                          Text(
-                            user?.phone ?? '',
-                            style: theme.textTheme.bodySmall,
+                          Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              user?.phone ?? '',
+                              style: theme.textTheme.bodySmall,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Edit Profile',
+                      tooltip: loc.t('Edit Profile', 'پروفائل میں ترمیم'),
                       onPressed: _openEditProfile,
                       icon: const Icon(Icons.edit_outlined),
                     ),
@@ -1310,26 +1362,32 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Starting Rate',
+                            loc.t('Starting Rate', 'ابتدائی ریٹ'),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: semantic.textMuted,
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Text(
-                            'PKR ${rateFormat.format(profile.rate)} / visit',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              color: colors.primary,
-                              fontWeight: FontWeight.w800,
+                          Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              loc.t(
+                                'PKR ${rateFormat.format(profile.rate)} / visit',
+                                'PKR ${rateFormat.format(profile.rate)} / وزٹ',
+                              ),
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                color: colors.primary,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     AppButton(
-                      label: 'Edit Profile',
+                      label: loc.t('Edit Profile', 'پروفائل میں ترمیم'),
                       icon: Icons.edit_outlined,
                       variant: AppButtonVariant.outline,
                       size: AppButtonSize.medium,
@@ -1340,7 +1398,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                 ),
                 if (profile.skills.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.md),
-                  Text('Skills', style: theme.textTheme.labelMedium),
+                  Text(loc.t('Skills', 'مہارتیں'), style: theme.textTheme.labelMedium),
                   const SizedBox(height: AppSpacing.xs),
                   Wrap(
                     spacing: AppSpacing.xs,
@@ -1368,7 +1426,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                 ],
                 if (profile.bio.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.md),
-                  Text('About', style: theme.textTheme.labelMedium),
+                  Text(loc.t('About', 'تعارف'), style: theme.textTheme.labelMedium),
                   const SizedBox(height: 4),
                   Text(profile.bio, style: theme.textTheme.bodyMedium),
                 ],
@@ -1385,7 +1443,10 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
           ],
           const SizedBox(height: AppSpacing.md),
           AppButton(
-            label: 'Voice Profile & Work Photos (AI)',
+            label: loc.t(
+              'Voice Profile & Work Photos (AI)',
+              'وائس پروفائل اور کام کی تصاویر (AI)',
+            ),
             icon: Icons.mic_rounded,
             variant: AppButtonVariant.outline,
             onPressed: _openVoiceOnboarding,
@@ -1429,6 +1490,14 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(AppSpacing.screenPadding),
       children: [
+        WorkerFeedbackInsightsCard(
+          insights: feedback.workerReviewInsights,
+          isLoading: feedback.isLoadingWorkerInsights,
+          error: feedback.workerInsightsError,
+          isOffline: feedback.isWorkerInsightsOffline,
+          onRetry: feedback.loadWorkerFeedbackAnalysis,
+        ),
+        const SizedBox(height: AppSpacing.md),
         AppCard(
           borderRadius: 20,
           child: Column(
@@ -1453,7 +1522,10 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${summary.reviewCount} verified review(s)',
+                        loc.t(
+                          '${summary.reviewCount} verified review(s)',
+                          '${summary.reviewCount} تصدیق شدہ آراء',
+                        ),
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
@@ -1522,18 +1594,26 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        const SectionHeader(
-          title: 'Reviews Received',
-          subtitle: 'Submitted by customers on completed jobs',
+        SectionHeader(
+          title: loc.t('Reviews Received', 'موصول شدہ آراء'),
+          subtitle: loc.t(
+            'Submitted by customers on completed jobs',
+            'مکمل شدہ کاموں پر کسٹمرز کی آراء',
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         if (summary.reviews.isEmpty)
-          const AppCard(
+          AppCard(
             child: EmptyState(
               icon: Icons.reviews_outlined,
-              title: 'No customer reviews yet',
-              subtitle:
-                  'Customers can rate and review your work once a booking is marked Completed.',
+              title: loc.t(
+                'No customer reviews yet',
+                'ابھی تک کوئی کسٹمر ریویو نہیں ملا',
+              ),
+              subtitle: loc.t(
+                'Customers can rate and review your work once a booking is marked Completed.',
+                'کام مکمل ہونے پر کسٹمرز آپ کے کام پر رائے دے سکتے ہیں۔',
+              ),
             ),
           )
         else
@@ -1557,11 +1637,14 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
                       ),
                       const SizedBox(width: 4),
                       IconButton(
-                        tooltip: 'Listen to review',
+                        tooltip: loc.t('Listen to review', 'ریویو سنیں'),
                         visualDensity: VisualDensity.compact,
                         icon: const Icon(Icons.volume_up_outlined, size: 18),
                         onPressed: () => _speakText(
-                          '${review.customerName} rated ${review.rating} stars: ${review.comment}',
+                          loc.t(
+                            '${review.customerName} rated ${review.rating} stars: ${review.comment}',
+                            '${review.customerName} نے ${review.rating} اسٹار دیے: ${review.comment}',
+                          ),
                           loc,
                         ),
                       ),

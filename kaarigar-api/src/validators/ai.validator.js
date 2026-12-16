@@ -47,6 +47,41 @@ const workerJobLineSchema = z.object({
   workerId: z.string().uuid('Valid workerId is required'),
 });
 
+const analyzeReviewsSchema = z.object({
+  reviews: z
+    .array(
+      z.object({
+        id: z.string().trim().max(80).optional(),
+        rating: z.number().int().min(1).max(5).optional(),
+        comment: z.string().trim().max(1500).optional(),
+        text: z.string().trim().max(1500).optional(),
+        voiceTranscript: z.string().trim().max(1500).optional(),
+        tags: z.array(z.string().trim().max(60)).max(10).optional(),
+        qualityRating: z.number().int().min(1).max(5).optional(),
+        punctualityRating: z.number().int().min(1).max(5).optional(),
+        priceRating: z.number().int().min(1).max(5).optional(),
+        behaviourRating: z.number().int().min(1).max(5).optional(),
+      }).refine(
+        (item) =>
+          Boolean(
+            (item.comment && item.comment.trim().length > 0) ||
+            (item.text && item.text.trim().length > 0) ||
+            (item.voiceTranscript && item.voiceTranscript.trim().length > 0) ||
+            (Array.isArray(item.tags) && item.tags.length > 0) ||
+            typeof item.rating === 'number'
+          ),
+        { message: 'Each review item must contain comment text, tags, or a rating.' }
+      )
+    )
+    .min(1, 'At least one review item is required')
+    .max(30, 'Maximum 30 reviews can be analyzed per request'),
+});
+
+const reviewInsightsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  category: z.enum(['electrician', 'plumber', 'ac', 'carpenter', 'mechanic', 'painter']).optional(),
+});
+
 const estimatePriceSchema = z.object({
   category: z.enum(VALID_CATEGORIES, {
     errorMap: () => ({ message: 'Valid service category is required.' }),
@@ -71,4 +106,6 @@ module.exports = {
   workerProfileFromVoiceSchema,
   workerJobLineSchema,
   estimatePriceSchema,
+  analyzeReviewsSchema,
+  reviewInsightsQuerySchema,
 };

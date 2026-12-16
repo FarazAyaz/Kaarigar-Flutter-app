@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
@@ -20,6 +21,7 @@ class AdminBookingsTab extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final sem = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final admin = context.watch<AdminProvider>();
     final counts = admin.bookingCounts;
 
@@ -37,9 +39,13 @@ class AdminBookingsTab extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacing.screenPadding),
         children: [
-          const SectionHeader(
-            title: 'Bookings & Live Worker State',
-            subtitle: 'Every booking and whether the worker is Free or Busy',
+          SectionHeader(
+            title: isUrdu
+                ? 'بکنگز اور کاریگر کی لائیو صورتحال'
+                : 'Bookings & Live Worker State',
+            subtitle: isUrdu
+                ? 'ہر بکنگ اور کاریگر کی دستیاب / مصروف حالت'
+                : 'Every booking and whether the worker is Free or Busy',
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
@@ -47,26 +53,43 @@ class AdminBookingsTab extends StatelessWidget {
             runSpacing: 8,
             children: [
               _CountPill(
-                  label: 'Requested', count: pending, color: sem.warning),
-              _CountPill(label: 'Active', count: active, color: sem.info),
+                label: isUrdu ? 'درخواستیں' : 'Requested',
+                count: pending,
+                color: sem.warning,
+              ),
               _CountPill(
-                label: 'Working',
+                label: isUrdu ? 'جاری' : 'Active',
+                count: active,
+                color: sem.info,
+              ),
+              _CountPill(
+                label: isUrdu ? 'کام میں' : 'Working',
                 count: working,
                 color: colors.primary,
               ),
-              _CountPill(label: 'Done', count: completed, color: sem.success),
-              _CountPill(label: 'Cancelled', count: cancelled, color: sem.error),
+              _CountPill(
+                label: isUrdu ? 'مکمل' : 'Done',
+                count: completed,
+                color: sem.success,
+              ),
+              _CountPill(
+                label: isUrdu ? 'منسوخ' : 'Cancelled',
+                count: cancelled,
+                color: sem.error,
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           if (admin.isLoadingBookings && admin.bookings.isEmpty)
             ShimmerLoader.workerCard()
           else if (admin.bookings.isEmpty)
-            const AppCard(
+            AppCard(
               child: EmptyState(
                 icon: Icons.calendar_today_outlined,
-                title: 'No bookings recorded yet',
-                subtitle: 'New customer requests will appear here live.',
+                title: isUrdu ? 'ابھی تک کوئی بکنگ نہیں ہے' : 'No bookings recorded yet',
+                subtitle: isUrdu
+                    ? 'صارفین کی نئی درخواستیں یہاں لائیو نظر آئیں گی۔'
+                    : 'New customer requests will appear here live.',
               ),
             )
           else ...[
@@ -167,7 +190,9 @@ class AdminBookingsTab extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                'Code verified ${_timeFmt.format(b.startedAt!.toLocal())}',
+                                isUrdu
+                                    ? 'کوڈ تصدیق شدہ: ${_timeFmt.format(b.startedAt!.toLocal())}'
+                                    : 'Code verified ${_timeFmt.format(b.startedAt!.toLocal())}',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: sem.success,
                                   fontWeight: FontWeight.w600,
@@ -203,7 +228,9 @@ class AdminBookingsTab extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Rule enforced by the server: accepting a booking locks the worker row in a DB transaction and sets them Busy. Busy workers cannot accept overlapping jobs.',
+                    isUrdu
+                        ? 'سرور کا اصول: بکنگ قبول کرنے پر کاریگر کی سطر ڈیٹا بیس ٹرانزیکشن میں لاک ہو کر مصروف ہو جاتی ہے۔ مصروف کاریگر بیک وقت دوسرا کام قبول نہیں کر سکتے۔'
+                        : 'Rule enforced by the server: accepting a booking locks the worker row in a DB transaction and sets them Busy. Busy workers cannot accept overlapping jobs.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: sem.textPrimary,
                     ),
@@ -269,11 +296,28 @@ class _WorkerLivePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sem = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final (bg, fg, label) = switch (status) {
-      'free' => (sem.successSurface, sem.success, 'Worker: Free'),
-      'busy' => (sem.warningSurface, sem.warning, 'Worker: Busy'),
-      'suspended' => (sem.errorSurface, sem.error, 'Suspended'),
-      _ => (sem.surfaceSubtle, sem.textMuted, 'Worker: Offline'),
+      'free' => (
+          sem.successSurface,
+          sem.success,
+          isUrdu ? 'کاریگر: دستیاب' : 'Worker: Free',
+        ),
+      'busy' => (
+          sem.warningSurface,
+          sem.warning,
+          isUrdu ? 'کاریگر: مصروف' : 'Worker: Busy',
+        ),
+      'suspended' => (
+          sem.errorSurface,
+          sem.error,
+          isUrdu ? 'معطل' : 'Suspended',
+        ),
+      _ => (
+          sem.surfaceSubtle,
+          sem.textMuted,
+          isUrdu ? 'کاریگر: آف لائن' : 'Worker: Offline',
+        ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),

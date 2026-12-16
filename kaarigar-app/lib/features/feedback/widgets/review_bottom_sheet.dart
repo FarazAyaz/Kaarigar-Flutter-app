@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
@@ -36,20 +37,20 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
   RecordedVoiceNote? _voiceNote;
 
   static const _ratingLabels = {
-    1: 'Poor',
-    2: 'Fair',
-    3: 'Good',
-    4: 'Very Good',
-    5: 'Excellent',
+    1: ('Poor', 'ناقص'),
+    2: ('Fair', 'ٹھیک'),
+    3: ('Good', 'اچھا'),
+    4: ('Very Good', 'بہت اچھا'),
+    5: ('Excellent', 'شاندار'),
   };
 
   static const _quickTags = [
-    'On time',
-    'Clean work',
-    'Explained the problem',
-    'Polite',
-    'Fair price',
-    'Brought own tools',
+    ('On time', 'وقت کی پابندی'),
+    ('Clean work', 'صاف کام'),
+    ('Explained the problem', 'مسئلہ واضح کیا'),
+    ('Polite', 'شائستہ رویہ'),
+    ('Fair price', 'مناسب قیمت'),
+    ('Brought own tools', 'اپنے اوزار لائے'),
   ];
 
   @override
@@ -109,6 +110,7 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final feedback = context.watch<FeedbackProvider>();
     final initials = widget.workerName.isNotEmpty
         ? widget.workerName
@@ -162,7 +164,9 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'How was ${widget.workerName}\'s work?',
+                  isUrdu
+                      ? '${widget.workerName} کا کام کیسا رہا؟'
+                      : 'How was ${widget.workerName}\'s work?',
                   style: theme.textTheme.titleMedium,
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -176,7 +180,7 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '$_rating / 5 · ${_ratingLabels[_rating] ?? ''}',
+                  '$_rating / 5 · ${isUrdu ? (_ratingLabels[_rating]?.$2 ?? '') : (_ratingLabels[_rating]?.$1 ?? '')}',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: AppColors.accentDark,
                   ),
@@ -186,31 +190,34 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
           ),
           const SizedBox(height: AppSpacing.md),
           // M7 4 Aspect Ratings
-          Text('Rate by aspect', style: theme.textTheme.labelLarge),
+          Text(
+            isUrdu ? 'پہلو کے لحاظ سے درجہ بندی' : 'Rate by aspect',
+            style: theme.textTheme.labelLarge,
+          ),
           const SizedBox(height: AppSpacing.xs),
           _AspectRow(
-            label: 'Quality',
+            label: isUrdu ? 'معیار' : 'Quality',
             value: _quality,
             onChanged: feedback.isSubmitting
                 ? null
                 : (v) => setState(() => _quality = v),
           ),
           _AspectRow(
-            label: 'On time',
+            label: isUrdu ? 'وقت کی پابندی' : 'On time',
             value: _punctuality,
             onChanged: feedback.isSubmitting
                 ? null
                 : (v) => setState(() => _punctuality = v),
           ),
           _AspectRow(
-            label: 'Fair price',
+            label: isUrdu ? 'مناسب قیمت' : 'Fair price',
             value: _fairPrice,
             onChanged: feedback.isSubmitting
                 ? null
                 : (v) => setState(() => _fairPrice = v),
           ),
           _AspectRow(
-            label: 'Behaviour',
+            label: isUrdu ? 'رویہ' : 'Behaviour',
             value: _behaviour,
             onChanged: feedback.isSubmitting
                 ? null
@@ -218,15 +225,18 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
           ),
           const SizedBox(height: AppSpacing.sm),
           // M7 Quick Tag Chips ("What stood out?")
-          Text('What stood out?', style: theme.textTheme.labelLarge),
+          Text(
+            isUrdu ? 'سب سے اچھی بات کیا تھی؟' : 'What stood out?',
+            style: theme.textTheme.labelLarge,
+          ),
           const SizedBox(height: AppSpacing.xs),
           Wrap(
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
             children: _quickTags.map((tag) {
-              final selected = _selectedTags.contains(tag);
+              final selected = _selectedTags.contains(tag.$1);
               return FilterChip(
-                label: Text(tag),
+                label: Text(isUrdu ? tag.$2 : tag.$1),
                 selected: selected,
                 selectedColor: colors.primary,
                 checkmarkColor: colors.onPrimary,
@@ -236,7 +246,8 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
                 side: BorderSide(
                   color: selected ? colors.primary : semantic.border,
                 ),
-                onSelected: feedback.isSubmitting ? null : (_) => _toggleTag(tag),
+                onSelected:
+                    feedback.isSubmitting ? null : (_) => _toggleTag(tag.$1),
               );
             }).toList(),
           ),
@@ -251,27 +262,36 @@ class _ReviewFormSheetContentState extends State<ReviewFormSheetContent> {
             ),
             label: Text(
               _voiceNote != null
-                  ? 'Voice review attached (${_voiceNote!.durationSec}s) — tap to re-record'
-                  : 'Add optional voice review (Urdu / English)',
+                  ? (isUrdu
+                      ? 'وائس ریویو منسلک (${_voiceNote!.durationSec}s) — دوبارہ ریکارڈ کریں'
+                      : 'Voice review attached (${_voiceNote!.durationSec}s) — tap to re-record')
+                  : (isUrdu
+                      ? 'وائس ریویو شامل کریں (اردو / انگلش)'
+                      : 'Add optional voice review (Urdu / English)'),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
           AppTextField(
-            label: 'Your Review',
-            hint: 'Share punctuality, cleanliness, and quality of work...',
+            label: isUrdu ? 'آپ کا ریویو' : 'Your Review',
+            hint: isUrdu
+                ? 'وقت کی پابندی، صفائی اور کام کے معیار کے بارے میں لکھیں...'
+                : 'Share punctuality, cleanliness, and quality of work...',
             controller: _commentController,
             maxLines: 3,
             enabled: !feedback.isSubmitting,
             validator: (v) {
               if (v == null || v.trim().length < 5) {
-                return 'Please write at least 5 characters';
+                return context.trRead(
+                  'Please write at least 5 characters',
+                  'براہ کرم کم از کم 5 حروف لکھیں',
+                );
               }
               return null;
             },
           ),
           const SizedBox(height: AppSpacing.lg),
           AppButton(
-            label: 'Submit Review',
+            label: isUrdu ? 'ریویو جمع کروائیں' : 'Submit Review',
             icon: Icons.check_rounded,
             isLoading: feedback.isSubmitting,
             onPressed: feedback.isSubmitting ? null : _submit,

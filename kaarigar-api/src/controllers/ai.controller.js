@@ -1,6 +1,8 @@
 const aiService = require('../services/ai/aiService');
 const { estimateFairPriceForJob } = require('../services/ai/priceEstimator.service');
+const reviewAnalysisService = require('../services/ai/reviewAnalysis.service');
 const AppError = require('../utils/AppError');
+const { getRequestLocale } = require('../utils/i18n');
 const { sendSuccess } = require('../utils/response');
 
 async function diagnose(req, res) {
@@ -8,7 +10,7 @@ async function diagnose(req, res) {
   const photoFiles = Array.isArray(files.photos) ? files.photos : [];
   const audioFile = Array.isArray(files.audio) ? files.audio[0] : null;
   const text = (req.body?.text || '').trim();
-  const locale = (req.body?.locale || 'en').trim();
+  const locale = (req.body?.locale || getRequestLocale(req)).trim();
   const categoryHint = (req.body?.categoryHint || '').trim() || null;
 
   const rawAnswers = req.body?.answers;
@@ -135,9 +137,36 @@ async function estimatePrice(req, res) {
         ? req.body.materialsProvidedByCustomer
         : null,
     answers: Array.isArray(req.body.answers) ? req.body.answers : [],
-    locale: req.body.locale || 'en',
+    locale: req.body.locale || getRequestLocale(req),
   });
   return sendSuccess(res, result, 200);
+}
+
+async function analyzeReviews(req, res, next) {
+  try {
+    const result = await reviewAnalysisService.analyzeReviewsBatch(req.body.reviews);
+    sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getWorkerReviewSummary(req, res, next) {
+  try {
+    const result = await reviewAnalysisService.getWorkerFeedbackSummary(req.user.id, req.query);
+    sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getAdminReviewInsights(req, res, next) {
+  try {
+    const result = await reviewAnalysisService.getAdminFeedbackInsights(req.query);
+    sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
 }
 
 module.exports = {
@@ -147,4 +176,7 @@ module.exports = {
   workerProfileFromVoice,
   workerJobLine,
   estimatePrice,
+  analyzeReviews,
+  getWorkerReviewSummary,
+  getAdminReviewInsights,
 };

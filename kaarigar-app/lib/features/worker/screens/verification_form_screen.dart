@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/feedback_helpers.dart';
@@ -362,6 +363,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final workerProvider = context.watch<WorkerProvider>();
     final busy = workerProvider.isSubmittingVerification ||
         workerProvider.isScanningCnic ||
@@ -371,7 +373,9 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         resizeToAvoidBottomInset: true,
-        appBar: AppBar(title: const Text('Apply for Verification')),
+        appBar: AppBar(
+          title: Text(isUrdu ? 'تصدیق کے لیے درخواست دیں' : 'Apply for Verification'),
+        ),
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -424,11 +428,15 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Pakistani CNIC Document Scan',
+                                    isUrdu
+                                        ? 'پاکستانی شناختی کارڈ اسکین'
+                                        : 'Pakistani CNIC Document Scan',
                                     style: theme.textTheme.titleMedium,
                                   ),
                                   Text(
-                                    'Capture or pick Front & Back photos (JPG/PNG/WebP, max 5 MB)',
+                                    isUrdu
+                                        ? 'فرنٹ اور بیک تصاویر لیں یا گیلری سے منتخب کریں (زیادہ سے زیادہ 5 MB)'
+                                        : 'Capture or pick Front & Back photos (JPG/PNG/WebP, max 5 MB)',
                                     style: theme.textTheme.bodySmall,
                                   ),
                                 ],
@@ -441,8 +449,10 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                         // Front Side Capture / Preview
                         _CnicSideBox(
                           key: const ValueKey('cnic_front_card'),
-                          title: 'CNIC Front Side',
-                          subtitle: 'Shows photo, Name, Father/Husband Name, CNIC # & Dates',
+                          title: isUrdu ? 'شناختی کارڈ فرنٹ سائیڈ' : 'CNIC Front Side',
+                          subtitle: isUrdu
+                              ? 'تصویر، نام، والد/شوہر کا نام، شناختی کارڈ نمبر اور تاریخیں'
+                              : 'Shows photo, Name, Father/Husband Name, CNIC # & Dates',
                           bytes: _frontBytes,
                           fileName: _frontFileName,
                           busy: busy,
@@ -467,8 +477,12 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                         // Back Side Capture / Preview
                         _CnicSideBox(
                           key: const ValueKey('cnic_back_card'),
-                          title: 'CNIC Back Side (Recommended)',
-                          subtitle: 'Shows address & QR code for admin verification',
+                          title: isUrdu
+                              ? 'شناختی کارڈ بیک سائیڈ (تجویز کردہ)'
+                              : 'CNIC Back Side (Recommended)',
+                          subtitle: isUrdu
+                              ? 'ایڈمن کی تصدیق کے لیے پتہ اور QR کوڈ دکھاتی ہے'
+                              : 'Shows address & QR code for admin verification',
                           bytes: _backBytes,
                           fileName: _backFileName,
                           busy: busy,
@@ -492,8 +506,8 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                         AppButton(
                           key: const ValueKey('cnic_scan_btn'),
                           label: _isScanning
-                              ? 'Scanning CNIC text...'
-                              : 'Scan CNIC',
+                              ? (isUrdu ? 'شناختی کارڈ اسکین ہو رہا ہے...' : 'Scanning CNIC text...')
+                              : (isUrdu ? 'شناختی کارڈ اسکین کریں' : 'Scan CNIC'),
                           icon: Icons.qr_code_scanner_rounded,
                           variant: AppButtonVariant.secondary,
                           size: AppButtonSize.medium,
@@ -516,7 +530,9 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                'Stored privately for admin review only (never shown publicly). OCR reads printed text only and does not perform NADRA verification.',
+                                isUrdu
+                                    ? 'صرف ایڈمن کے جائزے کے لیے نجی طور پر محفوظ کی جاتی ہے (عوامی پروفائل میں ظاہر نہیں ہوتی)۔ OCR صرف چھپا ہوا متن پڑھتا ہے، نادرا تصدیق نہیں کرتا۔'
+                                    : 'Stored privately for admin review only (never shown publicly). OCR reads printed text only and does not perform NADRA verification.',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: semantic.textMuted,
                                   fontSize: 11.5,
@@ -541,12 +557,16 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Review & Edit CNIC Information',
+                          isUrdu
+                              ? 'شناختی کارڈ کی معلومات دیکھیں اور درست کریں'
+                              : 'Review & Edit CNIC Information',
                           style: theme.textTheme.titleMedium,
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Verify every field extracted by OCR and correct any errors before submitting.',
+                          isUrdu
+                              ? 'جمع کرانے سے پہلے OCR سے نکالی گئی ہر تفصیل چیک کریں اور درست کریں۔'
+                              : 'Verify every field extracted by OCR and correct any errors before submitting.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: semantic.textMuted,
                           ),
@@ -554,7 +574,9 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                         const SizedBox(height: AppSpacing.md),
                         AppTextField(
                           key: const ValueKey('cnic_field_name'),
-                          label: 'Full Name (as on CNIC)',
+                          label: isUrdu
+                              ? 'پورا نام (شناختی کارڈ کے مطابق)'
+                              : 'Full Name (as on CNIC)',
                           hint: 'e.g. Imran Ali Khan',
                           controller: _nameController,
                           prefixIcon: Icons.person_outline_rounded,
@@ -562,7 +584,10 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                           enabled: !workerProvider.isSubmittingVerification,
                           validator: (v) {
                             if (v == null || v.trim().length < 3) {
-                              return 'Enter your full name as printed on your CNIC';
+                              return context.trRead(
+                                'Enter your full name as printed on your CNIC',
+                                'شناختی کارڈ پر درج اپنا پورا نام لکھیں',
+                              );
                             }
                             return null;
                           },
@@ -570,7 +595,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                         const SizedBox(height: AppSpacing.sm + 4),
                         AppTextField(
                           key: const ValueKey('cnic_field_father'),
-                          label: 'Father / Husband Name',
+                          label: isUrdu ? 'والد / شوہر کا نام' : 'Father / Husband Name',
                           hint: 'e.g. Muhammad Tariq',
                           controller: _fatherNameController,
                           prefixIcon: Icons.family_restroom_outlined,
@@ -580,7 +605,9 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                         const SizedBox(height: AppSpacing.sm + 4),
                         AppTextField(
                           key: const ValueKey('cnic_field_number'),
-                          label: 'CNIC Number (5-7-1 format)',
+                          label: isUrdu
+                              ? 'شناختی کارڈ نمبر (5-7-1 فارمیٹ)'
+                              : 'CNIC Number (5-7-1 format)',
                           hint: 'e.g. 61101-1234567-1',
                           controller: _cnicController,
                           prefixIcon: Icons.badge_outlined,
@@ -590,11 +617,17 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                           validator: (v) {
                             final value = v?.trim() ?? '';
                             if (value.isEmpty) {
-                              return 'Enter your 13-digit CNIC number (XXXXX-XXXXXXX-X)';
+                              return context.trRead(
+                                'Enter your 13-digit CNIC number (XXXXX-XXXXXXX-X)',
+                                'اپنا 13 ہندسوں کا شناختی کارڈ نمبر درج کریں (XXXXX-XXXXXXX-X)',
+                              );
                             }
                             if (!CnicTextParser.strictCnicRegex
                                 .hasMatch(value)) {
-                              return 'Use standard 5-7-1 CNIC format (e.g. 61101-1234567-1)';
+                              return context.trRead(
+                                'Use standard 5-7-1 CNIC format (e.g. 61101-1234567-1)',
+                                'درست 5-7-1 شناختی کارڈ فارمیٹ استعمال کریں (مثلاً 61101-1234567-1)',
+                              );
                             }
                             return null;
                           },
@@ -602,7 +635,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                         const SizedBox(height: AppSpacing.sm + 4),
                         AppTextField(
                           key: const ValueKey('cnic_field_dob'),
-                          label: 'Date of Birth',
+                          label: isUrdu ? 'تاریخ پیدائش' : 'Date of Birth',
                           hint: 'DD/MM/YYYY',
                           controller: _dobController,
                           prefixIcon: Icons.cake_outlined,
@@ -615,7 +648,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                             Expanded(
                               child: AppTextField(
                                 key: const ValueKey('cnic_field_issue'),
-                                label: 'Issue Date',
+                                label: isUrdu ? 'تاریخ اجراء' : 'Issue Date',
                                 hint: 'DD/MM/YYYY',
                                 controller: _issueDateController,
                                 textInputAction: TextInputAction.next,
@@ -627,7 +660,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                             Expanded(
                               child: AppTextField(
                                 key: const ValueKey('cnic_field_expiry'),
-                                label: 'Expiry Date',
+                                label: isUrdu ? 'تاریخ تنسیخ' : 'Expiry Date',
                                 hint: 'DD/MM/YYYY',
                                 controller: _expiryDateController,
                                 textInputAction: TextInputAction.next,
@@ -640,15 +673,21 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                         const SizedBox(height: AppSpacing.md),
                         AppTextField(
                           key: const ValueKey('cnic_field_skills'),
-                          label: 'Skills, Experience & Certifications',
-                          hint:
-                              'Describe your trade experience, workshop/area, or certificates (e.g. NAVTTC)',
+                          label: isUrdu
+                              ? 'مہارتیں، تجربہ اور سرٹیفکیٹس'
+                              : 'Skills, Experience & Certifications',
+                          hint: isUrdu
+                              ? 'اپنے کام کا تجربہ، علاقہ یا سرٹیفکیٹس بیان کریں'
+                              : 'Describe your trade experience, workshop/area, or certificates (e.g. NAVTTC)',
                           controller: _skillDetailsController,
                           maxLines: 4,
                           enabled: !workerProvider.isSubmittingVerification,
                           validator: (v) {
                             if (v == null || v.trim().length < 10) {
-                              return 'Please provide at least 10 characters about your skills & experience';
+                              return context.trRead(
+                                'Please provide at least 10 characters about your skills & experience',
+                                'اپنی مہارت اور تجربے کے بارے میں کم از کم 10 حروف لکھیں',
+                              );
                             }
                             return null;
                           },
@@ -659,7 +698,9 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                   const SizedBox(height: AppSpacing.lg),
                   AppButton(
                     key: const ValueKey('cnic_submit_btn'),
-                    label: 'Submit Verification Request',
+                    label: isUrdu
+                        ? 'تصدیقی درخواست جمع کروائیں'
+                        : 'Submit Verification Request',
                     icon: Icons.verified_user_rounded,
                     isLoading: workerProvider.isSubmittingVerification,
                     onPressed: busy ? null : _submit,
@@ -831,6 +872,7 @@ class _CnicSideBox extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
 
     return Container(
       width: double.infinity,
@@ -886,12 +928,12 @@ class _CnicSideBox extends StatelessWidget {
                 TextButton.icon(
                   onPressed: busy ? null : onReplace,
                   icon: const Icon(Icons.replay_rounded, size: 16),
-                  label: const Text('Retake'),
+                  label: Text(isUrdu ? 'دوبارہ لیں' : 'Retake'),
                 ),
                 TextButton.icon(
                   onPressed: busy ? null : onRemove,
                   icon: const Icon(Icons.delete_outline, size: 16),
-                  label: const Text('Remove'),
+                  label: Text(isUrdu ? 'ہٹائیں' : 'Remove'),
                 ),
               ],
             ),
@@ -902,7 +944,7 @@ class _CnicSideBox extends StatelessWidget {
               children: [
                 if (!kIsWeb)
                   AppButton(
-                    label: 'Camera',
+                    label: isUrdu ? 'کیمرہ' : 'Camera',
                     icon: Icons.camera_alt_outlined,
                     variant: AppButtonVariant.primary,
                     size: AppButtonSize.medium,
@@ -910,7 +952,7 @@ class _CnicSideBox extends StatelessWidget {
                     onPressed: busy ? null : onCamera,
                   ),
                 AppButton(
-                  label: 'Gallery',
+                  label: isUrdu ? 'گیلری' : 'Gallery',
                   icon: Icons.photo_library_outlined,
                   variant: AppButtonVariant.outline,
                   size: AppButtonSize.medium,

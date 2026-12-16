@@ -167,7 +167,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('Unable to reach the Kaarigar server'),
+        find.textContaining('Backend server is not running'),
         findsOneWidget,
       );
     });

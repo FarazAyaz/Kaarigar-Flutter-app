@@ -35,6 +35,7 @@ class AppRoutes {
 
   /// Hidden route for reviewing all Design System components in Light & Dark modes.
   static const String designGallery = '/__design-gallery';
+  static const String serverDiagnostics = '/server-diagnostics';
 
   static String homeForRole(UserRole role) {
     switch (role) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/feedback_helpers.dart';
@@ -37,14 +38,15 @@ class _AdminWorkersDirectorySectionState
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final sem = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final admin = context.watch<AdminProvider>();
 
-    const tabs = [
-      ('all', 'All'),
-      ('waiting', 'Waiting'),
-      ('free', 'Free now'),
-      ('busy', 'Busy'),
-      ('suspended', 'Suspended'),
+    final tabs = [
+      ('all', isUrdu ? 'تمام' : 'All'),
+      ('waiting', isUrdu ? 'منتظر' : 'Waiting'),
+      ('free', isUrdu ? 'ابھی دستیاب' : 'Free now'),
+      ('busy', isUrdu ? 'مصروف' : 'Busy'),
+      ('suspended', isUrdu ? 'معطل' : 'Suspended'),
     ];
 
     final q = _query.trim().toLowerCase();
@@ -59,16 +61,20 @@ class _AdminWorkersDirectorySectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader(
-          title: 'Workers Directory',
-          subtitle: 'Live availability, trust score, and account moderation',
+        SectionHeader(
+          title: isUrdu ? 'کاریگروں کی ڈائریکٹری' : 'Workers Directory',
+          subtitle: isUrdu
+              ? 'لائیو دستیابی، اعتماد اسکور اور اکاؤنٹ نگرانی'
+              : 'Live availability, trust score, and account moderation',
         ),
         const SizedBox(height: AppSpacing.sm),
         TextField(
           controller: _searchCtrl,
           onChanged: (v) => setState(() => _query = v),
           decoration: InputDecoration(
-            hintText: 'Search workers by name, trade, or area...',
+            hintText: isUrdu
+                ? 'نام، پیشہ یا علاقہ کے لحاظ سے کاریگر تلاش کریں...'
+                : 'Search workers by name, trade, or area...',
             prefixIcon: const Icon(Icons.search_rounded, size: 20),
             suffixIcon: _query.isNotEmpty
                 ? IconButton(
@@ -114,11 +120,13 @@ class _AdminWorkersDirectorySectionState
             child: EmptyState(
               icon: Icons.engineering_outlined,
               title: q.isNotEmpty
-                  ? 'No workers match "$_query"'
-                  : 'No workers in this filter',
+                  ? (isUrdu
+                      ? '"$_query" سے کوئی کاریگر نہیں ملا'
+                      : 'No workers match "$_query"')
+                  : (isUrdu ? 'اس فلٹر میں کوئی کاریگر نہیں' : 'No workers in this filter'),
               subtitle: q.isNotEmpty
-                  ? 'Try clearing your search filter.'
-                  : 'Switch tabs or pull down to refresh.',
+                  ? (isUrdu ? 'تلاش صاف کر کے دوبارہ دیکھیں۔' : 'Try clearing your search filter.')
+                  : (isUrdu ? 'ٹیب بدلیں یا ریفریش کریں۔' : 'Switch tabs or pull down to refresh.'),
             ),
           )
         else
@@ -195,7 +203,9 @@ class _AdminWorkersDirectorySectionState
                                 borderRadius: AppSpacing.borderRadiusPill,
                               ),
                               child: Text(
-                                'Trust ${w.trustScore}/100',
+                                isUrdu
+                                    ? 'اعتماد ${w.trustScore}/100'
+                                    : 'Trust ${w.trustScore}/100',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: sem.textSecondary,
                                   fontWeight: FontWeight.w600,
@@ -222,7 +232,7 @@ class _AdminWorkersDirectorySectionState
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      child: const Text('Review'),
+                      child: Text(isUrdu ? 'جائزہ لیں' : 'Review'),
                     )
                   else
                     OutlinedButton(
@@ -231,12 +241,19 @@ class _AdminWorkersDirectorySectionState
                         final confirmed = await showAppConfirmDialog(
                           context,
                           title: willSuspend
-                              ? 'Suspend Worker?'
-                              : 'Unsuspend Worker?',
+                              ? (isUrdu ? 'کاریگر کو معطل کریں؟' : 'Suspend Worker?')
+                              : (isUrdu ? 'معطلی ختم کریں؟' : 'Unsuspend Worker?'),
                           message: willSuspend
-                              ? 'Are you sure you want to suspend ${w.name}? They will be hidden from customer search and unable to accept bookings.'
-                              : 'Restore ${w.name}\'s account so they can receive bookings again?',
-                          confirmLabel: willSuspend ? 'Suspend' : 'Unsuspend',
+                              ? (isUrdu
+                                  ? 'کیا آپ واقعی ${w.name} کو معطل کرنا چاہتے ہیں؟ وہ صارفین کی تلاش سے چھپ جائیں گے اور بکنگ قبول نہیں کر سکیں گے۔'
+                                  : 'Are you sure you want to suspend ${w.name}? They will be hidden from customer search and unable to accept bookings.')
+                              : (isUrdu
+                                  ? 'کیا ${w.name} کا اکاؤنٹ بحال کیا جائے تاکہ وہ دوبارہ بکنگ حاصل کر سکیں؟'
+                                  : 'Restore ${w.name}\'s account so they can receive bookings again?'),
+                          confirmLabel: willSuspend
+                              ? (isUrdu ? 'معطل کریں' : 'Suspend')
+                              : (isUrdu ? 'بحال کریں' : 'Unsuspend'),
+                          cancelLabel: isUrdu ? 'منسوخ' : 'Cancel',
                           isDestructive: willSuspend,
                           isWarning: willSuspend,
                         );
@@ -250,9 +267,14 @@ class _AdminWorkersDirectorySectionState
                             context,
                             message: ok
                                 ? (willSuspend
-                                    ? '${w.name} suspended.'
-                                    : '${w.name} unsuspended.')
-                                : (admin.actionError ?? 'Update failed.'),
+                                    ? (isUrdu
+                                        ? '${w.name} کو معطل کر دیا گیا۔'
+                                        : '${w.name} suspended.')
+                                    : (isUrdu
+                                        ? '${w.name} کو بحال کر دیا گیا۔'
+                                        : '${w.name} unsuspended.'))
+                                : (admin.actionError ??
+                                    (isUrdu ? 'اپ ڈیٹ ناکام رہا۔' : 'Update failed.')),
                             type: ok
                                 ? AppSnackBarType.info
                                 : AppSnackBarType.error,
@@ -275,7 +297,11 @@ class _AdminWorkersDirectorySectionState
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      child: Text(w.isSuspended ? 'Unsuspend' : 'Suspend'),
+                      child: Text(
+                        w.isSuspended
+                            ? (isUrdu ? 'بحال کریں' : 'Unsuspend')
+                            : (isUrdu ? 'معطل کریں' : 'Suspend'),
+                      ),
                     ),
                 ],
               ),
@@ -299,12 +325,13 @@ class _LiveStateBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sem = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final (Color bg, Color fg, String label) = isSuspended
-        ? (sem.errorSurface, sem.error, 'Suspended')
+        ? (sem.errorSurface, sem.error, isUrdu ? 'معطل' : 'Suspended')
         : switch (liveStatus) {
-            'free' => (sem.successSurface, sem.success, 'Free'),
-            'busy' => (sem.warningSurface, sem.warning, 'Busy'),
-            _ => (sem.surfaceSubtle, sem.textMuted, 'Offline'),
+            'free' => (sem.successSurface, sem.success, isUrdu ? 'دستیاب' : 'Free'),
+            'busy' => (sem.warningSurface, sem.warning, isUrdu ? 'مصروف' : 'Busy'),
+            _ => (sem.surfaceSubtle, sem.textMuted, isUrdu ? 'آف لائن' : 'Offline'),
           };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

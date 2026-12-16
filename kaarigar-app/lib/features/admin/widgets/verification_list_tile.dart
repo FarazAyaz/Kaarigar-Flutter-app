@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_card.dart';
@@ -22,6 +23,15 @@ class VerificationListTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
+
+    final statusLabel = switch (item.status) {
+      VerificationStatusType.notSubmitted =>
+        isUrdu ? 'جمع نہیں کروائی' : item.status.label,
+      VerificationStatusType.pending => isUrdu ? 'زیر غور' : item.status.label,
+      VerificationStatusType.approved => isUrdu ? 'منظور شدہ' : item.status.label,
+      VerificationStatusType.rejected => isUrdu ? 'مسترد' : item.status.label,
+    };
 
     final ({Color fg, Color bg, IconData icon}) pill = switch (item.status) {
       VerificationStatusType.pending => (
@@ -98,7 +108,7 @@ class VerificationListTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${item.category.label} · ${item.area}',
+                      '${item.category.localizedLabel(isUrdu)} · ${item.area}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.primary,
                         fontWeight: FontWeight.w600,
@@ -123,7 +133,7 @@ class VerificationListTile extends StatelessWidget {
                     Icon(pill.icon, size: 13, color: pill.fg),
                     const SizedBox(width: 4),
                     Text(
-                      item.status.label,
+                      statusLabel,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: pill.fg,
                         fontWeight: FontWeight.w700,
@@ -201,7 +211,7 @@ class VerificationListTile extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        'ID Photo',
+                        isUrdu ? 'شناختی تصویر' : 'ID Photo',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: colors.primary,
                           fontWeight: FontWeight.w700,
@@ -220,7 +230,9 @@ class VerificationListTile extends StatelessWidget {
                   borderRadius: AppSpacing.borderRadiusPill,
                 ),
                 child: Text(
-                  item.isPending ? 'Review' : 'View',
+                  item.isPending
+                      ? (isUrdu ? 'جائزہ لیں' : 'Review')
+                      : (isUrdu ? 'دیکھیں' : 'View'),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: item.isPending
                         ? Colors.white

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/validators.dart';
@@ -13,7 +14,11 @@ class PasswordStrengthMeter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strength = AppValidators.evaluatePasswordStrength(password);
+    final isUrdu = context.isUrduLocale;
+    final strength = AppValidators.evaluatePasswordStrength(
+      password,
+      isUrdu: isUrdu,
+    );
     if (strength.level == PasswordStrengthLevel.empty) {
       return const SizedBox.shrink();
     }
@@ -72,9 +77,18 @@ class PasswordStrengthMeter extends StatelessWidget {
             spacing: AppSpacing.sm,
             runSpacing: 4,
             children: [
-              _RequirementCheck(label: '8+ chars', met: strength.hasMinLength),
-              _RequirementCheck(label: 'Letter', met: strength.hasLetter),
-              _RequirementCheck(label: 'Number', met: strength.hasNumber),
+              _RequirementCheck(
+                label: isUrdu ? '8+ حروف' : '8+ chars',
+                met: strength.hasMinLength,
+              ),
+              _RequirementCheck(
+                label: isUrdu ? 'انگریزی حرف' : 'Letter',
+                met: strength.hasLetter,
+              ),
+              _RequirementCheck(
+                label: isUrdu ? 'ہندسہ' : 'Number',
+                met: strength.hasNumber,
+              ),
             ],
           ),
         ],

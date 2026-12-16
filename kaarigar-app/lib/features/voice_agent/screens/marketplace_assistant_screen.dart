@@ -117,23 +117,8 @@ class _MarketplaceAssistantScreenState
     required bool confirm,
   }) async {
     HapticFeedback.mediumImpact();
-    final res = await provider.confirmPendingAction(confirm: confirm);
+    await provider.confirmPendingAction(confirm: confirm);
     _scrollToBottomSoon();
-    if (!mounted || res == null || !res.executed) return;
-
-    // Keep user in the chat conversation with the confirmation reply visible,
-    // and show a subtle snackbar with a direct shortcut if they want to jump.
-    final isUrdu = provider.locale == VoiceLocale.urdu;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          res.replyText.isNotEmpty
-              ? res.replyText
-              : (isUrdu ? 'عمل مکمل ہو گیا۔' : 'Action completed.'),
-        ),
-        duration: const Duration(seconds: 3),
-      ),
-    );
   }
 
   List<String> _starterSuggestions({
@@ -954,60 +939,83 @@ class _MarketplaceAssistantScreenState
                       ),
                     ],
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: w.isAvailable
-                                ? sem.successSurface
-                                : sem.surfaceSubtle,
-                            borderRadius: AppSpacing.borderRadiusPill,
-                          ),
-                          child: Text(
-                            w.isAvailable
-                                ? (isUrdu ? 'ابھی دستیاب' : 'Available now')
-                                : (isUrdu ? 'شیڈول بکنگ' : 'Schedule'),
-                            style: theme.textTheme.labelSmall?.copyWith(
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
                               color: w.isAvailable
-                                  ? sem.success
-                                  : sem.textSecondary,
-                              fontWeight: FontWeight.w700,
+                                  ? sem.successSurface
+                                  : sem.surfaceSubtle,
+                              borderRadius: AppSpacing.borderRadiusPill,
+                            ),
+                            child: Text(
+                              w.isAvailable
+                                  ? (isUrdu ? 'ابھی دستیاب' : 'Available now')
+                                  : (isUrdu ? 'شیڈول بکنگ' : 'Schedule'),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: w.isAvailable
+                                    ? sem.success
+                                    : sem.textSecondary,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: () {
-                            Navigator.of(context)
-                                .pushNamed('/customer/workers/${w.id}');
-                          },
-                          child: Text(isUrdu ? 'پروفائل' : 'Profile'),
-                        ),
-                        const SizedBox(width: 4),
-                        FilledButton.tonal(
-                          key: ValueKey('assistant_book_worker_${w.id}'),
-                          onPressed: () {
-                            if (provider.intent != null) {
-                              provider.setActivePrefill(
-                                provider.intent!.toBookingPrefill(),
-                              );
-                            }
-                            Navigator.of(context).pop(
-                              VoiceAssistantOutcome(
-                                action:
-                                    VoiceAssistantActionType.bookSpecificWorker,
-                                intent: provider.intent,
-                                workerId: w.id,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  Navigator.of(context)
+                                      .pushNamed('/customer/workers/${w.id}');
+                                },
+                                child: Text(isUrdu ? 'پروفائل' : 'Profile'),
                               ),
-                            );
-                          },
-                          child: Text(isUrdu ? 'بک کریں' : 'Book'),
-                        ),
-                      ],
+                              const SizedBox(width: 4),
+                              FilledButton.tonal(
+                                key: ValueKey('assistant_book_worker_${w.id}'),
+                                style: FilledButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  if (provider.intent != null) {
+                                    provider.setActivePrefill(
+                                      provider.intent!.toBookingPrefill(),
+                                    );
+                                  }
+                                  Navigator.of(context).pop(
+                                    VoiceAssistantOutcome(
+                                      action: VoiceAssistantActionType
+                                          .bookSpecificWorker,
+                                      intent: provider.intent,
+                                      workerId: w.id,
+                                    ),
+                                  );
+                                },
+                                child: Text(isUrdu ? 'بک کریں' : 'Book'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../feedback/models/review_analysis_model.dart';
 import '../models/admin_console_models.dart';
 import '../models/admin_stats_model.dart';
 import '../models/admin_verification_model.dart';
@@ -122,6 +123,22 @@ class AdminRepository {
       }
     } catch (_) {}
     return null;
+  }
+
+  Future<AdminReviewInsightsModel> fetchReviewInsights({String? category}) async {
+    final response = await _apiClient.get(
+      '/ai/reviews/admin-insights',
+      queryParameters: {
+        if (category != null && category.isNotEmpty && category != 'all')
+          'category': category,
+      },
+    );
+    if (response.data is Map<String, dynamic>) {
+      return AdminReviewInsightsModel.fromJson(
+        response.data as Map<String, dynamic>,
+      );
+    }
+    throw ApiException.unexpected('Unexpected admin review insights response.');
   }
 
   Future<List<AdminVerificationItem>> fetchVerifications({

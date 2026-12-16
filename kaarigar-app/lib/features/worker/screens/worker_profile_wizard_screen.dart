@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/feedback_helpers.dart';
@@ -54,7 +55,12 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
     if (_step == 1) {
       final formOk = _step2FormKey.currentState?.validate() ?? false;
       if (_skills.isEmpty) {
-        setState(() => _skillsError = 'Please select or add at least one skill');
+        setState(
+          () => _skillsError = context.trRead(
+            'Please select or add at least one skill',
+            'براہ کرم کم از کم ایک مہارت منتخب یا شامل کریں',
+          ),
+        );
         return;
       }
       setState(() => _skillsError = null);
@@ -90,7 +96,10 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
     if (ok) {
       showAppSnackBar(
         context,
-        message: 'Worker profile saved! Apply for verification to earn your badge.',
+        message: context.trRead(
+          'Worker profile saved! Apply for verification to earn your badge.',
+          'پروفائل محفوظ ہو گئی! تصدیق شدہ بیج حاصل کرنے کے لیے درخواست دیں۔',
+        ),
         type: AppSnackBarType.success,
       );
       Navigator.of(context).pop(true);
@@ -102,22 +111,30 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final workerProvider = context.watch<WorkerProvider>();
-    final userName = context.watch<AuthProvider>().user?.name ?? 'Your Name';
+    final userName = context.watch<AuthProvider>().user?.name ??
+        (isUrdu ? 'آپ کا نام' : 'Your Name');
     final progress = (_step + 1) / _totalSteps;
 
-    final stepTitles = [
-      'Trade & Service Area',
-      'Skills & Starting Rate',
-      'Bio & Profile Preview',
-    ];
+    final stepTitles = isUrdu
+        ? [
+            'پیشہ اور سروس علاقہ',
+            'مہارتیں اور ابتدائی نرخ',
+            'تعارف اور پروفائل پیش نظارہ',
+          ]
+        : [
+            'Trade & Service Area',
+            'Skills & Starting Rate',
+            'Bio & Profile Preview',
+          ];
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
-          title: const Text('Worker Profile Setup'),
+          title: Text(isUrdu ? 'کاریگر پروفائل سیٹ اپ' : 'Worker Profile Setup'),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
             onPressed: workerProvider.isSavingProfile ? null : _previousStep,
@@ -140,7 +157,9 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Step ${_step + 1} of $_totalSteps · ${stepTitles[_step]}',
+                            isUrdu
+                                ? 'مرحلہ ${_step + 1} از $_totalSteps · ${stepTitles[_step]}'
+                                : 'Step ${_step + 1} of $_totalSteps · ${stepTitles[_step]}',
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelLarge?.copyWith(
                               color: colors.primary,
@@ -220,7 +239,7 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
                     if (_step > 0) ...[
                       Expanded(
                         child: AppButton(
-                          label: 'Back',
+                          label: isUrdu ? 'واپس' : 'Back',
                           variant: AppButtonVariant.outline,
                           onPressed: workerProvider.isSavingProfile
                               ? null
@@ -233,8 +252,8 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
                       flex: 2,
                       child: AppButton(
                         label: _step == _totalSteps - 1
-                            ? 'Save Profile'
-                            : 'Continue',
+                            ? (isUrdu ? 'پروفائل محفوظ کریں' : 'Save Profile')
+                            : (isUrdu ? 'آگے بڑھیں' : 'Continue'),
                         icon: _step == _totalSteps - 1
                             ? Icons.check_rounded
                             : Icons.arrow_forward_rounded,
@@ -257,14 +276,17 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
 
     return Column(
       key: const ValueKey('step-1'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader(
-          title: 'Choose Your Trade',
-          subtitle: 'Select the primary service category you offer',
+        SectionHeader(
+          title: isUrdu ? 'اپنا پیشہ منتخب کریں' : 'Choose Your Trade',
+          subtitle: isUrdu
+              ? 'اپنی بنیادی سروس کی قسم منتخب کریں'
+              : 'Select the primary service category you offer',
         ),
         const SizedBox(height: AppSpacing.sm),
         Wrap(
@@ -272,7 +294,7 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
           runSpacing: AppSpacing.xs,
           children: ServiceCategory.values.map((cat) {
             return CategoryChip(
-              label: cat.label,
+              label: cat.localizedLabel(isUrdu),
               icon: cat.icon,
               selected: _category == cat,
               onTap: () {
@@ -287,9 +309,11 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
           }).toList(),
         ),
         const SizedBox(height: AppSpacing.lg),
-        const SectionHeader(
-          title: 'Primary Service Area',
-          subtitle: 'Islamabad & Rawalpindi neighborhood you serve',
+        SectionHeader(
+          title: isUrdu ? 'بنیادی سروس علاقہ' : 'Primary Service Area',
+          subtitle: isUrdu
+              ? 'اسلام آباد یا راولپنڈی کا وہ علاقہ جہاں آپ کام کرتے ہیں'
+              : 'Islamabad & Rawalpindi neighborhood you serve',
         ),
         const SizedBox(height: AppSpacing.sm),
         AppCard(
@@ -320,7 +344,9 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
               AppTextField(
-                label: 'Or enter another sector / area',
+                label: isUrdu
+                    ? 'یا کوئی دوسرا سیکٹر / علاقہ لکھیں'
+                    : 'Or enter another sector / area',
                 hint: 'e.g. I-8, E-11, Chaklala Scheme III',
                 controller: _customAreaController,
                 prefixIcon: Icons.location_on_outlined,
@@ -334,15 +360,18 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
   }
 
   Widget _buildStep2(BuildContext context) {
+    final isUrdu = context.isUrduLocale;
     return Form(
       key: _step2FormKey,
       child: Column(
         key: const ValueKey('step-2'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionHeader(
-            title: 'Your Skills',
-            subtitle: 'Pick services customers can hire you for',
+          SectionHeader(
+            title: isUrdu ? 'آپ کی مہارتیں' : 'Your Skills',
+            subtitle: isUrdu
+                ? 'وہ کام منتخب کریں جن کے لیے صارفین آپ کو بک کر سکیں'
+                : 'Pick services customers can hire you for',
           ),
           const SizedBox(height: AppSpacing.sm),
           AppCard(
@@ -357,23 +386,40 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          const SectionHeader(
-            title: 'Starting Rate (PKR)',
-            subtitle: 'Upfront starting visit or inspection fee',
+          SectionHeader(
+            title: isUrdu ? 'ابتدائی نرخ (PKR)' : 'Starting Rate (PKR)',
+            subtitle: isUrdu
+                ? 'معائنہ یا وزٹ کی ابتدائی فیس'
+                : 'Upfront starting visit or inspection fee',
           ),
           const SizedBox(height: AppSpacing.sm),
           AppCard(
             child: AppTextField(
-              label: 'Starting Rate (Rs.)',
+              label: isUrdu ? 'ابتدائی نرخ (روپے)' : 'Starting Rate (Rs.)',
               hint: 'e.g. 1500',
               controller: _rateController,
               prefixIcon: Icons.payments_outlined,
               keyboardType: TextInputType.number,
               validator: (val) {
                 final numVal = int.tryParse(val?.trim() ?? '');
-                if (numVal == null) return 'Enter a valid whole number in PKR';
-                if (numVal < 200) return 'Minimum rate is Rs. 200';
-                if (numVal > 100000) return 'Maximum rate is Rs. 100,000';
+                if (numVal == null) {
+                  return context.trRead(
+                    'Enter a valid whole number in PKR',
+                    'PKR میں درست مکمل عدد درج کریں',
+                  );
+                }
+                if (numVal < 200) {
+                  return context.trRead(
+                    'Minimum rate is Rs. 200',
+                    'کم از کم نرخ 200 روپے ہے',
+                  );
+                }
+                if (numVal > 100000) {
+                  return context.trRead(
+                    'Maximum rate is Rs. 100,000',
+                    'زیادہ سے زیادہ نرخ 100,000 روپے ہے',
+                  );
+                }
                 return null;
               },
             ),
@@ -384,29 +430,37 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
   }
 
   Widget _buildStep3(BuildContext context, String userName) {
+    final isUrdu = context.isUrduLocale;
     return Column(
       key: const ValueKey('step-3'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader(
-          title: 'Short Professional Bio',
-          subtitle: 'Highlight your experience and reliability',
+        SectionHeader(
+          title: isUrdu ? 'مختصر پیشہ ورانہ تعارف' : 'Short Professional Bio',
+          subtitle: isUrdu
+              ? 'اپنے تجربے اور کام کی خوبیوں کا ذکر کریں'
+              : 'Highlight your experience and reliability',
         ),
         const SizedBox(height: AppSpacing.sm),
         AppCard(
           child: AppTextField(
-            label: 'About Your Work',
-            hint:
-                'e.g. 7 years residential experience in Islamabad sectors with genuine spare parts.',
+            label: isUrdu ? 'اپنے کام کے بارے میں' : 'About Your Work',
+            hint: isUrdu
+                ? 'مثلاً اسلام آباد کے مختلف سیکٹرز میں 7 سال کا تجربہ'
+                : 'e.g. 7 years residential experience in Islamabad sectors with genuine spare parts.',
             controller: _bioController,
             maxLines: 4,
-            helperText: 'Optional, up to 600 characters',
+            helperText: isUrdu
+                ? 'اختیاری، زیادہ سے زیادہ 600 حروف'
+                : 'Optional, up to 600 characters',
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        const SectionHeader(
-          title: 'Customer Card Preview',
-          subtitle: 'Verified badge appears only after admin approval',
+        SectionHeader(
+          title: isUrdu ? 'صارف کارڈ پیش نظارہ' : 'Customer Card Preview',
+          subtitle: isUrdu
+              ? 'تصدیق شدہ بیج صرف ایڈمن کی منظوری کے بعد نظر آئے گا'
+              : 'Verified badge appears only after admin approval',
         ),
         const SizedBox(height: AppSpacing.sm),
         WorkerCard(

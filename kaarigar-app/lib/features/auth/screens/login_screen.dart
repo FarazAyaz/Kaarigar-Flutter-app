@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -47,7 +48,10 @@ class _LoginScreenState extends State<LoginScreen> {
     if (ok && auth.user != null) {
       showAppSnackBar(
         context,
-        message: 'Welcome back, ${auth.user!.name}!',
+        message: context.trRead(
+          'Welcome back, ${auth.user!.name}!',
+          'خوش آمدید، ${auth.user!.name}!',
+        ),
         type: AppSnackBarType.success,
       );
     }
@@ -87,10 +91,23 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Builder(
+                        builder: (ctx) {
+                          final loc = ctx.watch<LocaleProvider?>();
+                          if (loc == null) return const SizedBox.shrink();
+                          return Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: LanguageTogglePill(
+                              isUrdu: loc.isUrdu,
+                              onChanged: loc.setUrdu,
+                            ),
+                          );
+                        },
+                      ),
                       const Center(child: AuthBrandMark(size: 64)),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        AppConstants.appName,
+                        context.tr(AppConstants.appName, 'کاریگر'),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleLarge?.copyWith(
                           color: colors.primary,
@@ -99,13 +116,16 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        'Welcome back',
+                        context.tr('Welcome back', 'خوش آمدید'),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.displayMedium,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Sign in to your Kaarigar account to book or manage jobs.',
+                        context.tr(
+                          'Sign in to your Kaarigar account to book or manage jobs.',
+                          'بکنگ کرنے یا کام سنبھالنے کے لیے اپنے کاریگر اکاؤنٹ میں سائن ان کریں۔',
+                        ),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: semantic.textSecondary,
@@ -128,7 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 onDismiss: auth.clearError,
                               ),
                               AppTextField(
-                                label: 'Email Address',
+                                label: context.tr('Email Address', 'ای میل ایڈریس'),
                                 hint: 'name@example.com',
                                 controller: _emailController,
                                 prefixIcon: Icons.mail_outline_rounded,
@@ -136,20 +156,29 @@ class _LoginScreenState extends State<LoginScreen> {
                                 textInputAction: TextInputAction.next,
                                 enabled: !auth.isLoading,
                                 errorText: auth.fieldErrors['email'],
-                                validator: AppValidators.email,
+                                validator: (v) => AppValidators.email(
+                                  v,
+                                  isUrdu: context.readIsUrdu,
+                                ),
                                 onChanged: (_) => auth.clearError(),
                               ),
                               const SizedBox(height: AppSpacing.md),
                               AppTextField(
-                                label: 'Password',
-                                hint: 'Enter your password',
+                                label: context.tr('Password', 'پاس ورڈ'),
+                                hint: context.tr(
+                                  'Enter your password',
+                                  'اپنا پاس ورڈ درج کریں',
+                                ),
                                 controller: _passwordController,
                                 prefixIcon: Icons.lock_outline_rounded,
                                 isPassword: true,
                                 textInputAction: TextInputAction.done,
                                 enabled: !auth.isLoading,
                                 errorText: auth.fieldErrors['password'],
-                                validator: AppValidators.loginPassword,
+                                validator: (v) => AppValidators.loginPassword(
+                                  v,
+                                  isUrdu: context.readIsUrdu,
+                                ),
                                 onChanged: (_) => auth.clearError(),
                                 onFieldSubmitted: (_) {
                                   if (!auth.isLoading) _submit();
@@ -157,7 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               const SizedBox(height: 6),
                               Align(
-                                alignment: Alignment.centerRight,
+                                alignment: AlignmentDirectional.centerEnd,
                                 child: TextButton(
                                   onPressed: auth.isLoading
                                       ? null
@@ -177,7 +206,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                         MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   child: Text(
-                                    'Forgot password?',
+                                    context.tr(
+                                      'Forgot password?',
+                                      'پاس ورڈ بھول گئے؟',
+                                    ),
                                     style:
                                         theme.textTheme.labelMedium?.copyWith(
                                       color: colors.primary,
@@ -187,10 +219,48 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               const SizedBox(height: AppSpacing.md),
                               AppButton(
-                                label: 'Sign In',
+                                label: context.tr('Sign In', 'سائن ان کریں'),
                                 icon: Icons.login_rounded,
                                 isLoading: auth.isLoading,
                                 onPressed: auth.isLoading ? null : _submit,
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Center(
+                                child: TextButton.icon(
+                                  key: const ValueKey(
+                                    'login_server_diagnostics_btn',
+                                  ),
+                                  onPressed: auth.isLoading
+                                      ? null
+                                      : () => Navigator.of(context).pushNamed(
+                                            AppRoutes.serverDiagnostics,
+                                          ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  icon: Icon(
+                                    Icons.monitor_heart_outlined,
+                                    size: 16,
+                                    color: colors.primary,
+                                  ),
+                                  label: Text(
+                                    context.tr(
+                                      'Server Diagnostics',
+                                      'سرور کنکشن چیک کریں',
+                                    ),
+                                    style:
+                                        theme.textTheme.labelMedium?.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -202,7 +272,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'New to Kaarigar?',
+                            context.tr('New to Kaarigar?', 'کاریگر پر نئے ہیں؟'),
                             style: theme.textTheme.bodyMedium,
                           ),
                           TextButton(
@@ -214,7 +284,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         .pushNamed(AppRoutes.roleChoice);
                                   },
                             child: Text(
-                              'Create Account',
+                              context.tr('Create Account', 'اکاؤنٹ بنائیں'),
                               style: theme.textTheme.labelLarge?.copyWith(
                                 color: colors.primary,
                               ),

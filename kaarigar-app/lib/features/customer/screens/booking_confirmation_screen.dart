@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -27,6 +28,7 @@ class BookingConfirmationScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
 
     return Scaffold(
       body: SafeArea(
@@ -62,7 +64,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   Text(
-                    'Booking Request Sent!',
+                    isUrdu ? 'بکنگ درخواست بھیج دی گئی!' : 'Booking Request Sent!',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.displayMedium,
                   ),
@@ -78,7 +80,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                         borderRadius: AppSpacing.borderRadiusPill,
                       ),
                       child: Text(
-                        'Booking ID $_bookingRef',
+                        isUrdu ? 'بکنگ آئی ڈی $_bookingRef' : 'Booking ID $_bookingRef',
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: colors.primary,
                           fontWeight: FontWeight.w800,
@@ -88,7 +90,9 @@ class BookingConfirmationScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
-                    'Your request has been sent to ${booking.workerName}. Track acceptance updates in My Bookings.',
+                    isUrdu
+                        ? 'آپ کی درخواست ${booking.workerName} کو بھیج دی گئی ہے۔ میری بکنگز میں منظوری کی صورتحال دیکھیں۔'
+                        : 'Your request has been sent to ${booking.workerName}. Track acceptance updates in My Bookings.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: semantic.textSecondary,
@@ -128,24 +132,24 @@ class BookingConfirmationScreen extends StatelessWidget {
                         Divider(color: semantic.border, height: 1),
                         const SizedBox(height: AppSpacing.sm),
                         _SummaryLine(
-                          label: 'Service',
-                          value: booking.category.label,
+                          label: isUrdu ? 'سروس' : 'Service',
+                          value: booking.category.localizedLabel(isUrdu),
                         ),
                         const SizedBox(height: 6),
                         _SummaryLine(
-                          label: 'Scheduled',
+                          label: isUrdu ? 'مقررہ وقت' : 'Scheduled',
                           value: _dateFormat.format(
                             booking.scheduledDate.toLocal(),
                           ),
                         ),
                         const SizedBox(height: 6),
                         _SummaryLine(
-                          label: 'Address',
+                          label: isUrdu ? 'پتہ' : 'Address',
                           value: booking.address,
                         ),
                         const SizedBox(height: 6),
                         _SummaryLine(
-                          label: 'Details',
+                          label: isUrdu ? 'تفصیلات' : 'Details',
                           value: booking.description,
                         ),
                       ],
@@ -153,7 +157,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AppButton(
-                    label: 'View My Bookings',
+                    label: isUrdu ? 'میری بکنگز دیکھیں' : 'View My Bookings',
                     icon: Icons.calendar_month_rounded,
                     onPressed: () => Navigator.of(context)
                         .pushNamedAndRemoveUntil(
@@ -163,7 +167,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   AppButton(
-                    label: 'Track Booking',
+                    label: isUrdu ? 'بکنگ ٹریک کریں' : 'Track Booking',
                     variant: AppButtonVariant.secondary,
                     icon: Icons.track_changes_rounded,
                     onPressed: () => Navigator.of(context).pushReplacementNamed(
@@ -179,7 +183,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                           (_) => false,
                         ),
                     child: Text(
-                      'Back to Home',
+                      isUrdu ? 'ہوم پر واپس جائیں' : 'Back to Home',
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: semantic.textSecondary,
                       ),

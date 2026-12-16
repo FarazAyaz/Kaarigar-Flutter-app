@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/feedback_helpers.dart';
@@ -53,7 +54,12 @@ class _WorkerProfileEditScreenState extends State<WorkerProfileEditScreen> {
     FocusScope.of(context).unfocus();
     final formValid = _formKey.currentState?.validate() ?? false;
     if (_skills.isEmpty) {
-      setState(() => _skillsError = 'Please select or add at least one skill');
+      setState(
+        () => _skillsError = context.trRead(
+          'Please select or add at least one skill',
+          'براہ کرم کم از کم ایک مہارت منتخب یا شامل کریں',
+        ),
+      );
       return;
     }
     setState(() => _skillsError = null);
@@ -72,7 +78,10 @@ class _WorkerProfileEditScreenState extends State<WorkerProfileEditScreen> {
     if (ok) {
       showAppSnackBar(
         context,
-        message: 'Profile updated successfully.',
+        message: context.trRead(
+          'Profile updated successfully.',
+          'پروفائل کامیابی سے اپ ڈیٹ ہو گئی۔',
+        ),
         type: AppSnackBarType.success,
       );
       Navigator.of(context).pop(true);
@@ -82,6 +91,7 @@ class _WorkerProfileEditScreenState extends State<WorkerProfileEditScreen> {
   @override
   Widget build(BuildContext context) {
     final workerProvider = context.watch<WorkerProvider>();
+    final isUrdu = context.isUrduLocale;
     final colors = Theme.of(context).colorScheme;
     final semantic = context.semanticColors;
 
@@ -89,7 +99,9 @@ class _WorkerProfileEditScreenState extends State<WorkerProfileEditScreen> {
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         resizeToAvoidBottomInset: true,
-        appBar: AppBar(title: const Text('Edit Worker Profile')),
+        appBar: AppBar(
+          title: Text(isUrdu ? 'پروفائل میں ترمیم کریں' : 'Edit Worker Profile'),
+        ),
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -108,14 +120,16 @@ class _WorkerProfileEditScreenState extends State<WorkerProfileEditScreen> {
                     message: workerProvider.actionError,
                     onDismiss: workerProvider.clearActionError,
                   ),
-                  const SectionHeader(title: 'Trade Category'),
+                  SectionHeader(
+                    title: isUrdu ? 'پیشہ منتخب کریں' : 'Trade Category',
+                  ),
                   const SizedBox(height: AppSpacing.xs),
                   Wrap(
                     spacing: AppSpacing.xs,
                     runSpacing: AppSpacing.xs,
                     children: ServiceCategory.values.map((cat) {
                       return CategoryChip(
-                        label: cat.label,
+                        label: cat.localizedLabel(isUrdu),
                         icon: cat.icon,
                         selected: _category == cat,
                         onTap: () => setState(() => _category = cat),
@@ -140,12 +154,17 @@ class _WorkerProfileEditScreenState extends State<WorkerProfileEditScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AppTextField(
-                          label: 'Service Area (Islamabad / Rawalpindi)',
+                          label: isUrdu
+                              ? 'سروس کا علاقہ (اسلام آباد / راولپنڈی)'
+                              : 'Service Area (Islamabad / Rawalpindi)',
                           hint: 'e.g. G-10, F-8, Saddar, Bahria Town',
                           controller: _areaController,
                           prefixIcon: Icons.location_on_outlined,
                           validator: (v) => v == null || v.trim().length < 2
-                              ? 'Enter your service area'
+                              ? context.trRead(
+                                  'Enter your service area',
+                                  'اپنے کام کا علاقہ درج کریں',
+                                )
                               : null,
                         ),
                         const SizedBox(height: AppSpacing.xs),
@@ -170,7 +189,9 @@ class _WorkerProfileEditScreenState extends State<WorkerProfileEditScreen> {
                         ),
                         const SizedBox(height: AppSpacing.md),
                         AppTextField(
-                          label: 'Starting Rate (PKR)',
+                          label: isUrdu
+                              ? 'ابتدائی نرخ (PKR)'
+                              : 'Starting Rate (PKR)',
                           hint: 'e.g. 1500',
                           controller: _rateController,
                           prefixIcon: Icons.payments_outlined,
@@ -178,19 +199,32 @@ class _WorkerProfileEditScreenState extends State<WorkerProfileEditScreen> {
                           validator: (val) {
                             final numVal = int.tryParse(val?.trim() ?? '');
                             if (numVal == null) {
-                              return 'Enter a valid whole number in PKR';
+                              return context.trRead(
+                                'Enter a valid whole number in PKR',
+                                'PKR میں درست مکمل عدد درج کریں',
+                              );
                             }
-                            if (numVal < 200) return 'Minimum rate is Rs. 200';
+                            if (numVal < 200) {
+                              return context.trRead(
+                                'Minimum rate is Rs. 200',
+                                'کم از کم نرخ 200 روپے ہے',
+                              );
+                            }
                             if (numVal > 100000) {
-                              return 'Maximum rate is Rs. 100,000';
+                              return context.trRead(
+                                'Maximum rate is Rs. 100,000',
+                                'زیادہ سے زیادہ نرخ 100,000 روپے ہے',
+                              );
                             }
                             return null;
                           },
                         ),
                         const SizedBox(height: AppSpacing.md),
                         AppTextField(
-                          label: 'Professional Bio',
-                          hint: 'Share your years of experience and strengths',
+                          label: isUrdu ? 'پیشہ ورانہ تعارف' : 'Professional Bio',
+                          hint: isUrdu
+                              ? 'اپنے تجربے اور مہارتوں کے بارے میں مختصر بتائیں'
+                              : 'Share your years of experience and strengths',
                           controller: _bioController,
                           maxLines: 4,
                         ),
@@ -199,7 +233,7 @@ class _WorkerProfileEditScreenState extends State<WorkerProfileEditScreen> {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AppButton(
-                    label: 'Save Changes',
+                    label: isUrdu ? 'تبدیلیاں محفوظ کریں' : 'Save Changes',
                     icon: Icons.check_rounded,
                     isLoading: workerProvider.isSavingProfile,
                     onPressed: workerProvider.isSavingProfile ? null : _save,

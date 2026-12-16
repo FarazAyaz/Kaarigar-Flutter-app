@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../constants/app_constants.dart';
+import '../localization/locale_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import 'app_card.dart';
@@ -65,6 +66,7 @@ class WorkerCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
     final isDark = theme.brightness == Brightness.dark;
+    final isUrdu = context.isUrduLocale;
 
     Widget avatar = Stack(
       clipBehavior: Clip.none,
@@ -113,11 +115,14 @@ class WorkerCard extends StatelessWidget {
     }
 
     final metaParts = <String>[
-      category.label,
+      category.localizedLabel(isUrdu),
       area,
       if (experienceYears != null && experienceYears! > 0)
-        '${experienceYears}y exp',
-      if (distanceKm != null) '${distanceKm!.toStringAsFixed(1)} km',
+        isUrdu ? '$experienceYears سال تجربہ' : '${experienceYears}y exp',
+      if (distanceKm != null)
+        isUrdu
+            ? '${distanceKm!.toStringAsFixed(1)} کلومیٹر'
+            : '${distanceKm!.toStringAsFixed(1)} km',
     ];
 
     return AppCard(
@@ -176,7 +181,7 @@ class WorkerCard extends StatelessWidget {
                         ),
                         if (completedJobs > 0)
                           Text(
-                            '$completedJobs jobs',
+                            isUrdu ? '$completedJobs کام' : '$completedJobs jobs',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: semantic.textMuted,
                             ),
@@ -201,7 +206,7 @@ class WorkerCard extends StatelessWidget {
                         borderRadius: AppSpacing.borderRadiusPill,
                       ),
                       child: Text(
-                        'Available',
+                        isUrdu ? 'دستیاب' : 'Available',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: semantic.success,
                           fontSize: 10.5,
@@ -220,7 +225,7 @@ class WorkerCard extends StatelessWidget {
                         borderRadius: AppSpacing.borderRadiusPill,
                       ),
                       child: Text(
-                        'Verified',
+                        isUrdu ? 'تصدیق شدہ' : 'Verified',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: colors.primary,
                           fontSize: 10.5,
@@ -229,15 +234,18 @@ class WorkerCard extends StatelessWidget {
                       ),
                     ),
                   const SizedBox(height: 6),
-                  Text(
-                    'PKR ${_currency.format(ratePkr)}',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: colors.primary,
-                      fontWeight: FontWeight.w800,
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      'PKR ${_currency.format(ratePkr)}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                   Text(
-                    'starting',
+                    isUrdu ? 'ابتدائی نرخ' : 'starting',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: semantic.textMuted,
                       fontWeight: FontWeight.w500,
@@ -333,9 +341,12 @@ class WorkerCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(11),
                       ),
                     ),
-                    child: const Text(
-                      'Book Now',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    child: Text(
+                      isUrdu ? 'بک کریں' : 'Book Now',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],

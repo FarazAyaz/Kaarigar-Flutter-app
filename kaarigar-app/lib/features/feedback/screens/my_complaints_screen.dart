@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
 import '../providers/feedback_provider.dart';
@@ -24,9 +25,10 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
   @override
   Widget build(BuildContext context) {
     final feedback = context.watch<FeedbackProvider>();
+    final isUrdu = context.isUrduLocale;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Complaints')),
+      appBar: AppBar(title: Text(isUrdu ? 'میری شکایات' : 'My Complaints')),
       body: feedback.isLoadingMyComplaints && feedback.myComplaints.isEmpty
           ? ListView(
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
@@ -50,13 +52,16 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                           padding: const EdgeInsets.all(
                             AppSpacing.screenPadding,
                           ),
-                          children: const [
+                          children: [
                             AppCard(
                               child: EmptyState(
                                 icon: Icons.verified_outlined,
-                                title: 'No complaints filed',
-                                subtitle:
-                                    'If you ever experience an issue with a service, you can report it from your booking or worker profile.',
+                                title: isUrdu
+                                    ? 'کوئی شکایت درج نہیں ہے'
+                                    : 'No complaints filed',
+                                subtitle: isUrdu
+                                    ? 'اگر سروس کے دوران کوئی مسئلہ پیش آئے تو آپ اپنی بکنگ یا کاریگر پروفائل سے شکایت درج کر سکتے ہیں۔'
+                                    : 'If you ever experience an issue with a service, you can report it from your booking or worker profile.',
                               ),
                             ),
                           ],

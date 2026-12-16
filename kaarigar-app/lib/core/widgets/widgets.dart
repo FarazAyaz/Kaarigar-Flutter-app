@@ -10,6 +10,7 @@ export 'progress_stepper.dart';
 export 'rating_stars.dart';
 export 'search_bar_with_actions.dart';
 export 'section_header.dart';
+export 'server_diagnostics_screen.dart';
 export 'shimmer_loader.dart';
 export 'status_pill.dart';
 export 'trade_tile.dart';

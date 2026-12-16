@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
@@ -28,6 +29,14 @@ class ComplaintCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
+
+    final statusLabel = switch (complaint.status) {
+      ComplaintStatusType.open => isUrdu ? 'کھلی' : 'Open',
+      ComplaintStatusType.inReview => isUrdu ? 'زیر غور' : 'In Review',
+      ComplaintStatusType.resolved => isUrdu ? 'حل شدہ' : 'Resolved',
+      ComplaintStatusType.dismissed => isUrdu ? 'خارج شدہ' : 'Dismissed',
+    };
 
     final ({Color fg, Color bg, IconData icon}) pill = switch (complaint.status) {
       ComplaintStatusType.open => (
@@ -89,7 +98,9 @@ class ComplaintCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             isAdminView
-                                ? 'Against ${complaint.workerName}'
+                                ? (isUrdu
+                                    ? 'خلاف ${complaint.workerName}'
+                                    : 'Against ${complaint.workerName}')
                                 : complaint.workerName,
                             style: theme.textTheme.titleMedium,
                             maxLines: 1,
@@ -101,8 +112,10 @@ class ComplaintCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       isAdminView
-                          ? 'Filed by ${complaint.customerName} · ${complaint.workerCategory.label} (${complaint.workerArea})'
-                          : '${complaint.workerCategory.label} · ${complaint.workerArea}',
+                          ? (isUrdu
+                              ? 'درخواست گزار: ${complaint.customerName} · ${complaint.workerCategory.urduLabel} (${complaint.workerArea})'
+                              : 'Filed by ${complaint.customerName} · ${complaint.workerCategory.label} (${complaint.workerArea})')
+                          : '${complaint.workerCategory.localizedLabel(isUrdu)} · ${complaint.workerArea}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.primary,
                         fontWeight: FontWeight.w600,
@@ -127,7 +140,7 @@ class ComplaintCard extends StatelessWidget {
                     Icon(pill.icon, size: 13, color: pill.fg),
                     const SizedBox(width: 4),
                     Text(
-                      complaint.status.label,
+                      statusLabel,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: pill.fg,
                         fontWeight: FontWeight.w700,
@@ -155,7 +168,9 @@ class ComplaintCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Filed on ${_dateFormat.format(complaint.createdAt.toLocal())}',
+            isUrdu
+                ? 'تاریخ: ${_dateFormat.format(complaint.createdAt.toLocal())}'
+                : 'Filed on ${_dateFormat.format(complaint.createdAt.toLocal())}',
             style: theme.textTheme.bodySmall?.copyWith(
               color: semantic.textMuted,
               fontSize: 11.5,
@@ -177,7 +192,7 @@ class ComplaintCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Admin Resolution Remark',
+                    isUrdu ? 'ایڈمن کا فیصلہ' : 'Admin Resolution Remark',
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: complaint.status == ComplaintStatusType.dismissed
@@ -204,7 +219,7 @@ class ComplaintCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: AppButton(
-                    label: 'Dismiss',
+                    label: isUrdu ? 'خارج کریں' : 'Dismiss',
                     icon: Icons.close_rounded,
                     variant: AppButtonVariant.outline,
                     size: AppButtonSize.medium,
@@ -215,7 +230,7 @@ class ComplaintCard extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: AppButton(
-                    label: 'Resolve',
+                    label: isUrdu ? 'حل کریں' : 'Resolve',
                     icon: Icons.check_circle_outline_rounded,
                     size: AppButtonSize.medium,
                     isLoading: isResolving,

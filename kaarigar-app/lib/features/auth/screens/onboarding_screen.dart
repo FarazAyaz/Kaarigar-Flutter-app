@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/language_toggle_pill.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth_brand_mark.dart';
 
@@ -12,18 +14,24 @@ class _OnboardingSlideData {
     required this.assetPath,
     required this.fallbackIcon,
     required this.badgeIcon,
-    required this.badgeLabel,
-    required this.title,
-    required this.description,
+    required this.badgeLabelEn,
+    required this.badgeLabelUr,
+    required this.titleEn,
+    required this.titleUr,
+    required this.descriptionEn,
+    required this.descriptionUr,
     required this.accentColor,
   });
 
   final String assetPath;
   final IconData fallbackIcon;
   final IconData badgeIcon;
-  final String badgeLabel;
-  final String title;
-  final String description;
+  final String badgeLabelEn;
+  final String badgeLabelUr;
+  final String titleEn;
+  final String titleUr;
+  final String descriptionEn;
+  final String descriptionUr;
   final Color accentColor;
 }
 
@@ -43,30 +51,42 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       assetPath: 'assets/images/onboarding_hero.jpg',
       fallbackIcon: Icons.verified_user_rounded,
       badgeIcon: Icons.verified_rounded,
-      badgeLabel: 'CNIC & Skill Checked',
-      title: 'Verified Home Experts',
-      description:
+      badgeLabelEn: 'CNIC & Skill Checked',
+      badgeLabelUr: 'شناختی کارڈ اور مہارت کی جانچ',
+      titleEn: 'Verified Home Experts',
+      titleUr: 'تصدیق شدہ گھریلو ماہرین',
+      descriptionEn:
           'Find trusted electricians, plumbers, AC technicians, carpenters, mechanics, and painters across Islamabad and Rawalpindi.',
+      descriptionUr:
+          'اسلام آباد اور راولپنڈی میں قابل اعتماد الیکٹریشن، پلمبر، اے سی ٹیکنیشن، کارپینٹر، مکینک اور پینٹر آسانی سے تلاش کریں۔',
       accentColor: AppColors.primary,
     ),
     _OnboardingSlideData(
       assetPath: 'assets/images/home_illustration.jpg',
       fallbackIcon: Icons.calendar_month_rounded,
       badgeIcon: Icons.bolt_rounded,
-      badgeLabel: 'Clear PKR Rates',
-      title: 'Book in Minutes',
-      description:
+      badgeLabelEn: 'Clear PKR Rates',
+      badgeLabelUr: 'واضح اور مناسب نرخ',
+      titleEn: 'Book in Minutes',
+      titleUr: 'منٹوں میں بکنگ کریں',
+      descriptionEn:
           'Compare upfront starting rates, pick your Islamabad or Rawalpindi area, and track every step from arrival to completion.',
+      descriptionUr:
+          'ابتدائی نرخ کا موازنہ کریں، اسلام آباد یا راولپنڈی کا علاقہ منتخب کریں، اور آمد سے تکمیل تک ہر مرحلہ دیکھیں۔',
       accentColor: AppColors.accentDark,
     ),
     _OnboardingSlideData(
       assetPath: 'assets/images/ai_assistant_banner.jpg',
       fallbackIcon: Icons.auto_awesome_rounded,
       badgeIcon: Icons.support_agent_rounded,
-      badgeLabel: 'AI Diagnosis & Protected Reviews',
-      title: 'Real Reviews & Support',
-      description:
+      badgeLabelEn: 'AI Diagnosis & Protected Reviews',
+      badgeLabelUr: 'ذہین تشخیص اور مستند آراء',
+      titleEn: 'Real Reviews & Support',
+      titleUr: 'حقیقی آراء اور مکمل رہنمائی',
+      descriptionEn:
           'Describe or snap a photo for fair PKR estimates, and read authentic ratings from verified completed bookings.',
+      descriptionUr:
+          'مسئلہ لکھیں یا تصویر اپ لوڈ کریں، مناسب قیمت کا اندازہ حاصل کریں اور مکمل کاموں کی حقیقی آراء پڑھیں۔',
       accentColor: AppColors.successDark,
     ),
   ];
@@ -121,7 +141,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                       const SizedBox(width: 10),
                       Text(
-                        'Kaarigar',
+                        context.tr('Kaarigar', 'کاریگر'),
                         style: theme.textTheme.titleLarge?.copyWith(
                           color: colors.primary,
                           fontWeight: FontWeight.w800,
@@ -129,14 +149,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                     ],
                   ),
-                  TextButton(
-                    onPressed: _finishOnboarding,
-                    child: Text(
-                      'Skip',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: semantic.textSecondary,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Builder(
+                        builder: (ctx) {
+                          final loc = ctx.watch<LocaleProvider?>();
+                          if (loc == null) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: LanguageTogglePill(
+                              isUrdu: loc.isUrdu,
+                              onChanged: loc.setUrdu,
+                            ),
+                          );
+                        },
                       ),
-                    ),
+                      TextButton(
+                        onPressed: _finishOnboarding,
+                        child: Text(
+                          context.tr('Skip', 'چھوڑیں'),
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: semantic.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -178,7 +216,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  slide.badgeLabel,
+                                  context.tr(
+                                    slide.badgeLabelEn,
+                                    slide.badgeLabelUr,
+                                  ),
                                   style: theme.textTheme.labelMedium?.copyWith(
                                     color: slide.accentColor,
                                   ),
@@ -188,7 +229,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ),
                           const SizedBox(height: AppSpacing.md),
                           Text(
-                            slide.title,
+                            context.tr(slide.titleEn, slide.titleUr),
                             textAlign: TextAlign.center,
                             style: theme.textTheme.displayMedium,
                           ),
@@ -196,11 +237,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 340),
                             child: Text(
-                              slide.description,
+                              context.tr(
+                                slide.descriptionEn,
+                                slide.descriptionUr,
+                              ),
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: semantic.textSecondary,
-                                height: 1.55,
+                                height: context.isUrduLocale ? 1.85 : 1.55,
                               ),
                             ),
                           ),
@@ -240,7 +284,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     AppButton(
-                      label: isLast ? 'Get Started' : 'Continue',
+                      label: isLast
+                          ? context.tr('Get Started', 'شروع کریں')
+                          : context.tr('Continue', 'آگے بڑھیں'),
                       trailingIcon: Icons.arrow_forward_rounded,
                       onPressed: _nextSlide,
                     ),

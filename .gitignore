@@ -23,3 +23,12 @@ kaarigar-app/.flutter-plugins
 kaarigar-app/.flutter-plugins-dependencies
 .DS_Store
 Thumbs.db
+.kaarigar-pids.json
+.kaarigar-build-meta.json
+
+# Generated Android packages and local database backups
+*.apk
+*.aab
+*.dump
+*.bak
+*.backup

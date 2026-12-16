@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../models/complaint_model.dart';
+import '../models/review_analysis_model.dart';
 import '../models/review_model.dart';
 
 class FeedbackRepository {
@@ -71,6 +72,15 @@ class FeedbackRepository {
       return WorkerReviewsSummaryModel.fromJson(data);
     }
     throw ApiException.unexpected('Unexpected reviews summary response.');
+  }
+
+  Future<WorkerReviewInsightsModel> fetchWorkerFeedbackAnalysis() async {
+    final response = await _apiClient.get('/ai/reviews/worker-summary');
+    final data = response.data;
+    if (data is Map<String, dynamic>) {
+      return WorkerReviewInsightsModel.fromJson(data);
+    }
+    throw ApiException.unexpected('Unexpected worker feedback analysis response.');
   }
 
   Future<ComplaintModel> submitComplaint({

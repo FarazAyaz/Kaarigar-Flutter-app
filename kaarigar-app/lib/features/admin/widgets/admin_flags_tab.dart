@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/feedback_helpers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../models/admin_console_models.dart';
 import '../providers/admin_provider.dart';
+import 'admin_review_insights_card.dart';
 
 /// A4 — Admin Reviews & AI Flags Tab with Remove / Keep / Message actions
 /// plus Trust Score & weekly moderation summary.
@@ -34,8 +36,16 @@ class AdminFlagsTab extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final sem = context.semanticColors;
+    final isUrdu = context.isUrduLocale;
     final admin = context.watch<AdminProvider>();
     final trust = admin.trust;
+
+    final filterEntries = [
+      ('open', isUrdu ? 'کھلے' : 'Open'),
+      ('removed', isUrdu ? 'ہٹائے گئے' : 'Removed'),
+      ('kept', isUrdu ? 'برقرار' : 'Kept'),
+      ('all', isUrdu ? 'تمام' : 'All'),
+    ];
 
     return RefreshIndicator(
       onRefresh: () => admin.loadFlags(),
@@ -43,21 +53,17 @@ class AdminFlagsTab extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacing.screenPadding),
         children: [
-          const SectionHeader(
-            title: 'Reviews & AI Flags',
-            subtitle:
-                'AI checks every review and price offer before it affects trust scores',
+          SectionHeader(
+            title: isUrdu ? 'آراء اور AI الرٹس' : 'Reviews & AI Flags',
+            subtitle: isUrdu
+                ? 'ٹرسٹ اسکور متاثر ہونے سے پہلے AI ہر رائے اور قیمت کی پیشکش کی جانچ کرتا ہے'
+                : 'AI checks every review and price offer before it affects trust scores',
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: 8,
             runSpacing: 6,
-            children: const [
-              ('open', 'Open'),
-              ('removed', 'Removed'),
-              ('kept', 'Kept'),
-              ('all', 'All'),
-            ].map((item) {
+            children: filterEntries.map((item) {
               final selected = admin.flagFilter == item.$1;
               return ChoiceChip(
                 label: Text(item.$2),
@@ -73,6 +79,15 @@ class AdminFlagsTab extends StatelessWidget {
                 onSelected: (_) => admin.loadFlags(status: item.$1),
               );
             }).toList(),
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          AdminReviewInsightsCard(
+            insights: admin.reviewInsights,
+            isLoading: admin.isLoadingReviewInsights,
+            error: admin.reviewInsightsError,
+            isOffline: admin.isReviewInsightsOffline,
+            onRetry: admin.loadReviewInsights,
           ),
           const SizedBox(height: AppSpacing.md),
 
@@ -99,7 +114,9 @@ class AdminFlagsTab extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Trust Score & Moderation (This Week)',
+                          isUrdu
+                              ? 'اعتماد اسکور اور نگرانی (اس ہفتے)'
+                              : 'Trust Score & Moderation (This Week)',
                           style: theme.textTheme.titleMedium,
                         ),
                       ),
@@ -110,7 +127,7 @@ class AdminFlagsTab extends StatelessWidget {
                     children: [
                       Expanded(
                         child: _MetricBox(
-                          label: 'Reviews',
+                          label: isUrdu ? 'آراء' : 'Reviews',
                           value: '${trust.reviewsThisWeek}',
                           tint: sem.surfaceSubtle,
                         ),
@@ -118,7 +135,7 @@ class AdminFlagsTab extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: _MetricBox(
-                          label: 'Auto-approved',
+                          label: isUrdu ? 'خودکار منظور' : 'Auto-approved',
                           value: '${trust.autoApproved}',
                           tint: sem.successSurface,
                           valueColor: sem.success,
@@ -127,7 +144,7 @@ class AdminFlagsTab extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: _MetricBox(
-                          label: 'Flagged',
+                          label: isUrdu ? 'نشان زد' : 'Flagged',
                           value: '${trust.flaggedForAdmin}',
                           tint: trust.flaggedForAdmin > 0
                               ? sem.errorSurface
@@ -141,7 +158,9 @@ class AdminFlagsTab extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
-                    'Workers by Trust Score:  90+ (${trust.high90Plus})  ·  70–89 (${trust.good70To89})  ·  Watch <70 (${trust.watchUnder70})',
+                    isUrdu
+                        ? 'اعتماد اسکور کے لحاظ سے کاریگر: 90+ (${trust.high90Plus}) · 70–89 (${trust.good70To89}) · توجہ طلب <70 (${trust.watchUnder70})'
+                        : 'Workers by Trust Score:  90+ (${trust.high90Plus})  ·  70–89 (${trust.good70To89})  ·  Watch <70 (${trust.watchUnder70})',
                     style: theme.textTheme.bodySmall,
                   ),
                 ],
@@ -153,12 +172,13 @@ class AdminFlagsTab extends StatelessWidget {
           if (admin.isLoadingFlags && admin.flags.isEmpty)
             ShimmerLoader.workerCard()
           else if (admin.flags.isEmpty)
-            const AppCard(
+            AppCard(
               child: EmptyState(
                 icon: Icons.verified_outlined,
-                title: 'No flags in this queue',
-                subtitle:
-                    'AI moderation flags for fake reviews, abusive audio, or high prices appear here.',
+                title: isUrdu ? 'اس قطار میں کوئی الرٹ نہیں' : 'No flags in this queue',
+                subtitle: isUrdu
+                    ? 'جعلی آراء، نامناسب آڈیو یا زیادہ قیمت سے متعلق AI الرٹس یہاں دکھائی دیں گے۔'
+                    : 'AI moderation flags for fake reviews, abusive audio, or high prices appear here.',
               ),
             )
           else
@@ -277,7 +297,7 @@ class AdminFlagsTab extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            child: const Text('Remove'),
+                            child: Text(isUrdu ? 'ہٹائیں' : 'Remove'),
                           ),
                           OutlinedButton(
                             onPressed: () =>
@@ -287,7 +307,7 @@ class AdminFlagsTab extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            child: const Text('Keep'),
+                            child: Text(isUrdu ? 'برقرار رکھیں' : 'Keep'),
                           ),
                           FilledButton.tonal(
                             onPressed: () =>
@@ -297,7 +317,7 @@ class AdminFlagsTab extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            child: const Text('Message user'),
+                            child: Text(isUrdu ? 'صارف کو پیغام' : 'Message user'),
                           ),
                         ],
                       ),
