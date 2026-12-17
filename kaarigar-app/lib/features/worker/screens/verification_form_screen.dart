@@ -374,6 +374,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
       child: Scaffold(
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
+          leading: const AppBackButton(),
           title: Text(isUrdu ? 'تصدیق کے لیے درخواست دیں' : 'Apply for Verification'),
         ),
         body: SafeArea(

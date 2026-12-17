@@ -28,7 +28,10 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
     final isUrdu = context.isUrduLocale;
 
     return Scaffold(
-      appBar: AppBar(title: Text(isUrdu ? 'میری شکایات' : 'My Complaints')),
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: Text(isUrdu ? 'میری شکایات' : 'My Complaints'),
+      ),
       body: feedback.isLoadingMyComplaints && feedback.myComplaints.isEmpty
           ? ListView(
               padding: const EdgeInsets.all(AppSpacing.screenPadding),

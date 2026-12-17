@@ -183,6 +183,7 @@ class _MarketplaceAssistantScreenState
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

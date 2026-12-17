@@ -140,6 +140,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: Scaffold(
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
+          leading: const AppBackButton(fallbackRoute: AppRoutes.login),
           title: Text(context.tr('Create Account', 'اکاؤنٹ بنائیں')),
           actions: [
             Builder(
@@ -204,6 +205,50 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
+                    if (auth.pendingBooking != null) ...[
+                      Container(
+                        key: const ValueKey('register_pending_booking_banner'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: semantic.tealSurface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: colors.primary.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.event_available_rounded,
+                              size: 18,
+                              color: colors.primary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                auth.pendingBooking!.workerName != null
+                                    ? context.tr(
+                                        'Create a customer account to continue booking with ${auth.pendingBooking!.workerName}.',
+                                        '${auth.pendingBooking!.workerName} کے ساتھ بکنگ جاری رکھنے کے لیے کسٹمر اکاؤنٹ بنائیں۔',
+                                      )
+                                    : context.tr(
+                                        'Create an account to continue booking.',
+                                        'بکنگ جاری رکھنے کے لیے اکاؤنٹ بنائیں۔',
+                                      ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
                     _RoleSegmentedToggle(
                       selectedRole: _selectedRole,
                       enabled: !auth.isLoading,

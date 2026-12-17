@@ -9,10 +9,12 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/feedback_helpers.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../feedback/providers/feedback_provider.dart';
 import '../../feedback/widgets/complaint_bottom_sheet.dart';
 import '../models/public_worker_model.dart';
 import '../providers/customer_provider.dart';
+import '../widgets/booking_auth_gate.dart';
 
 /// Redesigned Technician Profile Screen matching the reference Deep Teal & Warm Amber design.
 class WorkerDetailScreen extends StatefulWidget {
@@ -100,10 +102,12 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     final semantic = context.semanticColors;
     final isDark = theme.brightness == Brightness.dark;
     final isUrdu = context.isUrduLocale;
+    final isGuest = !(context.watch<AuthProvider?>()?.isAuthenticated ?? false);
     final detail = _detail;
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: Text(isUrdu ? 'کاریگر پروفائل' : 'Worker Profile'),
         actions: [
           if (detail != null && detail.worker.phone.isNotEmpty)
@@ -112,7 +116,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
               icon: const Icon(Icons.call_rounded),
               onPressed: () => _callWorker(detail.worker.phone),
             ),
-          if (detail != null)
+          if (detail != null && !isGuest)
             IconButton(
               tooltip: isUrdu ? 'مسئلہ رپورٹ کریں' : 'Report an issue',
               icon: const Icon(Icons.flag_outlined),
@@ -700,9 +704,10 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                     ? Icons.arrow_forward_rounded
                                     : Icons.lock_clock_outlined,
                                 onPressed: detail.worker.isVerified
-                                    ? () => Navigator.of(context).pushNamed(
-                                          '/customer/workers/${detail.worker.id}/book',
-                                          arguments: detail.worker,
+                                    ? () => handleBookWorkerTap(
+                                          context,
+                                          workerId: detail.worker.id,
+                                          worker: detail.worker,
                                         )
                                     : null,
                               ),

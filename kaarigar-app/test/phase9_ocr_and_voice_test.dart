@@ -387,8 +387,8 @@ Date of Birth
         await tester.pumpAndSettle();
 
         // Floating mic button is visible on Customer Home
-        expect(find.text('Voice Book'), findsOneWidget);
-        await tester.tap(find.text('Voice Book'));
+        expect(find.text('Voice Booking'), findsOneWidget);
+        await tester.tap(find.text('Voice Booking'));
         await tester.pumpAndSettle();
 
         expect(find.text('Kaarigar Voice Assistant'), findsOneWidget);

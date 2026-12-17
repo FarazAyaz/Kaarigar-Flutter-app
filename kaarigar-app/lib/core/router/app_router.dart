@@ -16,6 +16,7 @@ import '../../features/customer/screens/booking_confirmation_screen.dart';
 import '../../features/customer/screens/booking_form_screen.dart';
 import '../../features/customer/screens/booking_tracker_screen.dart';
 import '../../features/customer/screens/customer_shell_screen.dart';
+import '../../features/customer/screens/kaarigar_buddy_screen.dart';
 import '../../features/customer/screens/worker_detail_screen.dart';
 import '../../features/design_gallery/screens/design_gallery_screen.dart';
 import '../../features/feedback/screens/my_complaints_screen.dart';
@@ -38,7 +39,9 @@ class AppRouter {
             const String.fromEnvironment(
               'INITIAL_ROUTE',
               defaultValue: AppRoutes.splash,
-            ) {
+            ),
+        _lastAuthStatus = _authProvider.status,
+        _lastRole = _authProvider.role {
     _authProvider.addListener(_onAuthChanged);
   }
 
@@ -58,6 +61,19 @@ class AppRouter {
     AppRoutes.forgotPassword,
   };
 
+  /// Public customer browsing routes accessible without signing in.
+  /// Keeps bookings, chat, complaints, AI tools, worker, and admin routes protected.
+  bool _isPublicGuestRoute(String path) {
+    if (path == AppRoutes.customerHome || path == AppRoutes.guestBuddy) {
+      return true;
+    }
+    if (path.startsWith('${AppRoutes.customerWorkerDetail}/') &&
+        !path.endsWith('/book')) {
+      return true;
+    }
+    return false;
+  }
+
   void dispose() {
     _authProvider.removeListener(_onAuthChanged);
   }
@@ -66,13 +82,17 @@ class AppRouter {
     final status = _authProvider.status;
     final role = _authProvider.role;
 
-    // Never hijack navigation away from the hidden Design Gallery.
-    if (_currentPath == AppRoutes.designGallery) return;
+    // Never hijack navigation away from the hidden Design Gallery or Server Diagnostics.
+    if (_currentPath == AppRoutes.designGallery ||
+        _currentPath == AppRoutes.serverDiagnostics) {
+      return;
+    }
 
     // Only redirect when auth state meaningfully transitions (bootstrap, login, logout).
     final changed = status != _lastAuthStatus || role != _lastRole;
     if (!changed) return;
 
+    final wasAuthenticated = _lastAuthStatus == AuthStatus.authenticated;
     _lastAuthStatus = status;
     _lastRole = role;
 
@@ -83,17 +103,29 @@ class AppRouter {
 
     if (_authProvider.isAuthenticated && role != null) {
       final home = AppRoutes.homeForRole(role);
+      final pending = _authProvider.consumePendingBooking();
+
+      // Resume the guest's intended booking only when authenticated as a customer.
+      if (pending != null && role == UserRole.customer) {
+        final bookingRoute = '/customer/workers/${pending.workerId}/book';
+        _currentPath = bookingRoute;
+        nav.pushNamedAndRemoveUntil(home, (_) => false);
+        nav.pushNamed(bookingRoute, arguments: pending.worker);
+        return;
+      }
+
       if (!_currentPath.startsWith(home)) {
         _currentPath = home;
         nav.pushNamedAndRemoveUntil(home, (_) => false);
       }
     } else {
-      final target = _authProvider.hasSeenOnboarding
-          ? AppRoutes.login
-          : AppRoutes.onboarding;
-      if (!_publicAuthRoutes.contains(_currentPath)) {
-        _currentPath = target;
-        nav.pushNamedAndRemoveUntil(target, (_) => false);
+      // On logout/session-expiry, ALWAYS clear the entire navigation stack back to Public Home
+      // so no previously visited protected screen remains reachable via the back button.
+      if (wasAuthenticated ||
+          (!_publicAuthRoutes.contains(_currentPath) &&
+              !_isPublicGuestRoute(_currentPath))) {
+        _currentPath = AppRoutes.customerHome;
+        nav.pushNamedAndRemoveUntil(AppRoutes.customerHome, (_) => false);
       }
     }
   }
@@ -113,14 +145,9 @@ class AppRouter {
 
     if (!_authProvider.isAuthenticated) {
       if (path == AppRoutes.splash) {
-        return _authProvider.hasSeenOnboarding
-            ? AppRoutes.login
-            : AppRoutes.onboarding;
+        return AppRoutes.customerHome;
       }
-      if (path == AppRoutes.onboarding && _authProvider.hasSeenOnboarding) {
-        return AppRoutes.login;
-      }
-      if (_publicAuthRoutes.contains(path)) {
+      if (_publicAuthRoutes.contains(path) || _isPublicGuestRoute(path)) {
         return requestedName;
       }
       return AppRoutes.login;
@@ -133,6 +160,9 @@ class AppRouter {
       return roleHome;
     }
     if (path.startsWith(AppRoutes.customerHome) && role != UserRole.customer) {
+      return roleHome;
+    }
+    if (path == AppRoutes.guestBuddy && role != UserRole.customer) {
       return roleHome;
     }
     if (path.startsWith(AppRoutes.workerHome) && role != UserRole.worker) {
@@ -159,6 +189,9 @@ class AppRouter {
     }
     if (path == AppRoutes.serverDiagnostics) {
       return _buildPage(settings, const ServerDiagnosticsScreen());
+    }
+    if (path == AppRoutes.guestBuddy) {
+      return _fadeSlideRoute(settings, const KaarigarBuddyScreen());
     }
 
     // 2. Auth & Public routes

@@ -381,7 +381,9 @@ class ApiClient {
     }
     if (raw.contains('connection refused') ||
         raw.contains('actively refused') ||
-        raw.contains('econnrefused')) {
+        raw.contains('econnrefused') ||
+        raw.contains('failed to fetch') ||
+        raw.contains('xmlhttprequest')) {
       return ApiException.serverNotRunning(baseUrl);
     }
     if (error is http.ClientException ||

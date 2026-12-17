@@ -11,6 +11,7 @@ import '../../../core/utils/feedback_helpers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../auth/widgets/auth_brand_mark.dart';
+import '../../chat/providers/chat_provider.dart';
 import '../../feedback/models/complaint_model.dart';
 import '../../feedback/providers/feedback_provider.dart';
 import '../../feedback/widgets/complaint_card.dart';
@@ -77,6 +78,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
 
     if (!confirmed || !mounted) return;
     context.read<AdminProvider>().reset();
+    context.read<ChatProvider>().reset();
     context.read<FeedbackProvider>().reset();
     await context.read<AuthProvider>().logout();
     if (!mounted) return;
@@ -265,6 +267,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

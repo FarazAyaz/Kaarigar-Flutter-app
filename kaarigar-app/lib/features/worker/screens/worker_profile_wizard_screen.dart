@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/localization/locale_provider.dart';
+import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/feedback_helpers.dart';
@@ -78,7 +79,12 @@ class _WorkerProfileWizardScreenState extends State<WorkerProfileWizardScreen> {
     if (_step > 0) {
       setState(() => _step--);
     } else {
-      Navigator.of(context).pop();
+      final nav = Navigator.of(context);
+      if (nav.canPop()) {
+        nav.pop();
+      } else {
+        nav.pushNamedAndRemoveUntil(AppRoutes.workerHome, (_) => false);
+      }
     }
   }
 

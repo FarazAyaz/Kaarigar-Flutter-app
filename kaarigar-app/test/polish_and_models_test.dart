@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:kaarigar_app/app.dart';
 import 'package:kaarigar_app/core/constants/app_constants.dart';
 import 'package:kaarigar_app/core/network/api_client.dart';
+import 'package:kaarigar_app/core/router/app_routes.dart';
 import 'package:kaarigar_app/core/theme/theme_provider.dart';
 import 'package:kaarigar_app/core/utils/validators.dart';
 import 'package:kaarigar_app/features/admin/models/admin_stats_model.dart';
@@ -147,6 +148,7 @@ void main() {
           themeProvider: ThemeProvider(storage),
           authProvider: authProvider,
           apiClient: apiClient,
+          initialRoute: AppRoutes.login,
         ),
       );
       await tester.pumpAndSettle();
@@ -242,6 +244,7 @@ void main() {
               themeProvider: themeProvider,
               authProvider: authProvider,
               apiClient: apiClient,
+              initialRoute: AppRoutes.login,
             ),
           ),
         );

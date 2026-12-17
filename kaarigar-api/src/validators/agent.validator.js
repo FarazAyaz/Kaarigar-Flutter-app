@@ -39,8 +39,18 @@ const resetAgentSessionSchema = z.object({
   sessionId: z.string().trim().min(4).max(80).optional(),
 });
 
+const guestBuddySchema = z.object({
+  message: z
+    .string({ error: 'Message is required' })
+    .trim()
+    .min(1, 'Please type a message.')
+    .max(400, 'Message must be at most 400 characters.'),
+  locale: z.string().trim().max(20).optional().default('en'),
+});
+
 module.exports = {
   parseVoiceIntentSchema,
   confirmAgentActionSchema,
   resetAgentSessionSchema,
+  guestBuddySchema,
 };

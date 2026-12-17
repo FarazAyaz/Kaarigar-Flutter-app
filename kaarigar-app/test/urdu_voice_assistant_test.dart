@@ -287,7 +287,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Voice Book'));
+      await tester.tap(find.text('Voice Booking'));
       await tester.pumpAndSettle();
 
       // Tap mic -> permanently denied shows Open App Settings CTA!

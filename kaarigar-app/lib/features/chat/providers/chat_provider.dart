@@ -227,4 +227,21 @@ class ChatProvider extends ChangeNotifier {
     _messages = [..._messages, msg];
     _lastServerTimestamp = msg.createdAt.toUtc().toIso8601String();
   }
+
+  /// Clears all cached private conversations and threads on logout.
+  void reset() {
+    _activeBookingId = null;
+    _messages = const [];
+    _offers = const [];
+    _threads = const [];
+    _bookingStatus = 'pending';
+    _agreedPrice = null;
+    _priceMin = null;
+    _priceMax = null;
+    _lastServerTimestamp = null;
+    _isLoading = false;
+    _isSending = false;
+    _error = null;
+    notifyListeners();
+  }
 }

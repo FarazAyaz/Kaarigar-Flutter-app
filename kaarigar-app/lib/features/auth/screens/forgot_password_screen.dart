@@ -41,7 +41,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         resizeToAvoidBottomInset: true,
-        appBar: AppBar(title: Text(context.tr('Reset Password', 'پاس ورڈ ری سیٹ کریں'))),
+        appBar: AppBar(
+          leading: const AppBackButton(fallbackRoute: AppRoutes.login),
+          title: Text(context.tr('Reset Password', 'پاس ورڈ ری سیٹ کریں')),
+        ),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(

@@ -87,7 +87,10 @@ class SearchBarWithActions extends StatelessWidget {
           _SquareActionButton(
             tooltip: micEnabled
                 ? context.tr('Voice booking assistant', 'آواز سے بکنگ اسسٹنٹ')
-                : context.tr('Voice coming soon', 'وائس جلد آ رہا ہے'),
+                : context.tr(
+                    'Sign in to use voice assistant',
+                    'وائس اسسٹنٹ کے لیے سائن ان کریں',
+                  ),
             backgroundColor: iconTileBg,
             iconColor: micEnabled ? iconFg : iconFg.withValues(alpha: 0.4),
             icon: Icons.mic_none_rounded,
@@ -102,7 +105,10 @@ class SearchBarWithActions extends StatelessWidget {
           _SquareActionButton(
             tooltip: cameraEnabled
                 ? context.tr('AI photo diagnosis', 'تصویر سے AI تشخیص')
-                : context.tr('Photo diagnosis', 'تصویر سے تشخیص'),
+                : context.tr(
+                    'Sign in for AI diagnosis',
+                    'AI تشخیص کے لیے سائن ان کریں',
+                  ),
             backgroundColor: iconTileBg,
             iconColor: cameraEnabled ? iconFg : iconFg.withValues(alpha: 0.35),
             icon: Icons.camera_alt_outlined,

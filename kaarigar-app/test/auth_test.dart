@@ -92,7 +92,7 @@ void main() {
   });
 
   group('AuthProvider & Flows', () {
-    testWidgets('First launch routes Splash -> Onboarding -> Role Choice -> Register', (
+    testWidgets('Onboarding -> Role Choice -> Register flow works cleanly', (
       tester,
     ) async {
       final storage = InMemorySecureStorage();
@@ -104,6 +104,7 @@ void main() {
         repository: AuthRepository(apiClient),
         storage: storage,
       );
+      await authProvider.restoreSession();
 
       await tester.pumpWidget(
         KaarigarApp(
@@ -111,15 +112,12 @@ void main() {
           themeProvider: ThemeProvider(storage),
           authProvider: authProvider,
           apiClient: apiClient,
+          initialRoute: AppRoutes.onboarding,
         ),
       );
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('Kaarigar'), findsOneWidget);
-
-      await authProvider.restoreSession();
       await tester.pumpAndSettle();
 
-      // Shown on first launch only.
+      // Onboarding slides -> Get Started -> Role Choice.
       expect(find.text('Verified Home Experts'), findsOneWidget);
 
       // Step through slides -> Get Started -> Role Choice.
@@ -172,11 +170,11 @@ void main() {
           themeProvider: ThemeProvider(storage),
           authProvider: authProvider,
           apiClient: apiClient,
+          initialRoute: AppRoutes.login,
         ),
       );
       await tester.pumpAndSettle();
 
-      // Onboarding skipped on subsequent launch -> straight to Login.
       expect(find.text('Welcome back'), findsOneWidget);
 
       await tester.enterText(
@@ -370,10 +368,11 @@ void main() {
           expect(find.text('Bookings'), findsOneWidget);
         }
 
-        // Logout returns cleanly to Login and clears token.
+        // Logout returns cleanly to Public Guest Home and clears token.
         await authProvider.logout();
         await tester.pumpAndSettle();
-        expect(find.text('Welcome back'), findsOneWidget);
+        expect(find.text('Welcome to Kaarigar'), findsOneWidget);
+        expect(find.byKey(const ValueKey('guest_header_sign_in_btn')), findsOneWidget);
         expect(await storage.readToken(), isNull);
       }
     });

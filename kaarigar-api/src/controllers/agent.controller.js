@@ -1,4 +1,5 @@
 const agentService = require('../services/agent.service');
+const { handleGuestBuddyMessage } = require('../services/agent/guestBuddy');
 const { getRequestLocale } = require('../utils/i18n');
 const { sendSuccess } = require('../utils/response');
 
@@ -44,8 +45,18 @@ async function resetSession(req, res) {
   return sendSuccess(res, { cleared: true }, 200);
 }
 
+async function guestBuddyChat(req, res) {
+  const { message, locale } = req.validated.body;
+  const result = await handleGuestBuddyMessage({
+    message,
+    locale: locale || getRequestLocale(req),
+  });
+  return sendSuccess(res, result, 200);
+}
+
 module.exports = {
   parseVoiceTranscript,
   confirmAgentAction,
   resetSession,
+  guestBuddyChat,
 };

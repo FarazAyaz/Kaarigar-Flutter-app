@@ -342,6 +342,7 @@ class _BookingTrackerScreenState extends State<BookingTrackerScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: Text(isUrdu ? 'لائیو بکنگ ٹریکر' : 'Live Booking Tracker'),
         actions: [
           IconButton(

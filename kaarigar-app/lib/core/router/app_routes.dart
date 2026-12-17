@@ -18,6 +18,7 @@ class AppRoutes {
   static const String customerComplaints = '/customer/complaints';
   static const String customerAiDiagnosis = '/customer/ai-diagnosis';
   static const String customerAssistant = '/customer/assistant';
+  static const String guestBuddy = '/kaarigar-buddy';
 
   static const String bookingChat = '/chat';
 

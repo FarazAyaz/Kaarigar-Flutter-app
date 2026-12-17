@@ -8,6 +8,7 @@ import '../../../core/localization/locale_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/services/polling_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
@@ -69,6 +70,9 @@ class _ChatScreenState extends State<ChatScreen> {
       onPoll: () => provider.pollNewMessages(widget.args.bookingId),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final auth = context.read<AuthProvider?>();
+      if (auth != null && !auth.isAuthenticated) return;
       await provider.loadInitial(widget.args.bookingId);
       if (mounted) {
         _scrollToBottom();
@@ -187,6 +191,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         titleSpacing: 0,
         title: Row(
           children: [

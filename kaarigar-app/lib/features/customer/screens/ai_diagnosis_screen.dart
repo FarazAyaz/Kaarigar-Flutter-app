@@ -450,6 +450,7 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: Text(loc.t('AI Diagnosis', 'AI تشخیص')),
         actions: [
           if (_diagnosis != null && !_isAnalyzing)

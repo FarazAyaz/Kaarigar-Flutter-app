@@ -223,6 +223,7 @@ class _AdminVerificationDetailScreenState
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: Text(isUrdu ? 'تصدیق کی تفصیلات' : 'Verification Details'),
       ),
       body: _loading && item == null

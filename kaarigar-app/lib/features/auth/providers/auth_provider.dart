@@ -13,6 +13,22 @@ enum AuthStatus {
   error,
 }
 
+/// Remembers a worker booking action initiated by a guest before authenticating,
+/// so the customer is returned straight to the same worker's booking form.
+class PendingBookingIntent {
+  const PendingBookingIntent({
+    required this.workerId,
+    this.workerName,
+    this.worker,
+  });
+
+  final String workerId;
+  final String? workerName;
+
+  /// Optional PublicWorkerModel carried across auth so BookingFormScreen renders immediately.
+  final Object? worker;
+}
+
 /// Central authentication state machine connected to kaarigar-api.
 /// Also acts as GoRouter's refreshListenable for role-aware redirect guards.
 class AuthProvider extends ChangeNotifier {
@@ -32,6 +48,7 @@ class AuthProvider extends ChangeNotifier {
   bool _hasSeenOnboarding = false;
   bool _isBootstrapped = false;
   bool _isOfflineRestoreFailure = false;
+  PendingBookingIntent? _pendingBooking;
 
   AuthStatus get status => _status;
   UserModel? get user => _user;
@@ -42,6 +59,27 @@ class AuthProvider extends ChangeNotifier {
   bool get hasSeenOnboarding => _hasSeenOnboarding;
   bool get isBootstrapped => _isBootstrapped;
   bool get isOfflineRestoreFailure => _isOfflineRestoreFailure;
+  PendingBookingIntent? get pendingBooking => _pendingBooking;
+
+  /// Stores the guest's intended booking action until customer authentication succeeds.
+  void setPendingBooking(PendingBookingIntent intent) {
+    _pendingBooking = intent;
+    notifyListeners();
+  }
+
+  /// Returns and clears the stored booking intent once so it can never fire twice.
+  PendingBookingIntent? consumePendingBooking() {
+    final intent = _pendingBooking;
+    _pendingBooking = null;
+    return intent;
+  }
+
+  /// Clears any pending booking intent when the guest cancels or signs in normally.
+  void clearPendingBooking() {
+    if (_pendingBooking == null) return;
+    _pendingBooking = null;
+    notifyListeners();
+  }
 
   bool get isLoading => _status == AuthStatus.loading;
   bool get isAuthenticated =>
@@ -185,6 +223,7 @@ class AuthProvider extends ChangeNotifier {
     await _storage.clearAuth();
     _user = null;
     _token = null;
+    _pendingBooking = null;
     _errorMessage = null;
     _fieldErrors = const {};
     _status = AuthStatus.unauthenticated;
@@ -196,6 +235,7 @@ class AuthProvider extends ChangeNotifier {
     if (_user == null && _token == null) return;
     _user = null;
     _token = null;
+    _pendingBooking = null;
     _errorMessage = 'Your session expired. Please sign in again.';
     _fieldErrors = const {};
     _status = AuthStatus.unauthenticated;

@@ -6,6 +6,7 @@ import '../network/api_client.dart';
 import '../network/api_exception.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import 'app_back_button.dart';
 import 'app_button.dart';
 import 'app_card.dart';
 
@@ -108,6 +109,7 @@ class _ServerDiagnosticsScreenState extends State<ServerDiagnosticsScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: Text(
           isUrdu ? 'سرور کنکشن کی تشخیص' : 'Server Connection Diagnostics',
         ),

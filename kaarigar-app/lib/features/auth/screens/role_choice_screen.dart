@@ -49,6 +49,34 @@ class _RoleChoiceScreenState extends State<RoleChoiceScreen> {
     final loc = context.watch<LocaleProvider>();
 
     return Scaffold(
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackRoute: AppRoutes.login),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AuthBrandMark(size: 30),
+            const SizedBox(width: 8),
+            Text(
+              AppConstants.appName,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: Center(
+              child: LanguageTogglePill(
+                isUrdu: loc.isUrdu,
+                onChanged: loc.setUrdu,
+              ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -58,29 +86,6 @@ class _RoleChoiceScreenState extends State<RoleChoiceScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const AuthBrandMark(size: 40),
-                          const SizedBox(width: 10),
-                          Text(
-                            AppConstants.appName,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              color: colors.primary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                      LanguageTogglePill(
-                        isUrdu: loc.isUrdu,
-                        onChanged: loc.setUrdu,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
                   Text(
                     loc.t('Choose Your Role', 'اپنا کردار منتخب کریں'),
                     textAlign: TextAlign.center,

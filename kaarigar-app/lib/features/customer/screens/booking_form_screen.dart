@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/feedback_helpers.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../auth/widgets/inline_error_banner.dart';
 import '../../bookings/providers/booking_provider.dart';
 import '../../voice_agent/models/voice_intent_model.dart';
@@ -150,6 +151,24 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   }
 
   Future<void> _submit({String? overrideWorkerId}) async {
+    final bookingProvider = context.read<BookingProvider>();
+    if (bookingProvider.isCreating) return;
+
+    // Defense-in-depth: only authenticated customers can submit bookings (backend enforces this too).
+    final auth = context.read<AuthProvider?>();
+    if (auth != null &&
+        (!auth.isAuthenticated || auth.role != UserRole.customer)) {
+      showAppSnackBar(
+        context,
+        message: context.trRead(
+          'Please sign in with a customer account to submit a booking.',
+          'بکنگ جمع کرانے کے لیے کسٹمر اکاؤنٹ سے سائن ان کریں۔',
+        ),
+        type: AppSnackBarType.error,
+      );
+      return;
+    }
+
     FocusScope.of(context).unfocus();
     final formValid = _formKey.currentState?.validate() ?? false;
 
@@ -169,7 +188,6 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
 
     if (!formValid) return;
 
-    final bookingProvider = context.read<BookingProvider>();
     final created = await bookingProvider.createBooking(
       workerId: overrideWorkerId ?? widget.workerId,
       description: _descriptionController.text,
@@ -265,6 +283,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       child: Scaffold(
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
+          leading: const AppBackButton(),
           title: Text(isUrdu ? 'بکنگ کی درخواست' : 'Request Booking'),
         ),
         body: SafeArea(

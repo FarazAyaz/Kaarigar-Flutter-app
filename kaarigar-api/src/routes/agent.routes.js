@@ -8,9 +8,18 @@ const {
   parseVoiceIntentSchema,
   confirmAgentActionSchema,
   resetAgentSessionSchema,
+  guestBuddySchema,
 } = require('../validators/agent.validator');
 
 const router = express.Router();
+
+// Public text-based Guest Assistant ("Kaarigar Buddy") — zero private data access
+router.post(
+  '/guest',
+  agentRateLimiter,
+  validate(guestBuddySchema, 'body'),
+  agentController.guestBuddyChat
+);
 
 // Multi-turn conversational voice agent (role-scoped tools enforced inside agent.service.js)
 router.post(

@@ -279,6 +279,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: Text(loc.t('Active Job', 'جاری کام')),
         actions: [
           Padding(

@@ -23,6 +23,8 @@ import '../../voice_agent/providers/voice_agent_provider.dart';
 import '../../voice_agent/widgets/voice_assistant_sheet.dart';
 import '../models/public_worker_model.dart';
 import '../providers/customer_provider.dart';
+import '../widgets/booking_auth_gate.dart';
+import '../widgets/kaarigar_buddy_icon.dart';
 import '../widgets/worker_filter_sheet.dart';
 
 /// Customer Shell with 4-tab bottom nav: Home, Search, Bookings, Profile.
@@ -52,8 +54,10 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<CustomerProvider>().loadInitial(force: true);
-      context.read<BookingProvider>().loadCustomerBookings();
-      context.read<ChatProvider>().loadThreads();
+      if (context.read<AuthProvider>().isAuthenticated) {
+        context.read<BookingProvider>().loadCustomerBookings();
+        context.read<ChatProvider>().loadThreads();
+      }
     });
   }
 
@@ -64,7 +68,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
       _currentIndex = widget.initialTabIndex.clamp(0, 3);
       if (_currentIndex == 2) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
+          if (mounted && context.read<AuthProvider>().isAuthenticated) {
             context.read<BookingProvider>().loadCustomerBookings();
           }
         });
@@ -154,12 +158,16 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     );
 
     if (!confirmed || !mounted) return;
-    context.read<CustomerProvider>().reset();
+    final customerProvider = context.read<CustomerProvider>();
+    customerProvider.reset();
     context.read<BookingProvider>().reset();
+    context.read<ChatProvider>().reset();
     context.read<FeedbackProvider>().reset();
     context.read<VoiceAgentProvider>().resetAll();
     await context.read<AuthProvider>().logout();
     if (!mounted) return;
+    setState(() => _currentIndex = 0);
+    customerProvider.loadInitial(force: true);
     showAppSnackBar(
       context,
       message: context.trRead(
@@ -237,6 +245,10 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   }
 
   Future<void> _openNotificationsSheet() async {
+    if (!context.read<AuthProvider>().isAuthenticated) {
+      await showChatAuthPrompt(context);
+      return;
+    }
     final chatProvider = context.read<ChatProvider>();
     await chatProvider.loadThreads();
     if (!mounted) return;
@@ -385,9 +397,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     if (outcome.action == VoiceAssistantActionType.bookSpecificWorker &&
         outcome.workerId != null &&
         outcome.workerId!.isNotEmpty) {
-      Navigator.of(context).pushNamed(
-        '/customer/workers/${outcome.workerId}/book',
-      );
+      await handleBookWorkerTap(context, workerId: outcome.workerId!);
       return;
     }
 
@@ -412,10 +422,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
           customerProvider.workers.where((w) => w.isVerified).toList();
       if (verifiedMatches.isNotEmpty) {
         final top = verifiedMatches.first;
-        Navigator.of(context).pushNamed(
-          '/customer/workers/${top.id}/book',
-          arguments: top,
-        );
+        await handleBookWorkerTap(context, workerId: top.id, worker: top);
         return;
       }
       showAppSnackBar(
@@ -444,6 +451,8 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final isGuest = !auth.isAuthenticated;
     final themeProvider = context.watch<ThemeProvider>();
     final localeProvider = context.watch<LocaleProvider>();
     final customerProvider = context.watch<CustomerProvider>();
@@ -461,6 +470,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
       appBar: _currentIndex == 0
           ? null
           : AppBar(
+              automaticallyImplyLeading: false,
               title: Text(titles[_currentIndex]),
               bottom: PreferredSize(
                 preferredSize: const Size.fromHeight(1),
@@ -469,8 +479,8 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
               actions: [
                 IconButton(
                   tooltip: themeProvider.isDark
-                      ? 'Switch to Light'
-                      : 'Switch to Dark',
+                      ? localeProvider.t('Switch to Light', 'لائٹ موڈ')
+                      : localeProvider.t('Switch to Dark', 'ڈارک موڈ'),
                   icon: Icon(
                     themeProvider.isDark
                         ? Icons.light_mode_rounded
@@ -478,26 +488,69 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   ),
                   onPressed: themeProvider.toggleTheme,
                 ),
-                IconButton(
-                  tooltip: 'Sign Out',
-                  icon: const Icon(Icons.logout_rounded),
-                  onPressed: _handleLogout,
-                ),
+                if (isGuest)
+                  TextButton.icon(
+                    onPressed: () {
+                      auth.clearPendingBooking();
+                      Navigator.of(context).pushNamed(AppRoutes.login);
+                    },
+                    icon: const Icon(Icons.login_rounded, size: 18),
+                    label: Text(localeProvider.t('Sign In', 'سائن ان')),
+                  )
+                else
+                  IconButton(
+                    tooltip: localeProvider.t('Sign Out', 'سائن آؤٹ'),
+                    icon: const Icon(Icons.logout_rounded),
+                    onPressed: _handleLogout,
+                  ),
               ],
             ),
       floatingActionButton: _currentIndex == 0
-          ? FloatingActionButton.extended(
-              heroTag: 'customer-voice-mic-fab',
-              tooltip: 'Voice Booking Assistant',
-              onPressed: _openVoiceAssistant,
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              elevation: 4,
-              icon: const Icon(Icons.mic_rounded),
-              label: Text(
-                localeProvider.t('Voice Book', 'وائس بک'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                VoiceBookingFab(
+                  key: const ValueKey('home_voice_booking_fab'),
+                  tooltip: localeProvider.t(
+                    'Voice Booking Assistant',
+                    'وائس بکنگ اسسٹنٹ',
+                  ),
+                  label: localeProvider.t('Voice Booking', 'وائس بکنگ'),
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    if (isGuest) {
+                      showVoiceBookingAuthPrompt(context);
+                    } else {
+                      _openVoiceAssistant();
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+                KaarigarBuddyFab(
+                  key: const ValueKey('guest_buddy_fab'),
+                  tooltip: localeProvider.t(
+                    'Chat with Kaarigar Buddy',
+                    'کاریگر بڈی سے بات کریں',
+                  ),
+                  label: localeProvider.t('Kaarigar Buddy', 'کاریگر بڈی'),
+                  onTap: () async {
+                    HapticFeedback.lightImpact();
+                    final result = await Navigator.of(context)
+                        .pushNamed(AppRoutes.guestBuddy);
+                    if (!mounted) return;
+                    if (result is ServiceCategory) {
+                      customerProvider.applyFilters(
+                        customerProvider.filters.copyWith(category: result),
+                      );
+                      setState(() => _currentIndex = 1);
+                    } else if (result == 'open_bookings' && !isGuest) {
+                      bookingProvider.loadCustomerBookings();
+                      setState(() => _currentIndex = 2);
+                    }
+                  },
+                ),
+              ],
             )
           : null,
       body: switch (_currentIndex) {
@@ -515,7 +568,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
           onDestinationSelected: (index) {
             HapticFeedback.selectionClick();
             setState(() => _currentIndex = index);
-            if (index == 2) {
+            if (index == 2 && !isGuest) {
               bookingProvider.loadCustomerBookings();
             }
           },
@@ -532,12 +585,14 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
             ),
             NavigationDestination(
               icon: Badge(
-                isLabelVisible: bookingProvider.activeCustomerBookings.isNotEmpty,
+                isLabelVisible:
+                    !isGuest && bookingProvider.activeCustomerBookings.isNotEmpty,
                 label: Text('${bookingProvider.activeCustomerBookings.length}'),
                 child: const Icon(Icons.calendar_today_outlined),
               ),
               selectedIcon: Badge(
-                isLabelVisible: bookingProvider.activeCustomerBookings.isNotEmpty,
+                isLabelVisible:
+                    !isGuest && bookingProvider.activeCustomerBookings.isNotEmpty,
                 label: Text('${bookingProvider.activeCustomerBookings.length}'),
                 child: const Icon(Icons.calendar_today_rounded),
               ),
@@ -566,7 +621,9 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final voiceProvider = context.watch<VoiceAgentProvider>();
-    final user = context.watch<AuthProvider>().user;
+    final auth = context.watch<AuthProvider>();
+    final isGuest = !auth.isAuthenticated;
+    final user = auth.user;
     final firstName = (user?.name ?? 'there').split(' ').first;
     final activePrefill = voiceProvider.activePrefill;
     final filters = customerProvider.filters;
@@ -578,7 +635,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
       onRefresh: () => customerProvider.loadInitial(force: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: AppSpacing.xl * 3),
+        padding: const EdgeInsets.only(bottom: 140),
         children: [
           // Curved Deep Teal Hero Header
           Container(
@@ -608,12 +665,13 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                     Row(
                       children: [
                         Expanded(
+                          flex: 2,
                           child: InkWell(
                             onTap: _openAreaPicker,
                             borderRadius: AppSpacing.borderRadiusPill,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
+                                horizontal: 8,
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
@@ -623,81 +681,155 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                                   color: Colors.white.withValues(alpha: 0.2),
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.location_on_rounded,
-                                    size: 16,
-                                    color: AppColors.accent,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Flexible(
-                                    child: Text(
-                                      filters.area != null
-                                          ? '${filters.area}, Islamabad'
-                                          : 'Islamabad & Rawalpindi',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.labelMedium?.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w600,
+                              child: LayoutBuilder(
+                                builder: (_, constraints) {
+                                  final showChevron = constraints.maxWidth > 54;
+                                  return Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.location_on_rounded,
+                                        size: 15,
+                                        color: AppColors.accent,
                                       ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  const Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    size: 16,
-                                    color: Colors.white70,
-                                  ),
-                                ],
+                                      if (constraints.maxWidth > 28) ...[
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            filters.area != null
+                                                ? '${filters.area}, Islamabad'
+                                                : 'Islamabad & Rawalpindi',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.labelMedium
+                                                ?.copyWith(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      if (showChevron) ...[
+                                        const SizedBox(width: 2),
+                                        const Icon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                          size: 15,
+                                          color: Colors.white70,
+                                        ),
+                                      ],
+                                    ],
+                                  );
+                                },
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 6),
-                        LanguageTogglePill(
-                          isUrdu: loc.isUrdu,
-                          onChanged: loc.setUrdu,
-                          onDarkHeader: true,
-                        ),
-                        const SizedBox(width: 2),
-                        Consumer<ChatProvider>(
-                          builder: (_, chatProv, _) => IconButton(
-                            tooltip: 'Notifications & Messages',
-                            visualDensity: VisualDensity.compact,
-                            color: Colors.white,
-                            onPressed: _openNotificationsSheet,
-                            icon: Badge(
-                              isLabelVisible: chatProv.totalUnreadCount > 0,
-                              label: Text('${chatProv.totalUnreadCount}'),
-                              child: const Icon(
-                                Icons.notifications_none_rounded,
-                                size: 21,
-                              ),
+                        Flexible(
+                          flex: 3,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                LanguageTogglePill(
+                                  isUrdu: loc.isUrdu,
+                                  onChanged: loc.setUrdu,
+                                  onDarkHeader: true,
+                                ),
+                                const SizedBox(width: 2),
+                                if (isGuest)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 4),
+                                    child: FilledButton.tonal(
+                                      key: const ValueKey(
+                                          'guest_header_sign_in_btn'),
+                                      onPressed: () {
+                                        auth.clearPendingBooking();
+                                        Navigator.of(context)
+                                            .pushNamed(AppRoutes.login);
+                                      },
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: AppColors.accent,
+                                        foregroundColor: AppColors.slate900,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              AppSpacing.borderRadiusPill,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        loc.t('Sign In', 'سائن ان'),
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(
+                                          color: AppColors.slate900,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Consumer<ChatProvider>(
+                                    builder: (_, chatProv, _) => IconButton(
+                                      tooltip: loc.t(
+                                        'Notifications & Messages',
+                                        'اطلاعات اور پیغامات',
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      color: Colors.white,
+                                      onPressed: _openNotificationsSheet,
+                                      icon: Badge(
+                                        isLabelVisible:
+                                            chatProv.totalUnreadCount > 0,
+                                        label:
+                                            Text('${chatProv.totalUnreadCount}'),
+                                        child: const Icon(
+                                          Icons.notifications_none_rounded,
+                                          size: 21,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                IconButton(
+                                  tooltip: themeProvider.isDark
+                                      ? loc.t('Switch to Light', 'لائٹ موڈ')
+                                      : loc.t('Switch to Dark', 'ڈارک موڈ'),
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 34,
+                                    minHeight: 34,
+                                  ),
+                                  color: Colors.white,
+                                  icon: Icon(
+                                    themeProvider.isDark
+                                        ? Icons.light_mode_rounded
+                                        : Icons.dark_mode_rounded,
+                                    size: 20,
+                                  ),
+                                  onPressed: themeProvider.toggleTheme,
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                        IconButton(
-                          tooltip: themeProvider.isDark
-                              ? 'Switch to Light'
-                              : 'Switch to Dark',
-                          visualDensity: VisualDensity.compact,
-                          color: Colors.white,
-                          icon: Icon(
-                            themeProvider.isDark
-                                ? Icons.light_mode_rounded
-                                : Icons.dark_mode_rounded,
-                            size: 20,
-                          ),
-                          onPressed: themeProvider.toggleTheme,
                         ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
-                      loc.t('Hello, $firstName', 'سلام، $firstName'),
+                      isGuest
+                          ? loc.t(
+                              'Welcome to Kaarigar',
+                              'کاریگر میں خوش آمدید',
+                            )
+                          : loc.t('Hello, $firstName', 'سلام، $firstName'),
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: AppColors.primarySoftLight,
                         fontWeight: FontWeight.w600,
@@ -722,10 +854,10 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                         'Search services, AC, electrician...',
                         'اے سی، الیکٹریشن، پلمبر تلاش کریں...',
                       ),
-                      micEnabled: true,
-                      cameraEnabled: true,
-                      onMicTap: _openVoiceAssistant,
-                      onCameraTap: () => _openAiDiagnosis(),
+                      micEnabled: !isGuest,
+                      cameraEnabled: !isGuest,
+                      onMicTap: isGuest ? null : _openVoiceAssistant,
+                      onCameraTap: isGuest ? null : () => _openAiDiagnosis(),
                       onSubmit: (query) {
                         customerProvider.updateSearchQuery(query);
                         setState(() => _currentIndex = 1);
@@ -790,70 +922,154 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   const SizedBox(height: AppSpacing.md),
                 ],
 
-                // "Need Help? Ask AI" Promotional Card matching reference images
-                _AskAiPromoCard(
-                  isUrdu: loc.isUrdu,
-                  onTap: () => _openAiDiagnosis(),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-
-                // Conversational AI Marketplace Assistant (Text + Voice)
-                AppCard(
-                  key: const ValueKey('customer_open_assistant_btn'),
-                  borderRadius: 18,
-                  onTap: _openMarketplaceAssistant,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: context.semanticColors.tealSurface,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          Icons.forum_outlined,
-                          color: colors.primary,
-                          size: 21,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                if (isGuest) ...[
+                  AppCard(
+                    key: const ValueKey('guest_welcome_card'),
+                    borderRadius: 18,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            Text(
-                              loc.t(
-                                'Chat with AI Marketplace Assistant',
-                                'Kaarigar AI اسسٹنٹ سے بات کریں',
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: context.semanticColors.tealSurface,
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+                              child: Icon(
+                                Icons.verified_user_outlined,
+                                color: colors.primary,
+                                size: 22,
                               ),
                             ),
-                            Text(
-                              loc.t(
-                                'Find pros, estimate PKR costs, or check bookings in Urdu & English',
-                                'اردو یا انگلش میں کاریگر، قیمت اور بکنگ کے بارے میں پوچھیں',
-                              ),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: context.semanticColors.textSecondary,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    loc.t(
+                                      'Browse freely, sign in to book',
+                                      'آزادی سے دیکھیں، بکنگ کے لیے سائن ان کریں',
+                                    ),
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    loc.t(
+                                      'Explore verified technicians, ratings, and services across Islamabad & Rawalpindi.',
+                                      'اسلام آباد اور راولپنڈی کے تصدیق شدہ کاریگر، ریٹنگز اور سروسز دیکھیں۔',
+                                    ),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color:
+                                          context.semanticColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        color: colors.primary,
-                      ),
-                    ],
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AppButton(
+                                label: loc.t('Sign In', 'سائن ان کریں'),
+                                icon: Icons.login_rounded,
+                                onPressed: () {
+                                  auth.clearPendingBooking();
+                                  Navigator.of(context)
+                                      .pushNamed(AppRoutes.login);
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: AppButton(
+                                label: loc.t('Register', 'اکاؤنٹ بنائیں'),
+                                variant: AppButtonVariant.outline,
+                                onPressed: () {
+                                  auth.clearPendingBooking();
+                                  Navigator.of(context)
+                                      .pushNamed(AppRoutes.roleChoice);
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                ] else ...[
+                  // "Need Help? Ask AI" Promotional Card matching reference images
+                  _AskAiPromoCard(
+                    isUrdu: loc.isUrdu,
+                    onTap: () => _openAiDiagnosis(),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+
+                  // Conversational AI Marketplace Assistant (Text + Voice)
+                  AppCard(
+                    key: const ValueKey('customer_open_assistant_btn'),
+                    borderRadius: 18,
+                    onTap: _openMarketplaceAssistant,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: context.semanticColors.tealSurface,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.forum_outlined,
+                            color: colors.primary,
+                            size: 21,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                loc.t(
+                                  'Chat with AI Marketplace Assistant',
+                                  'Kaarigar AI اسسٹنٹ سے بات کریں',
+                                ),
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                loc.t(
+                                  'Find pros, estimate PKR costs, or check bookings in Urdu & English',
+                                  'اردو یا انگلش میں کاریگر، قیمت اور بکنگ کے بارے میں پوچھیں',
+                                ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: context.semanticColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: colors.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.lg),
 
                 // 6 Service Categories 3x2 Grid
@@ -943,15 +1159,18 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                       onTap: () => Navigator.of(context)
                           .pushNamed('/customer/workers/${worker.id}'),
                       onBookTap: worker.isVerified
-                          ? () => Navigator.of(context).pushNamed(
-                                '/customer/workers/${worker.id}/book',
-                                arguments: worker,
+                          ? () => handleBookWorkerTap(
+                                context,
+                                workerId: worker.id,
+                                worker: worker,
                               )
                           : null,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                   ],
                 ],
+                const SizedBox(height: AppSpacing.lg),
+                _AboutKaarigarCard(isUrdu: loc.isUrdu),
               ],
             ),
           ),
@@ -1240,9 +1459,10 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 onTap: () => Navigator.of(context)
                     .pushNamed('/customer/workers/${worker.id}'),
                 onBookTap: worker.isVerified
-                    ? () => Navigator.of(context).pushNamed(
-                          '/customer/workers/${worker.id}/book',
-                          arguments: worker,
+                    ? () => handleBookWorkerTap(
+                          context,
+                          workerId: worker.id,
+                          worker: worker,
                         )
                     : null,
               ),
@@ -1274,9 +1494,67 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     BuildContext context,
     BookingProvider bookingProvider,
   ) {
+    final isGuest = !context.watch<AuthProvider>().isAuthenticated;
     final colors = Theme.of(context).colorScheme;
     final semantic = context.semanticColors;
     final isUrdu = context.isUrduLocale;
+
+    if (isGuest) {
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.screenPadding),
+        children: [
+          AppCard(
+            child: Column(
+              children: [
+                Icon(
+                  Icons.event_note_outlined,
+                  size: 48,
+                  color: colors.primary,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  isUrdu
+                      ? 'اپنی بکنگز دیکھنے کے لیے سائن ان کریں'
+                      : 'Sign in to view your bookings',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  isUrdu
+                      ? 'سائن ان کرنے کے بعد آپ اپنی جاری اور مکمل بکنگز ٹریک کر سکتے ہیں۔'
+                      : 'Sign in or create a free account to track active jobs and completed bookings.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: semantic.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                AppButton(
+                  label: isUrdu ? 'سائن ان کریں' : 'Sign In',
+                  icon: Icons.login_rounded,
+                  onPressed: () {
+                    context.read<AuthProvider>().clearPendingBooking();
+                    Navigator.of(context).pushNamed(AppRoutes.login);
+                  },
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                AppButton(
+                  label: isUrdu ? 'نیا اکاؤنٹ بنائیں' : 'Create Account',
+                  variant: AppButtonVariant.outline,
+                  onPressed: () {
+                    context.read<AuthProvider>().clearPendingBooking();
+                    Navigator.of(context).pushNamed(AppRoutes.roleChoice);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
     final tabs = [
       (
@@ -1420,10 +1698,10 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                                     ),
                                   ),
                                   onReview: () => _openReviewSheet(booking),
-                                  onBookAgain: () => Navigator.of(context)
-                                      .pushNamed(
-                                        '/customer/workers/${booking.workerId}/book',
-                                      ),
+                                  onBookAgain: () => handleBookWorkerTap(
+                                    context,
+                                    workerId: booking.workerId,
+                                  ),
                                   onReport: () => _openComplaintSheet(booking),
                                 );
                               },
@@ -1442,7 +1720,222 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = context.semanticColors;
-    final user = context.watch<AuthProvider>().user;
+    final auth = context.watch<AuthProvider>();
+    final isGuest = !auth.isAuthenticated;
+    final user = auth.user;
+
+    if (isGuest) {
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.screenPadding),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [AppColors.primary, AppColors.primaryDark],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 30,
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  child: const Icon(
+                    Icons.person_outline_rounded,
+                    color: Colors.white,
+                    size: 30,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        loc.t('Guest Mode', 'گیسٹ موڈ'),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        loc.t(
+                          'Sign in to book verified Kaarigars and manage your jobs.',
+                          'تصدیق شدہ کاریگر بک کرنے کے لیے سائن ان کریں۔',
+                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppButton(
+            key: const ValueKey('guest_profile_sign_in_btn'),
+            label: loc.t('Sign In', 'سائن ان کریں'),
+            icon: Icons.login_rounded,
+            onPressed: () {
+              auth.clearPendingBooking();
+              Navigator.of(context).pushNamed(AppRoutes.login);
+            },
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppButton(
+            key: const ValueKey('guest_profile_register_btn'),
+            label: loc.t('Create Account', 'نیا اکاؤنٹ بنائیں'),
+            icon: Icons.person_add_outlined,
+            variant: AppButtonVariant.outline,
+            onPressed: () {
+              auth.clearPendingBooking();
+              Navigator.of(context).pushNamed(AppRoutes.roleChoice);
+            },
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppCard(
+            key: const ValueKey('guest_profile_chat_btn'),
+            onTap: () => showChatAuthPrompt(context),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: semantic.tealSurface,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    size: 20,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        loc.t('Messages & Chat', 'پیغامات اور چیٹ'),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        loc.t(
+                          'Sign in to message your booked technicians',
+                          'اپنے بک کیے گئے کاریگروں سے بات چیت کے لیے سائن ان کریں',
+                        ),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.lock_outline_rounded,
+                    size: 18, color: semantic.textMuted),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _AboutKaarigarCard(isUrdu: loc.isUrdu),
+          const SizedBox(height: AppSpacing.sm),
+          AppCard(
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: semantic.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.translate_rounded,
+                    size: 20,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    loc.t('App Language', 'زبان'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                LanguageTogglePill(
+                  isUrdu: loc.isUrdu,
+                  onChanged: loc.setUrdu,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppCard(
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: semantic.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    themeProvider.isDark
+                        ? Icons.dark_mode_rounded
+                        : Icons.light_mode_rounded,
+                    size: 20,
+                    color: AppColors.accentDark,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    loc.t('Dark Mode', 'ڈارک موڈ'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                Switch.adaptive(
+                  value: themeProvider.isDark,
+                  activeThumbColor: colors.primary,
+                  onChanged: (_) => themeProvider.toggleTheme(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppCard(
+            onTap: () => Navigator.of(context)
+                .pushNamed(AppRoutes.serverDiagnostics),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: semantic.tealSurface,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.wifi_find_rounded,
+                    size: 20,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    loc.t('Server Connection', 'سرور کنکشن'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: semantic.textMuted),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.screenPadding),
@@ -2036,6 +2529,125 @@ class _CustomerBookingCard extends StatelessWidget {
                 ),
               ],
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Public "About Kaarigar" information card shown to guests and customers.
+class _AboutKaarigarCard extends StatelessWidget {
+  const _AboutKaarigarCard({required this.isUrdu});
+
+  final bool isUrdu;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final semantic = context.semanticColors;
+
+    return AppCard(
+      key: const ValueKey('about_kaarigar_card'),
+      borderRadius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: semantic.tealSurface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.handyman_rounded,
+                  color: colors.primary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  isUrdu ? 'کاریگر کے بارے میں' : 'About Kaarigar',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            isUrdu
+                ? 'کاریگر اسلام آباد اور راولپنڈی کا قابلِ اعتماد ہوم سروسز پلیٹ فارم ہے جہاں آپ تصدیق شدہ الیکٹریشن، پلمبر، اے سی ٹیکنیشن، کارپینٹر، مکینک اور پینٹر آسانی سے تلاش کر سکتے ہیں۔'
+                : 'Kaarigar connects households across Islamabad and Rawalpindi with verified electricians, plumbers, AC technicians, carpenters, mechanics, and painters.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: semantic.textSecondary,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _AboutPill(
+                icon: Icons.verified_rounded,
+                label: isUrdu ? 'تصدیق شدہ کاریگر' : 'Verified Pros',
+              ),
+              _AboutPill(
+                icon: Icons.star_rounded,
+                label: isUrdu ? 'حقیقی ریویوز' : 'Real Reviews',
+              ),
+              _AboutPill(
+                icon: Icons.location_city_rounded,
+                label: isUrdu
+                    ? 'اسلام آباد و راولپنڈی'
+                    : 'Islamabad & Rawalpindi',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AboutPill extends StatelessWidget {
+  const _AboutPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final semantic = context.semanticColors;
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: semantic.surfaceSubtle,
+        borderRadius: AppSpacing.borderRadiusPill,
+        border: Border.all(color: semantic.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: colors.primary),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
           ),
         ],
       ),

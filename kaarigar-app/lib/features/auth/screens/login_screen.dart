@@ -94,13 +94,25 @@ class _LoginScreenState extends State<LoginScreen> {
                       Builder(
                         builder: (ctx) {
                           final loc = ctx.watch<LocaleProvider?>();
-                          if (loc == null) return const SizedBox.shrink();
-                          return Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: LanguageTogglePill(
-                              isUrdu: loc.isUrdu,
-                              onChanged: loc.setUrdu,
-                            ),
+                          final canPop = Navigator.of(ctx).canPop();
+                          if (loc == null && !canPop) {
+                            return const SizedBox.shrink();
+                          }
+                          return Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              if (canPop)
+                                const AppBackButton(
+                                  fallbackRoute: AppRoutes.customerHome,
+                                )
+                              else
+                                const SizedBox.shrink(),
+                              if (loc != null)
+                                LanguageTogglePill(
+                                  isUrdu: loc.isUrdu,
+                                  onChanged: loc.setUrdu,
+                                ),
+                            ],
                           );
                         },
                       ),
@@ -132,6 +144,50 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
+                      if (auth.pendingBooking != null) ...[
+                        Container(
+                          key: const ValueKey('login_pending_booking_banner'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: semantic.tealSurface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: colors.primary.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.event_available_rounded,
+                                size: 18,
+                                color: colors.primary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  auth.pendingBooking!.workerName != null
+                                      ? context.tr(
+                                          'Sign in to continue booking with ${auth.pendingBooking!.workerName}.',
+                                          '${auth.pendingBooking!.workerName} کے ساتھ بکنگ جاری رکھنے کے لیے سائن ان کریں۔',
+                                        )
+                                      : context.tr(
+                                          'Sign in to continue booking.',
+                                          'بکنگ جاری رکھنے کے لیے سائن ان کریں۔',
+                                        ),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
                       AppCard(
                         borderRadius: 22,
                         padding: const EdgeInsets.all(AppSpacing.lg),

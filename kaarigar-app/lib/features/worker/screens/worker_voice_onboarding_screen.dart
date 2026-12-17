@@ -474,6 +474,7 @@ class _WorkerVoiceOnboardingScreenState
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: Text(loc.t('Voice Profile Setup', 'آواز سے پروفائل بنائیں')),
         actions: [
           Padding(

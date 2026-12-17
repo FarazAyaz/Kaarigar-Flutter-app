@@ -100,6 +100,7 @@ class _WorkerProfileEditScreenState extends State<WorkerProfileEditScreen> {
       child: Scaffold(
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
+          leading: const AppBackButton(),
           title: Text(isUrdu ? 'پروفائل میں ترمیم کریں' : 'Edit Worker Profile'),
         ),
         body: SafeArea(

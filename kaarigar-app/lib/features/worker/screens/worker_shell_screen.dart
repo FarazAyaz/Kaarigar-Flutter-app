@@ -16,6 +16,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/providers/booking_provider.dart';
 import '../../bookings/widgets/booking_card.dart';
+import '../../chat/providers/chat_provider.dart';
 import '../../feedback/providers/feedback_provider.dart';
 import '../../feedback/widgets/worker_feedback_insights_card.dart';
 import '../../voice_agent/models/voice_intent_model.dart';
@@ -133,11 +134,15 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
   }
 
   Future<void> _handleLogout() async {
+    final isUrdu = context.readIsUrdu;
     final confirmed = await showAppConfirmDialog(
       context,
-      title: 'Sign out of Kaarigar?',
-      message: 'Your session token will be cleared from this device.',
-      confirmLabel: 'Sign Out',
+      title: isUrdu ? 'کاریگر سے سائن آؤٹ کریں؟' : 'Sign out of Kaarigar?',
+      message: isUrdu
+          ? 'آپ کا سیشن اس ڈیوائس سے ہٹا دیا جائے گا۔'
+          : 'Your session token will be cleared from this device.',
+      confirmLabel: isUrdu ? 'سائن آؤٹ' : 'Sign Out',
+      cancelLabel: isUrdu ? 'منسوخ' : 'Cancel',
       isDestructive: true,
       icon: Icons.logout_rounded,
     );
@@ -145,12 +150,13 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
     if (!confirmed || !mounted) return;
     context.read<WorkerProvider>().reset();
     context.read<BookingProvider>().reset();
+    context.read<ChatProvider>().reset();
     context.read<FeedbackProvider>().reset();
     await context.read<AuthProvider>().logout();
     if (!mounted) return;
     showAppSnackBar(
       context,
-      message: 'Signed out successfully.',
+      message: isUrdu ? 'کامیابی سے سائن آؤٹ ہو گئے۔' : 'Signed out successfully.',
       type: AppSnackBarType.info,
     );
   }
@@ -377,6 +383,7 @@ class _WorkerShellScreenState extends State<WorkerShellScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(titles[_currentIndex]),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),

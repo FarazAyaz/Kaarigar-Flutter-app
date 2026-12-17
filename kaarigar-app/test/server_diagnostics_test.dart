@@ -11,6 +11,7 @@ import 'package:kaarigar_app/app.dart';
 import 'package:kaarigar_app/core/localization/locale_provider.dart';
 import 'package:kaarigar_app/core/network/api_client.dart';
 import 'package:kaarigar_app/core/network/api_exception.dart';
+import 'package:kaarigar_app/core/router/app_routes.dart';
 import 'package:kaarigar_app/core/theme/app_theme.dart';
 import 'package:kaarigar_app/core/theme/theme_provider.dart';
 import 'package:kaarigar_app/core/widgets/server_diagnostics_screen.dart';
@@ -258,6 +259,7 @@ void main() {
           themeProvider: ThemeProvider(storage),
           authProvider: auth,
           apiClient: client,
+          initialRoute: AppRoutes.login,
         ),
       );
       await tester.pumpAndSettle();
