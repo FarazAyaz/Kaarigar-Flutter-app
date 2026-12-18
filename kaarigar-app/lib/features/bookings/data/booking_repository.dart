@@ -28,8 +28,11 @@ class BookingRepository {
         'address': address.trim(),
         'scheduledDate': scheduledDate.toUtc().toIso8601String(),
         'urgency': urgency.apiValue,
-        'priceMin': ?priceMin,
-        'priceMax': ?priceMax,
+        if (priceMin != null && priceMin >= 0) 'priceMin': priceMin,
+        if (priceMax != null &&
+            priceMax >= 0 &&
+            (priceMin == null || priceMax >= priceMin))
+          'priceMax': priceMax,
         if (aiDiagnosis != null && aiDiagnosis.trim().isNotEmpty)
           'aiDiagnosis': aiDiagnosis.trim(),
         if (photoUrls.isNotEmpty) 'photoUrls': photoUrls,

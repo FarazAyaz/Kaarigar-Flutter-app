@@ -21,12 +21,16 @@ const createBookingSchema = z
       .refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid date/time format')
       .transform((val) => new Date(val))
       .optional(),
-    priceMin: z.coerce.number().int().min(0).max(500000).optional(),
-    priceMax: z.coerce.number().int().min(0).max(500000).optional(),
+    priceMin: z.coerce.number().int().min(0).max(500000).nullable().optional(),
+    priceMax: z.coerce.number().int().min(0).max(500000).nullable().optional(),
     photoUrls: z.array(z.string().trim().max(500)).max(5).optional().default([]),
-    voiceNoteUrl: z.string().trim().max(500).optional(),
-    voiceTranscript: z.string().trim().max(1500).optional(),
-    aiDiagnosis: z.record(z.string(), z.any()).optional(),
+    voiceNoteUrl: z.string().trim().max(500).nullable().optional(),
+    voiceTranscript: z.string().trim().max(1500).nullable().optional(),
+    // Accept either a structured AI diagnosis object or a short summary string from Flutter
+    aiDiagnosis: z
+      .union([z.record(z.string(), z.any()), z.string().trim().max(1000)])
+      .nullable()
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (data.urgency === 'scheduled') {
@@ -36,7 +40,7 @@ const createBookingSchema = z
           path: ['scheduledDate'],
           message: 'Scheduled date and time are required',
         });
-      } else if (data.scheduledDate.getTime() <= Date.now()) {
+      } else if (data.scheduledDate.getTime() <= Date.now() - 2 * 60 * 1000) {
         ctx.addIssue({
           code: 'custom',
           path: ['scheduledDate'],
@@ -46,7 +50,9 @@ const createBookingSchema = z
     }
     if (
       data.priceMin !== undefined &&
+      data.priceMin !== null &&
       data.priceMax !== undefined &&
+      data.priceMax !== null &&
       data.priceMax < data.priceMin
     ) {
       ctx.addIssue({

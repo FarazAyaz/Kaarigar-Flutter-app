@@ -84,8 +84,9 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
         _diagnosis = diag;
         _urgency = diag.urgencySuggestion;
         if (_descriptionController.text.trim().isEmpty) {
+          final combined = '${diag.issueTitle}. ${diag.explanation}'.trim();
           _descriptionController.text =
-              '${diag.issueTitle}. ${diag.explanation}'.trim();
+              combined.length > 900 ? combined.substring(0, 900) : combined;
         }
       }
       final est = cp.activePriceEstimate;

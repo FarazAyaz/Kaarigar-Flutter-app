@@ -23,13 +23,9 @@ Future<void> main() async {
 
   await themeProvider.loadSavedTheme();
 
-  // Start animated splash immediately, then restore session cleanly after a brief logo entrance.
-  unawaited(
-    Future<void>.delayed(
-      const Duration(milliseconds: 700),
-      authProvider.restoreSession,
-    ),
-  );
+  // Start restoring any saved JWT session immediately so page reloads
+  // on Flutter Web do not delay or race with initial navigation.
+  unawaited(authProvider.restoreSession());
 
   runApp(
     KaarigarApp(

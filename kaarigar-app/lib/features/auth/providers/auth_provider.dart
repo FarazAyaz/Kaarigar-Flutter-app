@@ -106,9 +106,10 @@ class AuthProvider extends ChangeNotifier {
     }
 
     try {
+      // Make token available to ApiClient before calling /auth/me
+      _token = savedToken;
       final fetchedUser = await _repository.fetchCurrentUser();
       _user = fetchedUser;
-      _token = savedToken;
       await _storage.saveUserRole(fetchedUser.role.apiValue);
       _status = AuthStatus.authenticated;
       _isBootstrapped = true;
