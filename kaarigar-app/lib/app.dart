@@ -79,6 +79,7 @@ class _KaarigarAppState extends State<KaarigarApp> {
       initialLocation: widget.initialRoute,
     );
     _localeProvider = LocaleProvider(widget.storage)..loadSavedLanguage();
+    widget.apiClient.setTokenGetter(() => widget.authProvider.token);
     widget.apiClient.setLanguageGetter(
       () => _localeProvider.isUrdu ? 'ur' : 'en',
     );

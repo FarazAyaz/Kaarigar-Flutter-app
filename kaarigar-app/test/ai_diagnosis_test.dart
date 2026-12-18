@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -7,7 +8,11 @@ import 'package:http/testing.dart';
 import 'package:kaarigar_app/core/constants/app_constants.dart';
 import 'package:kaarigar_app/core/localization/locale_provider.dart';
 import 'package:kaarigar_app/core/network/api_client.dart';
+import 'package:kaarigar_app/core/network/api_exception.dart';
+import 'package:kaarigar_app/core/storage/secure_storage_service.dart';
 import 'package:kaarigar_app/core/theme/app_theme.dart';
+import 'package:kaarigar_app/features/auth/data/auth_repository.dart';
+import 'package:kaarigar_app/features/auth/providers/auth_provider.dart';
 import 'package:kaarigar_app/features/customer/data/customer_repository.dart';
 import 'package:kaarigar_app/features/customer/providers/customer_provider.dart';
 import 'package:kaarigar_app/features/customer/screens/ai_diagnosis_screen.dart';
@@ -560,4 +565,215 @@ void main() {
       expect(find.byKey(const ValueKey('price_estimate_request_card')), findsNothing);
     },
   );
+
+  test(
+    'CustomerRepository.diagnoseProblem multipart image upload attaches Bearer token (storage & Web AuthProvider fallback) and omits it for guests',
+    () async {
+      final capturedAuthHeaders = <String?>[];
+      final capturedLangHeaders = <String?>[];
+      final mockClient = MockClient((req) async {
+        capturedAuthHeaders.add(req.headers['Authorization']);
+        capturedLangHeaders.add(req.headers['Accept-Language']);
+        if (req.headers['Authorization'] != 'Bearer customer-web-jwt') {
+          return http.Response(
+            jsonEncode({
+              'success': false,
+              'message': 'Authentication required. Please provide a Bearer token.',
+            }),
+            401,
+            headers: utf8Json,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'detectedObject': 'Split AC unit',
+              'visibleIssue': 'Ice build-up on indoor coils',
+              'confidence': 0.86,
+              'confidenceLevel': 'high',
+              'suggestedServiceCategory': 'ac',
+              'visionStatus': 'relevant',
+              'imageAnalyzed': true,
+              'issueTitle': 'AC Coil Icing',
+              'explanation': 'Visible frost on AC indoor coil.',
+              'urduBrief': 'اے سی پر برف جم رہی ہے۔',
+              'category': 'ac',
+              'urgencySuggestion': 'today',
+              'priceMin': 1500,
+              'priceMax': 3000,
+              'source': 'gemini_vision',
+            },
+          }),
+          200,
+          headers: utf8Json,
+        );
+      });
+
+      final sampleBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+
+      // 1. Token present in SecureStorage -> attached to multipart POST /ai/diagnose
+      final storage = InMemorySecureStorage();
+      await storage.saveToken('customer-web-jwt');
+      final apiClient = ApiClient(storage: storage, httpClient: mockClient);
+      apiClient.setLanguageGetter(() => 'en');
+      final repo = CustomerRepository(apiClient);
+
+      final result1 = await repo.diagnoseProblem(
+        photos: [(bytes: sampleBytes, fileName: 'ac.png')],
+      );
+      expect(result1.detectedObject, 'Split AC unit');
+      expect(capturedAuthHeaders.last, 'Bearer customer-web-jwt');
+      expect(capturedLangHeaders.last, 'en');
+
+      // 2. Simulates Flutter Web where storage.readToken() returns null,
+      //    while live AuthProvider.token still holds the valid session JWT
+      final emptyWebStorage = _AlwaysNullTokenStorage();
+      final webApiClient = ApiClient(storage: emptyWebStorage, httpClient: mockClient);
+      webApiClient.setTokenGetter(() => 'customer-web-jwt');
+      final webRepo = CustomerRepository(webApiClient);
+
+      final result2 = await webRepo.diagnoseProblem(
+        photos: [(bytes: sampleBytes, fileName: 'ac.png')],
+      );
+      expect(result2.suggestedServiceCategory, ServiceCategory.ac);
+      expect(capturedAuthHeaders.last, 'Bearer customer-web-jwt');
+
+      // 3. Guest user (no token in storage or AuthProvider) -> no Bearer header, blocked with 401
+      final guestApiClient = ApiClient(
+        storage: _AlwaysNullTokenStorage(),
+        httpClient: mockClient,
+      );
+      guestApiClient.setTokenGetter(() => null);
+      final guestRepo = CustomerRepository(guestApiClient);
+
+      await expectLater(
+        () => guestRepo.diagnoseProblem(
+          photos: [(bytes: sampleBytes, fileName: 'ac.png')],
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.isUnauthorized, 'isUnauthorized', isTrue)
+              .having(
+                (e) => e.message,
+                'message',
+                contains('Authentication required'),
+              ),
+        ),
+      );
+      expect(capturedAuthHeaders.last, isNull);
+    },
+  );
+
+  testWidgets(
+    'AI Diagnosis: guest user is blocked with Sign In prompt and expired 401 triggers Sign In prompt',
+    (tester) async {
+      tester.view.physicalSize = const Size(430, 1800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      int serverCalls = 0;
+      final mockClient = MockClient((req) async {
+        serverCalls++;
+        return http.Response(
+          jsonEncode({
+            'success': false,
+            'message': 'Token expired. Please log in again.',
+          }),
+          401,
+          headers: utf8Json,
+        );
+      });
+
+      // Case A: Guest user (unauthenticated AuthProvider) -> blocked before hitting API
+      final guestStorage = InMemorySecureStorage();
+      final guestApi = ApiClient(storage: guestStorage, httpClient: mockClient);
+      final guestAuth = AuthProvider(
+        repository: AuthRepository(guestApi),
+        storage: guestStorage,
+      );
+      final guestRepo = CustomerRepository(guestApi);
+      final guestProvider = CustomerProvider(repository: guestRepo);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<LocaleProvider>.value(value: LocaleProvider()),
+            ChangeNotifierProvider<AuthProvider>.value(value: guestAuth),
+            Provider<VoiceService>.value(value: _FakeVoiceService()),
+            Provider<CustomerRepository>.value(value: guestRepo),
+            ChangeNotifierProvider<CustomerProvider>.value(value: guestProvider),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const AiDiagnosisScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('diagnosis_problem_input')),
+        'AC issue',
+      );
+      await tester.tap(find.byKey(const ValueKey('diagnosis_analyze_btn')));
+      await tester.pumpAndSettle();
+
+      expect(serverCalls, 0, reason: 'Guest should be prompted to sign in before calling API');
+      expect(find.byKey(const ValueKey('diagnosis_gate_sign_in_btn')), findsOneWidget);
+
+      // Dismiss bottom sheet -> inline Sign In button is shown in error card
+      await tester.tap(find.byKey(const ValueKey('diagnosis_gate_cancel_btn')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('diagnosis_sign_in_btn')), findsOneWidget);
+
+      // Case B: Expired token (401 from server) -> triggers onUnauthorized + session expired prompt
+      bool unauthorizedCalled = false;
+      final expiredStorage = InMemorySecureStorage();
+      await expiredStorage.saveToken('expired-jwt');
+      final expiredApi = ApiClient(
+        storage: expiredStorage,
+        httpClient: mockClient,
+        onUnauthorized: () => unauthorizedCalled = true,
+      );
+      final expiredRepo = CustomerRepository(expiredApi);
+      final expiredProvider = CustomerProvider(repository: expiredRepo);
+
+      await tester.pumpWidget(
+        buildHarness(
+          client: mockClient,
+          voiceService: _FakeVoiceService(),
+          customerProvider: expiredProvider,
+          customerRepository: expiredRepo,
+          localeProvider: LocaleProvider(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('diagnosis_problem_input')),
+        'AC issue',
+      );
+      await tester.tap(find.byKey(const ValueKey('diagnosis_analyze_btn')));
+      await tester.pumpAndSettle();
+
+      expect(serverCalls, 1);
+      expect(unauthorizedCalled, isTrue);
+      expect(find.byKey(const ValueKey('diagnosis_gate_sign_in_btn')), findsOneWidget);
+    },
+  );
+}
+
+class _AlwaysNullTokenStorage extends SecureStorageService {
+  @override
+  Future<String?> readToken() async => null;
+
+  @override
+  Future<void> saveToken(String token) async {}
+
+  @override
+  Future<void> deleteToken() async {}
+
+  @override
+  Future<void> clearAuth() async {}
 }

@@ -7,6 +7,11 @@ class SecureStorageService {
 
   final FlutterSecureStorage _storage;
 
+  // In-memory cache keeps the active session token available on Flutter Web
+  // (Chrome) if browser WebCrypto/storage reads fail or throw mid-session.
+  // Always cleared on deleteToken() / clearAuth().
+  String? _cachedToken;
+
   static const _keyToken = 'kaarigar_jwt_token';
   static const _keyRole = 'kaarigar_user_role';
   static const _keyTheme = 'kaarigar_theme_mode';
@@ -14,25 +19,39 @@ class SecureStorageService {
   static const _keyOnboardingSeen = 'kaarigar_onboarding_seen';
 
   Future<void> saveToken(String token) async {
-    await _storage.write(key: _keyToken, value: token);
+    final trimmed = token.trim();
+    _cachedToken = trimmed.isEmpty ? null : trimmed;
+    try {
+      await _storage.write(key: _keyToken, value: trimmed);
+    } catch (_) {
+      // Keep _cachedToken for the active session if WebCrypto storage is unavailable.
+    }
   }
 
   Future<String?> readToken() async {
     try {
-      return await _storage.read(key: _keyToken);
+      final stored = await _storage.read(key: _keyToken);
+      if (stored != null && stored.trim().isNotEmpty) {
+        _cachedToken = stored.trim();
+        return _cachedToken;
+      }
     } catch (_) {
-      return null;
+      // Fall back to the active in-memory session token on storage read errors.
     }
+    return _cachedToken;
   }
 
   Future<void> deleteToken() async {
+    _cachedToken = null;
     try {
       await _storage.delete(key: _keyToken);
     } catch (_) {}
   }
 
   Future<void> saveUserRole(String role) async {
-    await _storage.write(key: _keyRole, value: role);
+    try {
+      await _storage.write(key: _keyRole, value: role);
+    } catch (_) {}
   }
 
   Future<String?> readUserRole() async {

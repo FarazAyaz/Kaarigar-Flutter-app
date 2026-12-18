@@ -19,6 +19,7 @@ Future<void> main() async {
     storage: storage,
   );
   apiClient.setUnauthorizedHandler(authProvider.handleUnauthorized);
+  apiClient.setTokenGetter(() => authProvider.token);
 
   await themeProvider.loadSavedTheme();
 

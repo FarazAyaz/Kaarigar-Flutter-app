@@ -67,6 +67,7 @@ class ApiClient {
   final String baseUrl;
   final http.Client _httpClient;
   VoidCallback? _onUnauthorized;
+  String? Function()? _tokenGetter;
   String Function()? _languageGetter;
   DateTime? _lastSuccessfulConnectionAt;
 
@@ -76,8 +77,26 @@ class ApiClient {
     _onUnauthorized = handler;
   }
 
+  /// Optional live session token getter (wired to AuthProvider.token) as a safe
+  /// fallback when secure storage reads return null (e.g. Flutter Web / Chrome).
+  void setTokenGetter(String? Function() getter) {
+    _tokenGetter = getter;
+  }
+
   void setLanguageGetter(String Function() getter) {
     _languageGetter = getter;
+  }
+
+  Future<String?> _resolveAuthToken() async {
+    final stored = (await _storage.readToken())?.trim();
+    if (stored != null && stored.isNotEmpty) {
+      return stored;
+    }
+    final inMemory = _tokenGetter?.call()?.trim();
+    if (inMemory != null && inMemory.isNotEmpty) {
+      return inMemory;
+    }
+    return null;
   }
 
   /// Resolves relative server asset paths (e.g. /uploads/...) against [baseUrl].
@@ -221,12 +240,15 @@ class ApiClient {
     final uri = _buildUri(path, null);
     final request = http.MultipartRequest('POST', uri);
     request.headers['Accept'] = 'application/json';
+    if (_languageGetter != null) {
+      request.headers['Accept-Language'] = _languageGetter!();
+    }
     request.fields.addAll(fields);
 
     String? token;
     if (authenticated) {
-      token = await _storage.readToken();
-      if (token != null && token.isNotEmpty) {
+      token = await _resolveAuthToken();
+      if (token != null) {
         request.headers['Authorization'] = 'Bearer $token';
       }
     }
@@ -251,7 +273,11 @@ class ApiClient {
           .timeout(AppConfig.connectTimeout);
       final response = await http.Response.fromStream(streamed)
           .timeout(AppConfig.connectTimeout);
-      return _handleResponse(response, hadAuthToken: token != null);
+      return _handleResponse(
+        response,
+        authenticated: authenticated,
+        hadAuthToken: token != null,
+      );
     } on TimeoutException {
       throw ApiException.timeout();
     } on ApiException {
@@ -273,12 +299,15 @@ class ApiClient {
     final uri = _buildUri(path, null);
     final request = http.MultipartRequest(method, uri);
     request.headers['Accept'] = 'application/json';
+    if (_languageGetter != null) {
+      request.headers['Accept-Language'] = _languageGetter!();
+    }
     request.fields.addAll(fields);
 
     String? token;
     if (authenticated) {
-      token = await _storage.readToken();
-      if (token != null && token.isNotEmpty) {
+      token = await _resolveAuthToken();
+      if (token != null) {
         request.headers['Authorization'] = 'Bearer $token';
       }
     }
@@ -301,7 +330,11 @@ class ApiClient {
       final streamed = await _httpClient.send(request).timeout(effectiveTimeout);
       final response =
           await http.Response.fromStream(streamed).timeout(effectiveTimeout);
-      return _handleResponse(response, hadAuthToken: token != null);
+      return _handleResponse(
+        response,
+        authenticated: authenticated,
+        hadAuthToken: token != null,
+      );
     } on TimeoutException {
       throw ApiException.timeout();
     } on ApiException {
@@ -342,8 +375,8 @@ class ApiClient {
 
     String? token;
     if (authenticated) {
-      token = await _storage.readToken();
-      if (token != null && token.isNotEmpty) {
+      token = await _resolveAuthToken();
+      if (token != null) {
         headers['Authorization'] = 'Bearer $token';
       }
     }
@@ -360,7 +393,11 @@ class ApiClient {
       final response = await http.Response.fromStream(streamed)
           .timeout(AppConfig.connectTimeout);
 
-      return _handleResponse(response, hadAuthToken: token != null);
+      return _handleResponse(
+        response,
+        authenticated: authenticated,
+        hadAuthToken: token != null,
+      );
     } on TimeoutException {
       throw ApiException.timeout();
     } on ApiException {
@@ -414,6 +451,7 @@ class ApiClient {
 
   ApiResponse _handleResponse(
     http.Response response, {
+    required bool authenticated,
     required bool hadAuthToken,
   }) {
     Map<String, dynamic>? decoded;
@@ -434,7 +472,7 @@ class ApiClient {
       _lastSuccessfulConnectionAt = DateTime.now();
     }
 
-    if (statusCode == 401 && hadAuthToken) {
+    if (statusCode == 401 && (hadAuthToken || authenticated)) {
       _storage.clearAuth();
       _onUnauthorized?.call();
     }

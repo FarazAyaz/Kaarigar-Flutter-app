@@ -5,15 +5,18 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/localization/locale_provider.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../chat/widgets/voice_record_sheet.dart';
 import '../../voice_agent/models/voice_intent_model.dart';
 import '../../voice_agent/services/voice_service.dart';
 import '../data/customer_repository.dart';
 import '../models/public_worker_model.dart';
 import '../providers/customer_provider.dart';
+import '../widgets/booking_auth_gate.dart';
 import '../widgets/estimated_price_card.dart';
 
 /// Safe, bilingual (English + Urdu / Roman Urdu) AI Problem Diagnosis screen.
@@ -63,6 +66,15 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
   VoiceLocale _voiceLocale = VoiceLocale.urdu;
   String? _voiceError;
   String? _error;
+  bool _authRequired = false;
+
+  AuthProvider? _maybeAuthProvider() {
+    try {
+      return context.read<AuthProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
 
   late final VoiceService _voiceService;
   bool _voiceServiceBound = false;
@@ -224,6 +236,19 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
     final repo = context.read<CustomerRepository>();
     final locale = loc.isUrdu ? 'ur' : 'en';
 
+    final auth = _maybeAuthProvider();
+    if (auth != null && !auth.isAuthenticated) {
+      setState(() {
+        _authRequired = true;
+        _error = loc.t(
+          'Please sign in with your customer account to use AI Diagnosis.',
+          'AI تشخیص استعمال کرنے کے لیے براہ کرم اپنے کسٹمر اکاؤنٹ سے سائن ان کریں۔',
+        );
+      });
+      await showDiagnosisAuthPrompt(context);
+      return;
+    }
+
     if (_isListening) {
       await _voiceService.stopListening();
       if (!mounted) return;
@@ -254,6 +279,7 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
     setState(() {
       _isAnalyzing = true;
       _error = null;
+      _authRequired = false;
     });
 
     try {
@@ -277,7 +303,20 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
       });
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.isUnauthorized) {
+        setState(() {
+          _authRequired = true;
+          _error = loc.t(
+            'Your session has expired. Please sign in again to analyze photos.',
+            'آپ کا سیشن ختم ہو گیا ہے۔ تصویر کی تشخیص کے لیے براہ کرم دوبارہ سائن ان کریں۔',
+          );
+          _isAnalyzing = false;
+        });
+        await showDiagnosisAuthPrompt(context, isSessionExpired: true);
+        return;
+      }
       setState(() {
+        _authRequired = false;
         _error = e.message;
         _isAnalyzing = false;
       });
@@ -591,12 +630,22 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
                   const SizedBox(height: AppSpacing.sm),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: OutlinedButton.icon(
-                      key: const ValueKey('diagnosis_retry_btn'),
-                      onPressed: () => _runDiagnosis(resetFollowUps: false),
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: Text(loc.t('Try Again', 'دوبارہ کوشش کریں')),
-                    ),
+                    child: _authRequired
+                        ? FilledButton.icon(
+                            key: const ValueKey('diagnosis_sign_in_btn'),
+                            onPressed: () => Navigator.of(context).pushNamed(
+                              AppRoutes.login,
+                            ),
+                            icon: const Icon(Icons.login_rounded, size: 18),
+                            label: Text(loc.t('Sign In', 'سائن ان کریں')),
+                          )
+                        : OutlinedButton.icon(
+                            key: const ValueKey('diagnosis_retry_btn'),
+                            onPressed: () =>
+                                _runDiagnosis(resetFollowUps: false),
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: Text(loc.t('Try Again', 'دوبارہ کوشش کریں')),
+                          ),
                   ),
                 ],
               ),

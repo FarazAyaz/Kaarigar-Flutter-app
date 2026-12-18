@@ -168,6 +168,55 @@ Future<void> showVoiceBookingAuthPrompt(BuildContext context) async {
   }
 }
 
+/// Shows a friendly Sign In / Create Account prompt when AI Diagnosis requires login
+/// or when the user's session token has expired.
+Future<void> showDiagnosisAuthPrompt(
+  BuildContext context, {
+  bool isSessionExpired = false,
+}) async {
+  AuthProvider? auth;
+  try {
+    auth = context.read<AuthProvider>();
+  } on ProviderNotFoundException {
+    auth = null;
+  }
+
+  final isUrdu = context.readIsUrdu;
+  final choice = await showAppBottomSheet<_BookingGateChoice>(
+    context,
+    title: isSessionExpired
+        ? (isUrdu
+            ? 'آپ کا سیشن ختم ہو گیا ہے۔ دوبارہ سائن ان کریں۔'
+            : 'Session expired. Please sign in again.')
+        : (isUrdu
+            ? 'AI تشخیص کے لیے سائن ان کریں۔'
+            : 'Sign in to use AI Diagnosis.'),
+    subtitle: isUrdu
+        ? 'تصویر یا مسئلے کی تشخیص کے لیے اپنے کسٹمر اکاؤنٹ سے سائن ان کریں۔'
+        : 'Sign in or create a customer account to analyze photos and get AI troubleshooting.',
+    child: _BookingAuthPromptBody(
+      worker: null,
+      isUrdu: isUrdu,
+      signInKey: const ValueKey('diagnosis_gate_sign_in_btn'),
+      registerKey: const ValueKey('diagnosis_gate_register_btn'),
+      cancelKey: const ValueKey('diagnosis_gate_cancel_btn'),
+    ),
+  );
+
+  if (choice == null || !context.mounted) return;
+
+  auth?.clearPendingBooking();
+
+  if (choice == _BookingGateChoice.signIn) {
+    await Navigator.of(context).pushNamed(AppRoutes.login);
+  } else {
+    await Navigator.of(context).pushNamed(
+      '${AppRoutes.register}?role=${UserRole.customer.apiValue}',
+      arguments: UserRole.customer,
+    );
+  }
+}
+
 class _BookingAuthPromptBody extends StatelessWidget {
   const _BookingAuthPromptBody({
     required this.worker,
