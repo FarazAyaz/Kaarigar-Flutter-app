@@ -17,9 +17,11 @@ class IdScanResult {
     this.cnicNumber,
     this.fullName,
     this.fatherOrHusbandName,
+    this.gender,
     this.dateOfBirth,
     this.issueDate,
     this.expiryDate,
+    this.address,
     this.rawText,
     this.confidence,
     this.cnicConfidence,
@@ -33,9 +35,11 @@ class IdScanResult {
   final String? cnicNumber;
   final String? fullName;
   final String? fatherOrHusbandName;
+  final String? gender;
   final String? dateOfBirth;
   final String? issueDate;
   final String? expiryDate;
+  final String? address;
   final String? rawText;
   final double? confidence;
   final double? cnicConfidence;
@@ -49,10 +53,12 @@ class IdScanResult {
   bool get hasName => fullName != null && fullName!.trim().isNotEmpty;
   bool get hasFatherOrHusbandName =>
       fatherOrHusbandName != null && fatherOrHusbandName!.trim().isNotEmpty;
+  bool get hasGender => gender != null && gender!.trim().isNotEmpty;
   bool get hasDateOfBirth =>
       dateOfBirth != null && dateOfBirth!.trim().isNotEmpty;
   bool get hasIssueDate => issueDate != null && issueDate!.trim().isNotEmpty;
   bool get hasExpiryDate => expiryDate != null && expiryDate!.trim().isNotEmpty;
+  bool get hasAddress => address != null && address!.trim().isNotEmpty;
   bool get hasIdentityDetails => hasCnic || hasName;
   bool get hasRawText => rawText != null && rawText!.trim().isNotEmpty;
 
@@ -73,9 +79,11 @@ class IdScanResult {
       cnicNumber: clean(json['cnicNumber']),
       fullName: clean(json['fullName']),
       fatherOrHusbandName: clean(json['fatherOrHusbandName']),
+      gender: clean(json['gender']),
       dateOfBirth: clean(json['dateOfBirth']),
       issueDate: clean(json['issueDate']),
       expiryDate: clean(json['expiryDate']),
+      address: clean(json['address']),
       rawText: json['rawText']?.toString() ?? '',
       confidence: (json['confidence'] as num?)?.toDouble(),
       confidenceHint: rawWarnings.isNotEmpty ? rawWarnings.first : null,
@@ -137,7 +145,12 @@ class CnicTextParser {
   );
 
   static final RegExp _nameLabelRegex = RegExp(
-    r'^(?:full\s+|holder\s+)?name\s*[:\-]?\s*(.*)$',
+    r'^(?:full\s+|holder\s+)?name\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _fatherLabelRegex = RegExp(
+    r"^(?:father(?:'s|s)?|husband(?:'s|s)?|father\s*\/\s*husband)\s*(?:name)?\b|^(?:s\/o|d\/o|w\/o)\b",
     caseSensitive: false,
   );
 
@@ -152,6 +165,8 @@ class CnicTextParser {
     RegExp(r'\bfather\b', caseSensitive: false),
     RegExp(r'\bhusband\b', caseSensitive: false),
     RegExp(r'\bgender\b', caseSensitive: false),
+    RegExp(r'\bmale\b', caseSensitive: false),
+    RegExp(r'\bfemale\b', caseSensitive: false),
     RegExp(r'\bcountry\b', caseSensitive: false),
     RegExp(r'\bstay\b', caseSensitive: false),
     RegExp(r'\bdate\b', caseSensitive: false),
@@ -162,7 +177,20 @@ class CnicTextParser {
     RegExp(r'\bsignature\b', caseSensitive: false),
     RegExp(r'\bnumber\b', caseSensitive: false),
     RegExp(r'\bcnic\b', caseSensitive: false),
+    RegExp(r'\baddress\b', caseSensitive: false),
+    RegExp(r'\bpresent\b', caseSensitive: false),
+    RegExp(r'\bpermanent\b', caseSensitive: false),
+    RegExp(r'\bregistrar\b', caseSensitive: false),
+    RegExp(r'\bgeneral\b', caseSensitive: false),
   ];
+
+  static String _cleanAsciiLine(String raw) {
+    return raw
+        .replaceAll(RegExp(r'[\u0600-\u06FF]+'), ' ')
+        .replaceAll(RegExp(r'^[\s|:;.,\-_•*]+|[\s|:;.,\-_•*]+$'), '')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+  }
 
   static String _fixOcrDigits(String raw) {
     return raw
@@ -238,22 +266,29 @@ class CnicTextParser {
         } else {
           final noisyMatch = _ocrNoisyCnicRegex.firstMatch(normalizedText);
           if (noisyMatch != null) {
-            final p1 = _fixOcrDigits(noisyMatch.group(1)!);
-            final p2 = _fixOcrDigits(noisyMatch.group(2)!);
-            final p3 = _fixOcrDigits(noisyMatch.group(3)!);
-            final candidate = '$p1-$p2-$p3';
-            if (strictCnicRegex.hasMatch(candidate)) {
-              cnicNumber = candidate;
-              cnicConfidence = 0.70;
+            final rawJoined =
+                '${noisyMatch.group(1)!}${noisyMatch.group(2)!}${noisyMatch.group(3)!}';
+            final realDigits = RegExp(r'\d').allMatches(rawJoined).length;
+            if (realDigits >= 9) {
+              final p1 = _fixOcrDigits(noisyMatch.group(1)!);
+              final p2 = _fixOcrDigits(noisyMatch.group(2)!);
+              final p3 = _fixOcrDigits(noisyMatch.group(3)!);
+              final candidate = '$p1-$p2-$p3';
+              if (strictCnicRegex.hasMatch(candidate) &&
+                  !candidate.startsWith('0')) {
+                cnicNumber = candidate;
+                cnicConfidence = 0.70;
+              }
             }
           }
         }
       }
     }
 
-    // 2. Extract Holder Name
-    String? fullName;
-    double nameConfidence = 0.0;
+    // 2. Extract Father/Husband Name first so it is never confused with Full Name
+    String? fatherOrHusbandName;
+    int fatherLabelIndex = -1;
+    int fatherValueIndex = -1;
 
     final lines = normalizedText
         .split('\n')
@@ -262,39 +297,71 @@ class CnicTextParser {
         .toList();
 
     for (var i = 0; i < lines.length; i++) {
-      final line = lines[i];
-      if (RegExp(r'\b(father|husband)\b', caseSensitive: false).hasMatch(line)) {
-        continue;
+      final cleaned = _cleanAsciiLine(lines[i]);
+      if (!_fatherLabelRegex.hasMatch(cleaned)) continue;
+      fatherLabelIndex = i;
+      final inlineVal = _cleanAsciiLine(cleaned.replaceFirst(_fatherLabelRegex, ' '));
+      if (_isValidNameCandidate(inlineVal)) {
+        fatherOrHusbandName = _toTitleCase(inlineVal);
+        fatherValueIndex = i;
+        break;
       }
-      final labelMatch = _nameLabelRegex.firstMatch(line);
-      if (labelMatch != null) {
-        final inlineValue = (labelMatch.group(1) ?? '').trim();
-        if (_isValidNameCandidate(inlineValue)) {
-          fullName = _toTitleCase(inlineValue);
-          nameConfidence = 0.90;
+      if (i + 1 < lines.length) {
+        final nextClean = _cleanAsciiLine(lines[i + 1]);
+        if (_isValidNameCandidate(nextClean)) {
+          fatherOrHusbandName = _toTitleCase(nextClean);
+          fatherValueIndex = i + 1;
           break;
         }
-        if (i + 1 < lines.length && _isValidNameCandidate(lines[i + 1])) {
-          fullName = _toTitleCase(lines[i + 1]);
+      }
+    }
+
+    // 3. Extract Holder Name (never from father/husband lines)
+    String? fullName;
+    double nameConfidence = 0.0;
+
+    for (var i = 0; i < lines.length; i++) {
+      if (i == fatherLabelIndex || i == fatherValueIndex) continue;
+      final cleaned = _cleanAsciiLine(lines[i]);
+      if (RegExp(r'\b(father|husband|s\/o|d\/o|w\/o)\b', caseSensitive: false)
+          .hasMatch(cleaned)) {
+        continue;
+      }
+      if (!_nameLabelRegex.hasMatch(cleaned)) continue;
+      final inlineValue = _cleanAsciiLine(cleaned.replaceFirst(_nameLabelRegex, ' '));
+      if (_isValidNameCandidate(inlineValue)) {
+        fullName = _toTitleCase(inlineValue);
+        nameConfidence = 0.90;
+        break;
+      }
+      if (i + 1 < lines.length &&
+          i + 1 != fatherLabelIndex &&
+          i + 1 != fatherValueIndex) {
+        final nextClean = _cleanAsciiLine(lines[i + 1]);
+        if (_isValidNameCandidate(nextClean)) {
+          fullName = _toTitleCase(nextClean);
           nameConfidence = 0.88;
           break;
         }
       }
     }
 
-    // Fallback: pick first clean 2-4 word alphabetic name line not matching boilerplate
+    // Fallback only before father/husband section
     if (fullName == null) {
-      for (final line in lines) {
-        if (_isValidNameCandidate(line) &&
-            line.split(RegExp(r'\s+')).length >= 2) {
-          fullName = _toTitleCase(line);
-          nameConfidence = 0.64;
+      final stopIdx = fatherLabelIndex != -1 ? fatherLabelIndex : lines.length;
+      for (var i = 0; i < stopIdx; i++) {
+        final cleaned = _cleanAsciiLine(lines[i]);
+        if (_isValidNameCandidate(cleaned) &&
+            cleaned.split(RegExp(r'\s+')).length >= 2 &&
+            _toTitleCase(cleaned) != fatherOrHusbandName) {
+          fullName = _toTitleCase(cleaned);
+          nameConfidence = 0.62;
           break;
         }
       }
     }
 
-    // 3. Overall confidence + helpful guidance
+    // 4. Overall confidence + helpful guidance
     double overallConfidence;
     String hint;
     if (cnicNumber != null && fullName != null) {
@@ -323,6 +390,7 @@ class CnicTextParser {
     return IdScanResult(
       cnicNumber: cnicNumber,
       fullName: fullName,
+      fatherOrHusbandName: fatherOrHusbandName,
       rawText: normalizedText,
       confidence: double.parse(overallConfidence.toStringAsFixed(2)),
       cnicConfidence:

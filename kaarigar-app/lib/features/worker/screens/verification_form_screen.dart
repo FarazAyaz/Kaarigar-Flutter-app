@@ -44,8 +44,11 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
   final _dobController = TextEditingController();
   final _issueDateController = TextEditingController();
   final _expiryDateController = TextEditingController();
+  final _addressController = TextEditingController();
   final _skillDetailsController = TextEditingController();
   final _imagePicker = ImagePicker();
+  final Set<String> _manuallyEditedFields = {};
+  String? _detectedGender;
 
   Uint8List? _frontBytes;
   String? _frontFileName;
@@ -90,6 +93,10 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
         if (fields.expiryDate != null) {
           _expiryDateController.text = fields.expiryDate!;
         }
+        if (fields.address != null) {
+          _addressController.text = fields.address!;
+        }
+        _detectedGender = fields.gender;
       } else {
         final parsed = CnicTextParser.parseIdentityDetailsString(
           latest.identityDetails,
@@ -109,6 +116,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
     _dobController.dispose();
     _issueDateController.dispose();
     _expiryDateController.dispose();
+    _addressController.dispose();
     _skillDetailsController.dispose();
     super.dispose();
   }
@@ -216,17 +224,51 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
   }
 
   void _applyOcrResult(IdScanResult result) {
+    void setIfNotManuallyEdited(
+      String key,
+      TextEditingController ctrl,
+      String? extracted,
+    ) {
+      if (extracted == null || extracted.trim().isEmpty) return;
+      if (_manuallyEditedFields.contains(key) && ctrl.text.trim().isNotEmpty) {
+        return;
+      }
+      ctrl.text = extracted.trim();
+    }
+
     setState(() {
       _scanResult = result;
-      if (result.hasName) _nameController.text = result.fullName!;
-      if (result.hasFatherOrHusbandName) {
-        _fatherNameController.text = result.fatherOrHusbandName!;
+      if (result.hasName) {
+        setIfNotManuallyEdited('fullName', _nameController, result.fullName);
       }
-      if (result.hasCnic) _cnicController.text = result.cnicNumber!;
-      if (result.hasDateOfBirth) _dobController.text = result.dateOfBirth!;
-      if (result.hasIssueDate) _issueDateController.text = result.issueDate!;
+      if (result.hasFatherOrHusbandName) {
+        setIfNotManuallyEdited(
+          'fatherOrHusbandName',
+          _fatherNameController,
+          result.fatherOrHusbandName,
+        );
+      }
+      if (result.hasCnic) {
+        setIfNotManuallyEdited('cnicNumber', _cnicController, result.cnicNumber);
+      }
+      if (result.hasDateOfBirth) {
+        setIfNotManuallyEdited('dateOfBirth', _dobController, result.dateOfBirth);
+      }
+      if (result.hasIssueDate) {
+        setIfNotManuallyEdited('issueDate', _issueDateController, result.issueDate);
+      }
       if (result.hasExpiryDate) {
-        _expiryDateController.text = result.expiryDate!;
+        setIfNotManuallyEdited(
+          'expiryDate',
+          _expiryDateController,
+          result.expiryDate,
+        );
+      }
+      if (result.hasAddress) {
+        setIfNotManuallyEdited('address', _addressController, result.address);
+      }
+      if (result.hasGender) {
+        _detectedGender = result.gender;
       }
     });
   }
@@ -322,10 +364,12 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
     return CnicExtractedFields(
       fullName: _nameController.text.trim(),
       fatherOrHusbandName: _fatherNameController.text.trim(),
+      gender: _detectedGender,
       cnicNumber: _cnicController.text.trim(),
       dateOfBirth: _dobController.text.trim(),
       issueDate: _issueDateController.text.trim(),
       expiryDate: _expiryDateController.text.trim(),
+      address: _addressController.text.trim(),
       ocrEngine: _scanResult?.ocrEngine ?? 'manual',
       confidence: _scanResult?.confidence,
     );
@@ -583,6 +627,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                           prefixIcon: Icons.person_outline_rounded,
                           textInputAction: TextInputAction.next,
                           enabled: !workerProvider.isSubmittingVerification,
+                          onChanged: (_) => _manuallyEditedFields.add('fullName'),
                           validator: (v) {
                             if (v == null || v.trim().length < 3) {
                               return context.trRead(
@@ -602,6 +647,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                           prefixIcon: Icons.family_restroom_outlined,
                           textInputAction: TextInputAction.next,
                           enabled: !workerProvider.isSubmittingVerification,
+                          onChanged: (_) => _manuallyEditedFields.add('fatherOrHusbandName'),
                         ),
                         const SizedBox(height: AppSpacing.sm + 4),
                         AppTextField(
@@ -615,6 +661,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                           keyboardType: TextInputType.number,
                           textInputAction: TextInputAction.next,
                           enabled: !workerProvider.isSubmittingVerification,
+                          onChanged: (_) => _manuallyEditedFields.add('cnicNumber'),
                           validator: (v) {
                             final value = v?.trim() ?? '';
                             if (value.isEmpty) {
@@ -806,6 +853,16 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
                     : 'DOB not read',
                 detected: result.hasDateOfBirth,
               ),
+              if (result.hasGender)
+                _OcrFieldChip(
+                  label: 'Gender: ${result.gender}',
+                  detected: true,
+                ),
+              if (result.hasAddress)
+                _OcrFieldChip(
+                  label: 'Address read',
+                  detected: true,
+                ),
               _OcrFieldChip(
                 label: result.hasIssueDate
                     ? 'Issue: ${result.issueDate}'

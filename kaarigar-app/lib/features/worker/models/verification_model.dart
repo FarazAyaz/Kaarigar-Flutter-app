@@ -21,20 +21,24 @@ class CnicExtractedFields {
   const CnicExtractedFields({
     this.fullName,
     this.fatherOrHusbandName,
+    this.gender,
     this.cnicNumber,
     this.dateOfBirth,
     this.issueDate,
     this.expiryDate,
+    this.address,
     this.ocrEngine,
     this.confidence,
   });
 
   final String? fullName;
   final String? fatherOrHusbandName;
+  final String? gender;
   final String? cnicNumber;
   final String? dateOfBirth;
   final String? issueDate;
   final String? expiryDate;
+  final String? address;
   final String? ocrEngine;
   final double? confidence;
 
@@ -55,10 +59,12 @@ class CnicExtractedFields {
     return CnicExtractedFields(
       fullName: clean(json['fullName']),
       fatherOrHusbandName: clean(json['fatherOrHusbandName']),
+      gender: clean(json['gender']),
       cnicNumber: clean(json['cnicNumber']),
       dateOfBirth: clean(json['dateOfBirth']),
       issueDate: clean(json['issueDate']),
       expiryDate: clean(json['expiryDate']),
+      address: clean(json['address']),
       ocrEngine: clean(json['ocrEngine']),
       confidence: (json['confidence'] as num?)?.toDouble(),
     );
@@ -73,10 +79,12 @@ class CnicExtractedFields {
     return {
       'fullName': nonEmpty(fullName),
       'fatherOrHusbandName': nonEmpty(fatherOrHusbandName),
+      if (nonEmpty(gender) != null) 'gender': nonEmpty(gender),
       'cnicNumber': nonEmpty(cnicNumber),
       'dateOfBirth': nonEmpty(dateOfBirth),
       'issueDate': nonEmpty(issueDate),
       'expiryDate': nonEmpty(expiryDate),
+      if (nonEmpty(address) != null) 'address': nonEmpty(address),
       'ocrEngine': nonEmpty(ocrEngine),
       'confidence': confidence,
     };

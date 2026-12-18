@@ -16,17 +16,21 @@ const { createWorker } = require('tesseract.js');
  */
 
 const STRICT_CNIC_REGEX = /^\d{5}-\d{7}-\d$/;
-const FORMATTED_CNIC_REGEX = /\b(\d{5})\s*[-–—]\s*(\d{7})\s*[-–—]\s*(\d)\b/;
-const SPACED_CNIC_REGEX = /\b(\d{5})\s+(\d{7})\s+(\d)\b/;
-const COMPACT_CNIC_REGEX = /\b(\d{5})(\d{7})(\d)\b/;
+const FORMATTED_CNIC_REGEX = /\b(\d{5})\s*[-–—.]\s*(\d{7})\s*[-–—.]\s*(\d)\b/g;
+const SPACED_CNIC_REGEX = /\b(\d{5})\s+(\d{7})\s+(\d)\b/g;
+const COMPACT_CNIC_REGEX = /\b(\d{5})(\d{7})(\d)\b/g;
 const NOISY_CNIC_REGEX =
-  /\b([0-9OoIlSsB]{5})\s*[-–—\s]\s*([0-9OoIlSsB]{7})\s*[-–—\s]\s*([0-9OoIlSsB])\b/;
+  /\b([0-9OoIlSsB]{5})\s*[-–—.\s]\s*([0-9OoIlSsB]{7})\s*[-–—.\s]\s*([0-9OoIlSsB])\b/g;
 
 const DATE_REGEX = /\b(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*((?:19|20)\d{2})\b/g;
 
-const NAME_LABEL_REGEX = /^(?:full\s+|holder\s+)?name\s*[:\-]?\s*(.*)$/i;
+const CNIC_LABEL_REGEX = /(?:identity\s*(?:number|no\.?)|cnic\s*(?:number|no\.?)?)/i;
+const NAME_LABEL_REGEX = /^(?:full\s+|holder\s+)?name\b/i;
 const FATHER_HUSBAND_LABEL_REGEX =
-  /^(?:father(?:'s|s)?|husband(?:'s|s)?|father\s*\/\s*husband)\s*(?:name)?\s*[:\-]?\s*(.*)$|^(?:s\/o|d\/o|w\/o)\s*[:\-]?\s*(.*)$/i;
+  /^(?:father(?:'s|s)?|husband(?:'s|s)?|father\s*\/\s*husband)\s*(?:name)?\b|^(?:s\/o|d\/o|w\/o)\b/i;
+const GENDER_LABEL_REGEX = /\bgender\b/i;
+const ADDRESS_LABEL_REGEX =
+  /(?:present\s*address|permanent\s*address|current\s*address|\baddress\b)/i;
 
 const DOB_LABEL_REGEX = /(?:date\s*of\s*birth|d\.?\s*o\.?\s*b\.?|birth\s*date)/i;
 const ISSUE_LABEL_REGEX = /(?:date\s*of\s*issue|issue\s*date|d\.?\s*o\.?\s*i\.?)/i;
@@ -43,6 +47,8 @@ const EXCLUDED_NAME_PATTERNS = [
   /\bfather\b/i,
   /\bhusband\b/i,
   /\bgender\b/i,
+  /\bmale\b/i,
+  /\bfemale\b/i,
   /\bcountry\b/i,
   /\bstay\b/i,
   /\bdate\b/i,
@@ -55,8 +61,25 @@ const EXCLUDED_NAME_PATTERNS = [
   /\bcnic\b/i,
   /\blifetime\b/i,
   /\baddress\b/i,
+  /\bpresent\b/i,
+  /\bpermanent\b/i,
+  /\bregistrar\b/i,
+  /\bgeneral\b/i,
+  /\bauthority\b/i,
+  /\bissuing\b/i,
+  /\bspecimen\b/i,
   /\bislamabad\b/i,
   /\brawalpindi\b/i,
+  /\blahore\b/i,
+  /\bkarachi\b/i,
+  /\bpeshawar\b/i,
+  /\bquetta\b/i,
+  /\btehsil\b/i,
+  /\bdistrict\b/i,
+  /\bsector\b/i,
+  /\bcolony\b/i,
+  /\bhouse\b/i,
+  /\bstreet\b/i,
 ];
 
 function maskCnic(value) {
@@ -76,8 +99,32 @@ function fixOcrDigits(raw) {
     .replace(/B/g, '8');
 }
 
+function cleanAsciiFieldLine(line) {
+  return String(line || '')
+    // Strip Urdu/Arabic script and noisy box/pipe borders that sit beside English labels
+    .replace(/[\u0600-\u06FF]+/g, ' ')
+    .replace(/^[\s|:;.,\-_•*]+|[\s|:;.,\-_•*]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function isAnyFieldLabel(line) {
+  const cleaned = cleanAsciiFieldLine(line);
+  if (!cleaned) return false;
+  return (
+    NAME_LABEL_REGEX.test(cleaned) ||
+    FATHER_HUSBAND_LABEL_REGEX.test(cleaned) ||
+    GENDER_LABEL_REGEX.test(cleaned) ||
+    CNIC_LABEL_REGEX.test(cleaned) ||
+    DOB_LABEL_REGEX.test(cleaned) ||
+    ISSUE_LABEL_REGEX.test(cleaned) ||
+    EXPIRY_LABEL_REGEX.test(cleaned) ||
+    ADDRESS_LABEL_REGEX.test(cleaned)
+  );
+}
+
 function isValidPersonName(candidate) {
-  const cleaned = (candidate || '').trim();
+  const cleaned = cleanAsciiFieldLine(candidate);
   if (cleaned.length < 3 || cleaned.length > 55) return false;
   if (/\d/.test(cleaned)) return false;
   if (!/^[A-Za-z][A-Za-z\s.'\-]{1,53}[A-Za-z]$/.test(cleaned)) return false;
@@ -140,12 +187,23 @@ function extractLabeledDate(lines, labelRegex) {
     const line = lines[i];
     if (!labelRegex.test(line)) continue;
 
-    // Look on the same line after the label first
+    // Look on the same line right after the label first
     const afterLabel = line.replace(labelRegex, ' ');
     const sameLine = extractFirstDateInString(afterLabel);
     if (sameLine) return sameLine.formatted;
 
-    // Look on the next 1-2 lines (CNIC cards often print label above date)
+    // If multiple date labels share the same row (e.g. "Date of Birth  Date of Issue  Date of Expiry"),
+    // do not blindly assign the first date of the next row to Issue/Expiry.
+    const labelCountOnLine = [
+      DOB_LABEL_REGEX.test(line),
+      ISSUE_LABEL_REGEX.test(line),
+      EXPIRY_LABEL_REGEX.test(line),
+    ].filter(Boolean).length;
+    if (labelCountOnLine > 1) {
+      continue;
+    }
+
+    // Look on the next 1-2 lines (vertical CNIC layout)
     for (let offset = 1; offset <= 2 && i + offset < lines.length; offset += 1) {
       const nextLine = lines[i + offset];
       if (
@@ -155,27 +213,345 @@ function extractLabeledDate(lines, labelRegex) {
       ) {
         break;
       }
-      const nextDate = extractFirstDateInString(nextLine);
-      if (nextDate) return nextDate.formatted;
+      const nextDates = extractAllDates(nextLine);
+      if (nextDates.length === 1) return nextDates[0].formatted;
+      if (nextDates.length > 1) break;
     }
   }
   return null;
 }
 
+function isPlausiblePakistaniCnic(formatted) {
+  if (!STRICT_CNIC_REGEX.test(formatted)) return false;
+  // Province/region prefixes in Pakistan are 1..9 (never 0)
+  if (formatted.startsWith('0')) return false;
+  return true;
+}
+
+function extractCnicNumber(text, lines) {
+  // Prefer candidates found on or immediately after the Identity Number / CNIC label
+  const labeledLines = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (CNIC_LABEL_REGEX.test(lines[i])) {
+      labeledLines.push(lines[i]);
+      if (i + 1 < lines.length) labeledLines.push(lines[i + 1]);
+    }
+  }
+
+  const searchBlocks = [
+    ...(labeledLines.length > 0 ? [labeledLines.join('\n')] : []),
+    text,
+  ];
+
+  for (const block of searchBlocks) {
+    FORMATTED_CNIC_REGEX.lastIndex = 0;
+    let m = FORMATTED_CNIC_REGEX.exec(block);
+    while (m) {
+      const candidate = `${m[1]}-${m[2]}-${m[3]}`;
+      if (isPlausiblePakistaniCnic(candidate)) {
+        return { cnicNumber: candidate, cnicConf: 0.96 };
+      }
+      m = FORMATTED_CNIC_REGEX.exec(block);
+    }
+
+    SPACED_CNIC_REGEX.lastIndex = 0;
+    m = SPACED_CNIC_REGEX.exec(block);
+    while (m) {
+      const candidate = `${m[1]}-${m[2]}-${m[3]}`;
+      if (isPlausiblePakistaniCnic(candidate)) {
+        return { cnicNumber: candidate, cnicConf: 0.86 };
+      }
+      m = SPACED_CNIC_REGEX.exec(block);
+    }
+
+    COMPACT_CNIC_REGEX.lastIndex = 0;
+    m = COMPACT_CNIC_REGEX.exec(block);
+    while (m) {
+      const candidate = `${m[1]}-${m[2]}-${m[3]}`;
+      if (isPlausiblePakistaniCnic(candidate)) {
+        return { cnicNumber: candidate, cnicConf: 0.78 };
+      }
+      m = COMPACT_CNIC_REGEX.exec(block);
+    }
+
+    NOISY_CNIC_REGEX.lastIndex = 0;
+    m = NOISY_CNIC_REGEX.exec(block);
+    while (m) {
+      const rawJoined = `${m[1]}${m[2]}${m[3]}`;
+      const realDigitCount = (rawJoined.match(/\d/g) || []).length;
+      if (realDigitCount >= 9) {
+        const candidate = `${fixOcrDigits(m[1])}-${fixOcrDigits(m[2])}-${fixOcrDigits(m[3])}`;
+        if (isPlausiblePakistaniCnic(candidate)) {
+          return { cnicNumber: candidate, cnicConf: 0.7 };
+        }
+      }
+      m = NOISY_CNIC_REGEX.exec(block);
+    }
+  }
+
+  return { cnicNumber: null, cnicConf: 0 };
+}
+
+function extractGender(lines) {
+  for (let i = 0; i < lines.length; i += 1) {
+    const cleaned = cleanAsciiFieldLine(lines[i]);
+    if (!GENDER_LABEL_REGEX.test(cleaned)) continue;
+    const windowText = [cleaned, cleanAsciiFieldLine(lines[i + 1] || '')].join(' ');
+    if (/\bfemale\b|\bF\b/.test(windowText)) return 'Female';
+    if (/\bmale\b|\bM\b/.test(windowText)) return 'Male';
+  }
+  return null;
+}
+
 /**
- * Pure parser for Pakistani CNIC OCR text (front + optional back).
- * Extracts available fields and returns `null` for any field not clearly found.
+ * Parses Pakistani CNIC FRONT-side OCR text.
+ * Extracts only front-side fields: fullName, fatherOrHusbandName, gender,
+ * cnicNumber, dateOfBirth, issueDate, expiryDate.
  */
-function parseCnicText(rawText) {
+function parseCnicFrontText(rawText) {
   const normalizedText = String(rawText || '').replace(/\r\n/g, '\n').trim();
   if (!normalizedText) {
     return {
       fullName: null,
       fatherOrHusbandName: null,
+      gender: null,
       cnicNumber: null,
       dateOfBirth: null,
       issueDate: null,
       expiryDate: null,
+      address: null,
+      rawText: '',
+      confidence: 0,
+      cnicConf: 0,
+      nameConf: 0,
+    };
+  }
+
+  const lines = normalizedText
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  // 1. CNIC Number (strict 5-7-1)
+  const { cnicNumber, cnicConf } = extractCnicNumber(normalizedText, lines);
+
+  // 2. Father / Husband Name (matched first so we never confuse it with Full Name)
+  let fatherOrHusbandName = null;
+  let fatherLabelIndex = -1;
+  let fatherValueIndex = -1;
+  for (let i = 0; i < lines.length; i += 1) {
+    const cleaned = cleanAsciiFieldLine(lines[i]);
+    const match = cleaned.match(FATHER_HUSBAND_LABEL_REGEX);
+    if (!match) continue;
+    fatherLabelIndex = i;
+    const inlineVal = cleanAsciiFieldLine(cleaned.replace(FATHER_HUSBAND_LABEL_REGEX, ' '));
+    if (isValidPersonName(inlineVal)) {
+      fatherOrHusbandName = toTitleCase(inlineVal);
+      fatherValueIndex = i;
+      break;
+    }
+    for (let offset = 1; offset <= 2 && i + offset < lines.length; offset += 1) {
+      const nextRaw = cleanAsciiFieldLine(lines[i + offset]);
+      if (!nextRaw) continue;
+      if (isAnyFieldLabel(nextRaw)) break;
+      if (isValidPersonName(nextRaw)) {
+        fatherOrHusbandName = toTitleCase(nextRaw);
+        fatherValueIndex = i + offset;
+        break;
+      }
+    }
+    if (fatherOrHusbandName) break;
+  }
+
+  // 3. Full Name (strictly exclude father/husband lines)
+  let fullName = null;
+  let nameConf = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (i === fatherLabelIndex || i === fatherValueIndex) continue;
+    const cleaned = cleanAsciiFieldLine(lines[i]);
+    if (/\b(father|husband|s\/o|d\/o|w\/o)\b/i.test(cleaned)) continue;
+    if (!NAME_LABEL_REGEX.test(cleaned)) continue;
+
+    const inlineVal = cleanAsciiFieldLine(cleaned.replace(NAME_LABEL_REGEX, ' '));
+    if (isValidPersonName(inlineVal)) {
+      fullName = toTitleCase(inlineVal);
+      nameConf = 0.92;
+      break;
+    }
+    for (let offset = 1; offset <= 2 && i + offset < lines.length; offset += 1) {
+      const idx = i + offset;
+      if (idx === fatherLabelIndex || idx === fatherValueIndex) break;
+      const nextRaw = cleanAsciiFieldLine(lines[idx]);
+      if (!nextRaw) continue;
+      if (isAnyFieldLabel(nextRaw)) break;
+      if (isValidPersonName(nextRaw)) {
+        fullName = toTitleCase(nextRaw);
+        nameConf = 0.88;
+        break;
+      }
+    }
+    if (fullName) break;
+  }
+
+  // Safe fallback for Full Name ONLY before father/gender/identity section
+  if (!fullName) {
+    const stopIdx = fatherLabelIndex !== -1 ? fatherLabelIndex : lines.length;
+    for (let i = 0; i < stopIdx; i += 1) {
+      const cleaned = cleanAsciiFieldLine(lines[i]);
+      if (
+        isValidPersonName(cleaned) &&
+        cleaned.split(/\s+/).length >= 2 &&
+        toTitleCase(cleaned) !== fatherOrHusbandName
+      ) {
+        fullName = toTitleCase(cleaned);
+        nameConf = 0.62;
+        break;
+      }
+    }
+  }
+
+  // 4. Gender
+  const gender = extractGender(lines);
+
+  // 5. Dates (DOB, Issue Date, Expiry Date)
+  let dateOfBirth = extractLabeledDate(lines, DOB_LABEL_REGEX);
+  let issueDate = extractLabeledDate(lines, ISSUE_LABEL_REGEX);
+  let expiryDate = extractLabeledDate(lines, EXPIRY_LABEL_REGEX);
+
+  if (!expiryDate && /\blifetime\b/i.test(normalizedText)) {
+    expiryDate = 'Lifetime';
+  }
+
+  const allDates = extractAllDates(normalizedText);
+  if ((!dateOfBirth || !issueDate || !expiryDate) && allDates.length >= 3) {
+    const sorted = [...allDates].sort((a, b) => a.sortKey - b.sortKey);
+    const oldest = sorted[0];
+    const middle = sorted[1];
+    const latest = sorted[sorted.length - 1];
+    if (oldest.year <= 2012 && oldest.year < middle.year && middle.year <= latest.year) {
+      if (!dateOfBirth) dateOfBirth = oldest.formatted;
+      if (!issueDate) issueDate = middle.formatted;
+      if (!expiryDate) expiryDate = latest.formatted;
+    }
+  }
+
+  return {
+    fullName,
+    fatherOrHusbandName,
+    gender,
+    cnicNumber,
+    dateOfBirth,
+    issueDate,
+    expiryDate,
+    address: null,
+    rawText: normalizedText,
+    cnicConf,
+    nameConf,
+  };
+}
+
+/**
+ * Parses Pakistani CNIC BACK-side OCR text.
+ * Extracts address (and secondary CNIC/dates only if front side missed them).
+ * Never extracts or overwrites fullName or fatherOrHusbandName.
+ */
+function parseCnicBackText(rawText) {
+  const normalizedText = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!normalizedText) {
+    return { address: null, cnicNumber: null, rawText: '' };
+  }
+
+  const lines = normalizedText
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const addressParts = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const cleaned = cleanAsciiFieldLine(lines[i]);
+    if (!ADDRESS_LABEL_REGEX.test(cleaned)) continue;
+
+    const inline = cleanAsciiFieldLine(cleaned.replace(ADDRESS_LABEL_REGEX, ' '));
+    if (inline.length >= 5 && !/\b(registrar|nadra|pakistan)\b/i.test(inline)) {
+      addressParts.push(inline);
+    }
+    for (let offset = 1; offset <= 3 && i + offset < lines.length; offset += 1) {
+      const next = cleanAsciiFieldLine(lines[i + offset]);
+      if (!next) continue;
+      if (
+        ADDRESS_LABEL_REGEX.test(next) ||
+        /\b(registrar|general|signature|nadra|identity)\b/i.test(next) ||
+        FORMATTED_CNIC_REGEX.test(next)
+      ) {
+        break;
+      }
+      if (next.length >= 4 && /[A-Za-z]/.test(next)) {
+        addressParts.push(next);
+      }
+    }
+    if (addressParts.length > 0) break;
+  }
+
+  // Fallback: collect meaningful address-like lines (House/Street/Sector/Mohallah/City)
+  if (addressParts.length === 0) {
+    for (const rawLine of lines) {
+      const cleaned = cleanAsciiFieldLine(rawLine);
+      if (
+        cleaned.length >= 8 &&
+        /[A-Za-z]/.test(cleaned) &&
+        /\b(house|h\.?no|st\.?|street|sector|phase|block|colony|mohallah|chak|town|tehsil|dist|islamabad|rawalpindi|lahore|karachi|peshawar|quetta|multan|faisalabad)\b/i.test(
+          cleaned
+        ) &&
+        !/\b(registrar|general|nadra|islamic|republic)\b/i.test(cleaned)
+      ) {
+        addressParts.push(cleaned);
+      }
+    }
+  }
+
+  const address =
+    addressParts.length > 0
+      ? [...new Set(addressParts)].join(', ').slice(0, 220)
+      : null;
+
+  const { cnicNumber } = extractCnicNumber(normalizedText, lines);
+  return {
+    address,
+    cnicNumber,
+    rawText: normalizedText,
+  };
+}
+
+function buildFinalOcrResponse({
+  frontParsed,
+  backParsed = null,
+  frontConfidence = null,
+  backConfidence = null,
+}) {
+  const fullName = frontParsed.fullName || null;
+  const fatherOrHusbandName = frontParsed.fatherOrHusbandName || null;
+  const gender = frontParsed.gender || null;
+  const cnicNumber = frontParsed.cnicNumber || backParsed?.cnicNumber || null;
+  const dateOfBirth = frontParsed.dateOfBirth || null;
+  const issueDate = frontParsed.issueDate || null;
+  const expiryDate = frontParsed.expiryDate || null;
+  const address = backParsed?.address || null;
+
+  const combinedRawText = [frontParsed.rawText, backParsed?.rawText]
+    .filter(Boolean)
+    .join('\n')
+    .trim();
+
+  if (!combinedRawText) {
+    return {
+      fullName: null,
+      fatherOrHusbandName: null,
+      gender: null,
+      cnicNumber: null,
+      dateOfBirth: null,
+      issueDate: null,
+      expiryDate: null,
+      address: null,
       rawText: '',
       confidence: 0,
       missingFields: [
@@ -195,124 +571,6 @@ function parseCnicText(rawText) {
     };
   }
 
-  const lines = normalizedText
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  // 1. CNIC Number (strict 5-7-1)
-  let cnicNumber = null;
-  let cnicConf = 0;
-  const formattedMatch = normalizedText.match(FORMATTED_CNIC_REGEX);
-  if (formattedMatch) {
-    cnicNumber = `${formattedMatch[1]}-${formattedMatch[2]}-${formattedMatch[3]}`;
-    cnicConf = 0.96;
-  } else {
-    const spacedMatch = normalizedText.match(SPACED_CNIC_REGEX);
-    if (spacedMatch) {
-      cnicNumber = `${spacedMatch[1]}-${spacedMatch[2]}-${spacedMatch[3]}`;
-      cnicConf = 0.86;
-    } else {
-      const compactMatch = normalizedText.match(COMPACT_CNIC_REGEX);
-      if (compactMatch) {
-        cnicNumber = `${compactMatch[1]}-${compactMatch[2]}-${compactMatch[3]}`;
-        cnicConf = 0.78;
-      } else {
-        const noisyMatch = normalizedText.match(NOISY_CNIC_REGEX);
-        if (noisyMatch) {
-          const candidate = `${fixOcrDigits(noisyMatch[1])}-${fixOcrDigits(noisyMatch[2])}-${fixOcrDigits(noisyMatch[3])}`;
-          if (STRICT_CNIC_REGEX.test(candidate)) {
-            cnicNumber = candidate;
-            cnicConf = 0.7;
-          }
-        }
-      }
-    }
-  }
-
-  // 2. Father / Husband Name
-  let fatherOrHusbandName = null;
-  let fatherLineIndex = -1;
-  for (let i = 0; i < lines.length; i += 1) {
-    const match = lines[i].match(FATHER_HUSBAND_LABEL_REGEX);
-    if (!match) continue;
-    const inlineVal = (match[1] || match[2] || '').trim();
-    if (isValidPersonName(inlineVal)) {
-      fatherOrHusbandName = toTitleCase(inlineVal);
-      fatherLineIndex = i;
-      break;
-    }
-    if (i + 1 < lines.length && isValidPersonName(lines[i + 1])) {
-      fatherOrHusbandName = toTitleCase(lines[i + 1]);
-      fatherLineIndex = i + 1;
-      break;
-    }
-  }
-
-  // 3. Full Name (skip father/husband lines)
-  let fullName = null;
-  let nameConf = 0;
-  for (let i = 0; i < lines.length; i += 1) {
-    if (i === fatherLineIndex) continue;
-    if (/\b(father|husband)\b/i.test(lines[i])) continue;
-    const match = lines[i].match(NAME_LABEL_REGEX);
-    if (!match) continue;
-    const inlineVal = (match[1] || '').trim();
-    if (isValidPersonName(inlineVal)) {
-      fullName = toTitleCase(inlineVal);
-      nameConf = 0.92;
-      break;
-    }
-    if (
-      i + 1 < lines.length &&
-      i + 1 !== fatherLineIndex &&
-      isValidPersonName(lines[i + 1])
-    ) {
-      fullName = toTitleCase(lines[i + 1]);
-      nameConf = 0.88;
-      break;
-    }
-  }
-
-  // Fallback for Full Name only if unlabeled clean 2-4 word line exists (and isn't father name)
-  if (!fullName) {
-    for (let i = 0; i < lines.length; i += 1) {
-      if (i === fatherLineIndex) continue;
-      if (
-        isValidPersonName(lines[i]) &&
-        lines[i].split(/\s+/).length >= 2 &&
-        toTitleCase(lines[i]) !== fatherOrHusbandName
-      ) {
-        fullName = toTitleCase(lines[i]);
-        nameConf = 0.65;
-        break;
-      }
-    }
-  }
-
-  // 4. Dates (DOB, Issue Date, Expiry Date)
-  let dateOfBirth = extractLabeledDate(lines, DOB_LABEL_REGEX);
-  let issueDate = extractLabeledDate(lines, ISSUE_LABEL_REGEX);
-  let expiryDate = extractLabeledDate(lines, EXPIRY_LABEL_REGEX);
-
-  if (!expiryDate && /\blifetime\b/i.test(normalizedText)) {
-    expiryDate = 'Lifetime';
-  }
-
-  // If 3 distinct valid dates appear on the card without clear labels, assign chronologically
-  const allDates = extractAllDates(normalizedText);
-  if ((!dateOfBirth || !issueDate || !expiryDate) && allDates.length >= 3) {
-    const sorted = [...allDates].sort((a, b) => a.sortKey - b.sortKey);
-    const oldest = sorted[0];
-    const middle = sorted[1];
-    const latest = sorted[sorted.length - 1];
-    if (oldest.year < middle.year && middle.year <= latest.year) {
-      if (!dateOfBirth) dateOfBirth = oldest.formatted;
-      if (!issueDate) issueDate = middle.formatted;
-      if (!expiryDate) expiryDate = latest.formatted;
-    }
-  }
-
   const missingFields = [];
   if (!fullName) missingFields.push('fullName');
   if (!fatherOrHusbandName) missingFields.push('fatherOrHusbandName');
@@ -322,6 +580,9 @@ function parseCnicText(rawText) {
   if (!expiryDate) missingFields.push('expiryDate');
 
   const extractedCount = 6 - missingFields.length;
+  const cnicConf = frontParsed.cnicConf || (cnicNumber ? 0.8 : 0);
+  const nameConf = frontParsed.nameConf || 0;
+
   let confidence = 0.2;
   if (cnicNumber && fullName) {
     confidence = Math.min(
@@ -335,33 +596,61 @@ function parseCnicText(rawText) {
   }
 
   const warnings = [];
-  if (!cnicNumber) {
-    warnings.push('Could not detect a 5-7-1 CNIC number. Please enter it manually or retake a clearer photo.');
-  }
-  if (!fullName) {
-    warnings.push('Could not read full name clearly. Please verify or enter manually.');
-  }
-  if (missingFields.length > 0 && (cnicNumber || fullName)) {
+  const lowOcrQuality =
+    typeof frontConfidence === 'number' &&
+    frontConfidence < 0.35 &&
+    !cnicNumber &&
+    !fullName;
+
+  if (lowOcrQuality) {
     warnings.push(
-      `Some fields could not be read automatically (${missingFields.join(', ')}). Review and fill in any missing fields before submitting.`
+      'Image appears blurry, dark, or unrelated to a CNIC. Please upload a clear, well-lit close-up photo of the CNIC front side.'
     );
+  } else {
+    if (!cnicNumber) {
+      warnings.push(
+        'Could not detect a 5-7-1 CNIC number. Please enter it manually or retake a clearer photo.'
+      );
+    }
+    if (!fullName) {
+      warnings.push(
+        'Could not read full name clearly. Please verify or enter manually.'
+      );
+    }
+    if (missingFields.length > 0 && (cnicNumber || fullName)) {
+      warnings.push(
+        `Some fields could not be read automatically (${missingFields.join(', ')}). Review and fill in any missing fields before submitting.`
+      );
+    }
   }
 
   return {
     fullName,
     fatherOrHusbandName,
+    gender,
     cnicNumber,
     dateOfBirth,
     issueDate,
     expiryDate,
-    rawText: normalizedText,
+    address,
+    rawText: combinedRawText,
     confidence,
     missingFields,
     warnings,
     nadraVerified: false,
+    ocrRawConfidence: frontConfidence ?? backConfidence ?? null,
     disclaimer:
       'OCR extracts printed text only and does NOT verify identity with NADRA. Admin manual review is required.',
   };
+}
+
+/**
+ * Pure parser for Pakistani CNIC OCR text (backward-compatible single-text helper).
+ */
+function parseCnicText(rawText) {
+  const frontParsed = parseCnicFrontText(rawText);
+  const backParsed = parseCnicBackText(rawText);
+  return buildFinalOcrResponse({ frontParsed, backParsed });
 }
 
 // Reusable lazy Tesseract.js worker + serialized queue (prevents memory spikes)
@@ -387,7 +676,7 @@ async function getTesseractWorker() {
 function runSingleOcr(filePath) {
   const job = async () => {
     const worker = await getTesseractWorker();
-    const result = await worker.recognize(filePath);
+    const result = await worker.recognize(filePath, { rotateAuto: true });
     return {
       text: (result?.data?.text || '').trim(),
       ocrConfidence:
@@ -402,7 +691,8 @@ function runSingleOcr(filePath) {
 }
 
 /**
- * Runs Node.js Tesseract.js OCR on uploaded CNIC front (and optional back) image.
+ * Runs Node.js Tesseract.js OCR on uploaded CNIC front (and optional back) image
+ * separately, then merges front + back fields cleanly without overwriting.
  */
 async function scanCnicImages({ frontFilePath, backFilePath = null }) {
   if (!frontFilePath || !fs.existsSync(frontFilePath)) {
@@ -415,24 +705,39 @@ async function scanCnicImages({ frontFilePath, backFilePath = null }) {
     backResult = await runSingleOcr(backFilePath);
   }
 
-  const combinedText = [frontResult.text, backResult.text]
-    .filter(Boolean)
-    .join('\n')
-    .trim();
+  const frontParsed = parseCnicFrontText(frontResult.text);
+  const backParsed = backResult.text ? parseCnicBackText(backResult.text) : null;
 
-  const parsed = parseCnicText(combinedText);
+  const merged = buildFinalOcrResponse({
+    frontParsed,
+    backParsed,
+    frontConfidence: frontResult.ocrConfidence,
+    backConfidence: backResult.ocrConfidence,
+  });
 
   return {
-    ...parsed,
+    ...merged,
     frontText: frontResult.text || null,
     backText: backResult.text || null,
     ocrEngine: 'tesseract.js',
-    ocrRawConfidence: frontResult.ocrConfidence,
   };
+}
+
+async function terminateTesseractWorker() {
+  if (workerPromise) {
+    try {
+      const w = await workerPromise;
+      await w.terminate();
+    } catch (_) {}
+    workerPromise = null;
+  }
 }
 
 module.exports = {
   parseCnicText,
+  parseCnicFrontText,
+  parseCnicBackText,
   scanCnicImages,
+  terminateTesseractWorker,
   maskCnic,
 };
