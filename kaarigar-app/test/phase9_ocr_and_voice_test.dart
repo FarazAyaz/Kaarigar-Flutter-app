@@ -6,14 +6,20 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kaarigar_app/app.dart';
+import 'package:kaarigar_app/core/localization/locale_provider.dart';
 import 'package:kaarigar_app/core/router/app_routes.dart';
 import 'package:kaarigar_app/core/network/api_client.dart';
+import 'package:kaarigar_app/core/theme/app_theme.dart';
 import 'package:kaarigar_app/core/theme/theme_provider.dart';
 import 'package:kaarigar_app/features/auth/data/auth_repository.dart';
 import 'package:kaarigar_app/features/auth/providers/auth_provider.dart';
 import 'package:kaarigar_app/features/voice_agent/models/voice_intent_model.dart';
 import 'package:kaarigar_app/features/voice_agent/services/voice_service.dart';
+import 'package:kaarigar_app/features/worker/data/worker_repository.dart';
+import 'package:kaarigar_app/features/worker/providers/worker_provider.dart';
+import 'package:kaarigar_app/features/worker/screens/verification_form_screen.dart';
 import 'package:kaarigar_app/services/id_scanner_service.dart';
+import 'package:provider/provider.dart';
 import 'widget_test.dart';
 
 class _FakeVoiceService implements VoiceService {
@@ -179,6 +185,120 @@ Date of Birth
       expect(fromApi.cnicNumber, '61101-1234567-1');
       expect(fromApi.dateOfBirth, '15/05/1992');
     });
+
+    testWidgets(
+      'VerificationFormScreen UI: Scan CNIC uploads front image and populates Imran Ahmed & Abdul Rauf in visible fields',
+      (tester) async {
+        tester.view.physicalSize = const Size(430, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        bool scanCalled = false;
+        String? capturedAuth;
+
+        final mockClient = MockClient((req) async {
+          if (req.url.path == '/verification/scan-cnic' &&
+              req.method == 'POST') {
+            scanCalled = true;
+            capturedAuth = req.headers['Authorization'];
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': {
+                  'fullName': 'Imran Ahmed',
+                  'fatherOrHusbandName': 'Abdul Rauf',
+                  'cnicNumber': '61101-1234567-1',
+                  'dateOfBirth': '15/05/1992',
+                  'confidence': 0.88,
+                  'ocrEngine': 'tesseract.js',
+                  'rawText':
+                      'PAKISTAN National Identity Card\nName\nImran Ahmed\nFather Name\nAbdul Rauf\n61101-1234567-1\n15.05.1992',
+                  'missingFields': ['issueDate', 'expiryDate'],
+                  'warnings': [],
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response('{}', 404);
+        });
+
+        final storage = InMemorySecureStorage();
+        await storage.saveToken('worker-jwt');
+        final api = ApiClient(storage: storage, httpClient: mockClient);
+        final authProvider = AuthProvider(
+          repository: AuthRepository(api),
+          storage: storage,
+        );
+        final workerProvider = WorkerProvider(
+          repository: WorkerRepository(api),
+          authProvider: authProvider,
+        );
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<LocaleProvider>.value(
+                value: LocaleProvider(),
+              ),
+              ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+              ChangeNotifierProvider<WorkerProvider>.value(
+                value: workerProvider,
+              ),
+              Provider<IdScannerService>.value(
+                value: const PlaceholderIdScannerService(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: VerificationFormScreen(
+                initialFrontImage: (
+                  bytes: Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]),
+                  fileName: 'imran_cnic.png',
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('cnic_scan_btn')),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.byKey(const ValueKey('cnic_scan_btn')));
+        await tester.pumpAndSettle();
+
+        expect(scanCalled, isTrue);
+        expect(capturedAuth, 'Bearer worker-jwt');
+
+        final nameField = tester.widget<TextFormField>(
+          find.descendant(
+            of: find.byKey(const ValueKey('cnic_field_name')),
+            matching: find.byType(TextFormField),
+          ),
+        );
+        final fatherField = tester.widget<TextFormField>(
+          find.descendant(
+            of: find.byKey(const ValueKey('cnic_field_father')),
+            matching: find.byType(TextFormField),
+          ),
+        );
+        final numberField = tester.widget<TextFormField>(
+          find.descendant(
+            of: find.byKey(const ValueKey('cnic_field_number')),
+            matching: find.byType(TextFormField),
+          ),
+        );
+
+        expect(nameField.controller?.text, 'Imran Ahmed');
+        expect(fatherField.controller?.text, 'Abdul Rauf');
+        expect(numberField.controller?.text, '61101-1234567-1');
+        expect(find.text('15/05/1992'), findsWidgets);
+      },
+    );
   });
 
   group('Phase 9a — Admin OCR Extracted Text Display', () {

@@ -167,6 +167,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
           _frontBytes = bytes;
           _frontFileName = picked.name;
           _frontFilePath = kIsWeb ? null : picked.path;
+          _manuallyEditedFields.clear();
         } else {
           _backBytes = bytes;
           _backFileName = picked.name;
