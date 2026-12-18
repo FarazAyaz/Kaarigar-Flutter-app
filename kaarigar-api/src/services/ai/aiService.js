@@ -460,12 +460,13 @@ async function translateText({ text, from = 'auto', to = 'ur', userId = null }) 
 const workerVoiceSchema = z.object({
   fullName: z.string().trim().min(2).max(80).nullable().optional(),
   name: z.string().trim().min(2).max(80).nullable().optional(),
+  phone: z.string().trim().max(25).nullable().optional(),
   category: z.enum(VALID_CATEGORIES).nullable().optional(),
   experienceYears: z.coerce.number().int().min(0).max(50).nullable().optional(),
   city: z.string().trim().min(2).max(60).nullable().optional(),
   area: z.string().trim().min(2).max(80).nullable().optional(),
   workingHours: z.string().trim().max(120).nullable().optional(),
-  rate: z.coerce.number().int().min(200).max(100000).optional(),
+  rate: z.coerce.number().int().min(200).max(100000).nullable().optional(),
   skills: z.array(z.string().trim().min(2).max(50)).max(12).optional().default([]),
   bioEn: z.string().trim().max(500).optional().default(''),
   bioUr: z.string().trim().max(500).optional().default(''),
@@ -518,10 +519,10 @@ async function extractWorkerProfileFromVoice({
   }
 
   const promptText = [
-    'Extract a structured Kaarigar worker profile in Pakistan (Islamabad / Rawalpindi) from spoken Urdu, Roman Urdu, English, or mixed Urdu-English.',
+    'Extract a structured Kaarigar worker profile in Pakistan (any Pakistani city such as Peshawar, Islamabad, Rawalpindi, Lahore, Karachi, Multan, Faisalabad, Quetta, etc.) from spoken Urdu, Roman Urdu, English, or mixed Urdu-English.',
     'Do NOT invent missing details — set any field the worker did not mention to null (or [] for skills).',
     'Return ONLY strict JSON with these keys:',
-    '{ "fullName": string|null, "category": "electrician"|"plumber"|"ac"|"carpenter"|"mechanic"|"painter"|null, "skills": string[], "experienceYears": int|null, "city": string|null, "area": string|null, "workingHours": string|null, "rate": int, "bioEn": string, "bioUr": string }',
+    '{ "fullName": string|null, "phone": string|null, "category": "electrician"|"plumber"|"ac"|"carpenter"|"mechanic"|"painter"|null, "skills": string[], "experienceYears": int|null, "city": string|null, "area": string|null, "workingHours": string|null, "rate": int|null, "bioEn": string, "bioUr": string }',
   ].join('\n');
 
   const canUseGemini = gemini.isConfigured() && checkAndIncrementQuota(userId);
@@ -544,31 +545,45 @@ async function extractWorkerProfileFromVoice({
       const parsed = workerVoiceSchema.safeParse(raw);
       if (parsed.success) {
         const d = parsed.data;
-        const fullName = d.fullName || d.name || null;
-        const skills = Array.isArray(d.skills) ? d.skills.filter(Boolean) : [];
         const fallbackDraft = fallback.extractWorkerProfile({
           transcript: effectiveTranscript,
           answers,
         });
+        const fullName = d.fullName || d.name || fallbackDraft.fullName || null;
+        const phone = d.phone || fallbackDraft.phone || null;
+        const city = d.city || fallbackDraft.city || null;
+        const area = d.area || fallbackDraft.area || null;
+        const category = d.category || fallbackDraft.category || null;
+        const experienceYears =
+          d.experienceYears ?? fallbackDraft.experienceYears ?? null;
+        const workingHours = d.workingHours || fallbackDraft.workingHours || null;
+        const skills =
+          Array.isArray(d.skills) && d.skills.length > 0
+            ? d.skills.filter(Boolean)
+            : fallbackDraft.skills;
+        const rateExtracted = Boolean(d.rate || fallbackDraft.rateExtracted);
         const followUps = fallback.buildMissingFieldsAndFollowUps({
           fullName,
-          category: d.category || null,
+          category,
           skills,
           skillsExtracted: skills.length > 0,
-          experienceYears: d.experienceYears ?? null,
-          area: d.area || null,
-          workingHours: d.workingHours || null,
+          experienceYears,
+          city,
+          area,
+          workingHours,
         });
 
         return {
           fullName,
           name: fullName,
-          category: d.category || null,
-          experienceYears: d.experienceYears ?? null,
-          city: d.city || (d.area ? fallbackDraft.city : null),
-          area: d.area || null,
-          workingHours: d.workingHours || null,
+          phone,
+          category,
+          experienceYears,
+          city,
+          area,
+          workingHours,
           rate: d.rate || fallbackDraft.rate || 1000,
+          rateExtracted,
           skills,
           suggestedSkills: fallbackDraft.suggestedSkills,
           bioEn: d.bioEn || fallbackDraft.bioEn,

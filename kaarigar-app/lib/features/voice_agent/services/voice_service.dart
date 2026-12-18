@@ -213,8 +213,9 @@ class DeviceVoiceService implements VoiceService {
     await _speech.listen(
       listenOptions: SpeechListenOptions(
         localeId: localeId,
-        listenFor: const Duration(seconds: 30),
-        pauseFor: const Duration(seconds: 4),
+        // Longer listening & pause windows prevent cutting off natural multi-sentence speech.
+        listenFor: const Duration(seconds: 60),
+        pauseFor: const Duration(seconds: 6),
         partialResults: true,
         cancelOnError: true,
         listenMode: ListenMode.dictation,

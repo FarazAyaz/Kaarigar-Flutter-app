@@ -24,6 +24,8 @@ class WorkerProfileModel {
     this.aiReviewSummary,
     this.reviewCount = 0,
     this.ratingAverage = 0.0,
+    this.userName,
+    this.userPhone,
   });
 
   final String id;
@@ -47,6 +49,8 @@ class WorkerProfileModel {
   final String? aiReviewSummary;
   final int reviewCount;
   final double ratingAverage;
+  final String? userName;
+  final String? userPhone;
 
   WorkerProfileModel copyWith({
     bool? isAvailable,
@@ -54,6 +58,8 @@ class WorkerProfileModel {
     List<String>? workPhotoUrls,
     String? city,
     String? workingHours,
+    String? userName,
+    String? userPhone,
   }) {
     return WorkerProfileModel(
       id: id,
@@ -77,12 +83,17 @@ class WorkerProfileModel {
       aiReviewSummary: aiReviewSummary,
       reviewCount: reviewCount,
       ratingAverage: ratingAverage,
+      userName: userName ?? this.userName,
+      userPhone: userPhone ?? this.userPhone,
     );
   }
 
   factory WorkerProfileModel.fromJson(Map<String, dynamic> json) {
     final rawSkills = json['skills'];
     final rawWorkPhotos = json['workPhotoUrls'];
+    final rawUser = json['user'] is Map<String, dynamic>
+        ? json['user'] as Map<String, dynamic>
+        : null;
     return WorkerProfileModel(
       id: json['id']?.toString() ?? '',
       userId: json['userId']?.toString() ?? '',
@@ -112,6 +123,8 @@ class WorkerProfileModel {
       aiReviewSummary: json['aiReviewSummary'] as String?,
       reviewCount: (json['reviewCount'] as num?)?.toInt() ?? 0,
       ratingAverage: (json['ratingAverage'] as num?)?.toDouble() ?? 0.0,
+      userName: rawUser?['name']?.toString(),
+      userPhone: rawUser?['phone']?.toString(),
     );
   }
 
@@ -166,12 +179,14 @@ class VoiceProfileFollowUp {
 class ExtractedVoiceProfile {
   const ExtractedVoiceProfile({
     this.fullName,
+    this.phone,
     this.category,
     this.experienceYears,
     this.city,
     this.area,
     this.workingHours,
     required this.rate,
+    this.rateExtracted = false,
     required this.skills,
     this.suggestedSkills = const [],
     required this.bioEn,
@@ -190,12 +205,14 @@ class ExtractedVoiceProfile {
   });
 
   final String? fullName;
+  final String? phone;
   final ServiceCategory? category;
   final int? experienceYears;
   final String? city;
   final String? area;
   final String? workingHours;
   final int rate;
+  final bool rateExtracted;
   final List<String> skills;
   final List<String> suggestedSkills;
   final String bioEn;
@@ -233,12 +250,14 @@ class ExtractedVoiceProfile {
 
     return ExtractedVoiceProfile(
       fullName: cleanStr(json['fullName']) ?? cleanStr(json['name']),
+      phone: cleanStr(json['phone']),
       category: ServiceCategory.fromApi(json['category']?.toString()),
       experienceYears: (json['experienceYears'] as num?)?.toInt(),
       city: cleanStr(json['city']),
       area: cleanStr(json['area']),
       workingHours: cleanStr(json['workingHours']),
       rate: (json['rate'] as num?)?.toInt() ?? 1000,
+      rateExtracted: json['rateExtracted'] == true,
       skills: rawSkills is List
           ? rawSkills
               .map((e) => e.toString().trim())

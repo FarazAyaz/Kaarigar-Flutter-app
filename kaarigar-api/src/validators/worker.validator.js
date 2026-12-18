@@ -9,12 +9,29 @@ const VALID_CATEGORIES = [
   'painter',
 ];
 
+const PAKISTAN_PHONE_REGEX = /^(\+92|0)?3\d{9}$/;
+
 const upsertWorkerProfileSchema = z.object({
   fullName: z
     .string()
     .trim()
     .min(2, 'Full name must be at least 2 characters')
     .max(80, 'Full name must be at most 80 characters')
+    .optional(),
+  phone: z
+    .string()
+    .trim()
+    .refine(
+      (val) => !val || PAKISTAN_PHONE_REGEX.test(val.replace(/[\s-]/g, '')),
+      'Phone must be a valid Pakistani mobile number (e.g. +923001234567 or 03001234567)'
+    )
+    .transform((val) => {
+      if (!val) return undefined;
+      const digits = val.replace(/[\s-]/g, '');
+      if (digits.startsWith('03')) return `+92${digits.slice(1)}`;
+      if (digits.startsWith('3')) return `+92${digits}`;
+      return digits;
+    })
     .optional(),
   category: z.enum(VALID_CATEGORIES, {
     error:

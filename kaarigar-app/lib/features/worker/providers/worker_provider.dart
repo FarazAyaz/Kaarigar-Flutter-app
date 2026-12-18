@@ -83,6 +83,7 @@ class WorkerProvider extends ChangeNotifier {
 
   Future<bool> saveProfile({
     String? fullName,
+    String? phone,
     required ServiceCategory category,
     required List<String> skills,
     required int rate,
@@ -99,6 +100,7 @@ class WorkerProvider extends ChangeNotifier {
     try {
       final updated = await _repository.upsertMyProfile(
         fullName: fullName,
+        phone: phone,
         category: category,
         skills: skills,
         rate: rate,
@@ -112,7 +114,8 @@ class WorkerProvider extends ChangeNotifier {
       _hasLoadedOnce = true;
       _authProvider?.syncWorkerProfile(
         updated.toSummary(),
-        updatedName: fullName,
+        updatedName: updated.userName ?? fullName,
+        updatedPhone: updated.userPhone ?? phone,
       );
 
       // Refresh verification status so hasProfile becomes true right after first setup.

@@ -198,3 +198,158 @@ test('Worker Voice Onboarding RBAC: Customer & Admin blocked (403) while their o
   const adminStats = await api('/admin/stats', { token: admin.token });
   assert.equal(adminStats.status, 200);
 });
+
+test('Worker Voice Onboarding: English, Roman Urdu, Urdu script, Peshawar multi-field & phone persistence reload', async () => {
+  const suffix = Date.now().toString().slice(-6);
+  const email = `imran.peshawar.${suffix}@test.kaarigar.pk`;
+  const initialPhone = `0311-5${suffix}`;
+  const updatedPhone = `0312-6${suffix}`;
+
+  const reg = await api('/auth/register', {
+    method: 'POST',
+    body: {
+      name: 'Initial Name',
+      email,
+      phone: initialPhone,
+      password: 'WorkerPass123',
+      role: 'worker',
+    },
+  });
+  assert.equal(reg.status, 201, JSON.stringify(reg.json));
+  const token = reg.json.data.token;
+
+  // Scenario A: Natural English multi-field speech (Peshawar plumber)
+  const enRes = await api('/ai/worker-profile-from-voice', {
+    method: 'POST',
+    token,
+    body: {
+      transcript:
+        'I am Imran Malik. I am a plumber from Peshawar. I have 5 years of experience. I can repair water pipes, taps and water motors. My starting rate is 1000 rupees.',
+      locale: 'en-US',
+    },
+  });
+  assert.equal(enRes.status, 200, JSON.stringify(enRes.json));
+  const en = enRes.json.data;
+  assert.equal(en.fullName, 'Imran Malik');
+  assert.equal(en.category, 'plumber');
+  assert.equal(en.city, 'Peshawar');
+  assert.equal(en.experienceYears, 5);
+  assert.equal(en.rate, 1000);
+  assert.equal(en.rateExtracted, true);
+  assert.ok(en.skills.includes('Pipe Leak Repair'));
+  assert.ok(en.skills.includes('Sanitary Fitting'));
+  assert.ok(en.skills.includes('Water Motor Repair'));
+  // Already extracted fields must NOT be in missingFields; area prompt references Peshawar
+  assert.ok(!en.missingFields.includes('fullName'));
+  assert.ok(!en.missingFields.includes('category'));
+  assert.ok(!en.missingFields.includes('experienceYears'));
+  assert.ok(!en.missingFields.includes('skills'));
+  assert.ok(en.followUpQuestionEn.includes('Peshawar'));
+
+  // Scenario B: Follow-up answers fill remaining area + hours + phone -> complete without re-asking
+  const followUpRes = await api('/ai/worker-profile-from-voice', {
+    method: 'POST',
+    token,
+    body: {
+      transcript:
+        'I am Imran Malik. I am a plumber from Peshawar. I have 5 years of experience. I can repair water pipes, taps and water motors. My starting rate is 1000 rupees.',
+      answers: [`Hayatabad, 9 AM to 6 PM, my phone is ${updatedPhone}`],
+      locale: 'en-US',
+    },
+  });
+  assert.equal(followUpRes.status, 200, JSON.stringify(followUpRes.json));
+  const merged = followUpRes.json.data;
+  assert.equal(merged.fullName, 'Imran Malik');
+  assert.equal(merged.city, 'Peshawar');
+  assert.equal(merged.area, 'Hayatabad');
+  assert.equal(merged.workingHours, '9:00 AM - 6:00 PM');
+  assert.equal(merged.phone, `+92${updatedPhone.replace(/-/g, '').slice(1)}`);
+  assert.equal(merged.isComplete, true);
+  assert.deepEqual(merged.missingFields, []);
+
+  // Scenario C: Roman Urdu natural speech
+  const romanRes = await api('/ai/worker-profile-from-voice', {
+    method: 'POST',
+    token,
+    body: {
+      transcript:
+        'mera naam Imran Malik hai, main Peshawar mein rehta hoon aur mujhe plumbing ka 5 saal ka experience hai.',
+      locale: 'ur-PK',
+    },
+  });
+  assert.equal(romanRes.status, 200, JSON.stringify(romanRes.json));
+  const roman = romanRes.json.data;
+  assert.equal(roman.fullName, 'Imran Malik');
+  assert.equal(roman.category, 'plumber');
+  assert.equal(roman.city, 'Peshawar');
+  assert.equal(roman.experienceYears, 5);
+  assert.equal(roman.isComplete, false);
+  assert.ok(!roman.missingFields.includes('fullName'));
+  assert.ok(!roman.missingFields.includes('category'));
+  assert.ok(!roman.missingFields.includes('experienceYears'));
+
+  // Scenario D: Urdu script natural speech (Lahore AC technician)
+  const urduRes = await api('/ai/worker-profile-from-voice', {
+    method: 'POST',
+    token,
+    body: {
+      transcript:
+        'میرا نام بلال احمد ہے، میں لاہور گلبرگ میں اے سی ٹیکنیشن ہوں، ۶ سال کا تجربہ ہے، اے سی سروس اور گیس ریفل کرتا ہوں، صبح 9 سے شام 6 بجے تک، ریٹ 1500 روپے',
+      locale: 'ur-PK',
+    },
+  });
+  assert.equal(urduRes.status, 200, JSON.stringify(urduRes.json));
+  const urdu = urduRes.json.data;
+  assert.equal(urdu.fullName, 'بلال احمد');
+  assert.equal(urdu.category, 'ac');
+  assert.equal(urdu.city, 'Lahore');
+  assert.equal(urdu.area, 'Gulberg');
+  assert.equal(urdu.experienceYears, 6);
+  assert.equal(urdu.workingHours, '9:00 AM - 6:00 PM');
+  assert.equal(urdu.rate, 1500);
+  assert.equal(urdu.isComplete, true);
+
+  // Scenario E: Save confirmed & manually edited profile + phone to PostgreSQL, then reload
+  const saveRes = await api('/workers/me/profile', {
+    method: 'PUT',
+    token,
+    body: {
+      fullName: 'Imran Malik',
+      phone: updatedPhone,
+      category: 'plumber',
+      skills: merged.skills,
+      rate: 1000,
+      city: 'Peshawar',
+      area: 'Hayatabad',
+      workingHours: '9:00 AM - 6:00 PM',
+      experienceYears: 5,
+      bio: 'Experienced plumber in Hayatabad, Peshawar repairing water pipes, taps and water motors.',
+    },
+  });
+  assert.equal(saveRes.status, 200, JSON.stringify(saveRes.json));
+  const expectedNormalizedPhone = `+92${updatedPhone.replace(/-/g, '').slice(1)}`;
+  assert.equal(saveRes.json.data.profile.user.name, 'Imran Malik');
+  assert.equal(saveRes.json.data.profile.user.phone, expectedNormalizedPhone);
+  assert.equal(saveRes.json.data.profile.city, 'Peshawar');
+  assert.equal(saveRes.json.data.profile.area, 'Hayatabad');
+
+  // Reload from PostgreSQL via GET /workers/me/profile AND GET /auth/me
+  const reloadProfile = await api('/workers/me/profile', { token });
+  assert.equal(reloadProfile.status, 200);
+  const p = reloadProfile.json.data.profile;
+  assert.equal(p.user.name, 'Imran Malik');
+  assert.equal(p.user.phone, expectedNormalizedPhone);
+  assert.equal(p.category, 'plumber');
+  assert.equal(p.city, 'Peshawar');
+  assert.equal(p.area, 'Hayatabad');
+  assert.equal(p.experienceYears, 5);
+  assert.equal(p.rate, 1000);
+  assert.equal(p.workingHours, '9:00 AM - 6:00 PM');
+  assert.ok(p.skills.includes('Pipe Leak Repair'));
+  assert.ok(p.skills.includes('Water Motor Repair'));
+
+  const reloadMe = await api('/auth/me', { token });
+  assert.equal(reloadMe.status, 200);
+  assert.equal(reloadMe.json.data.user.name, 'Imran Malik');
+  assert.equal(reloadMe.json.data.user.phone, expectedNormalizedPhone);
+});

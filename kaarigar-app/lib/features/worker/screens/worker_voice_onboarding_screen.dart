@@ -33,7 +33,16 @@ class WorkerVoiceOnboardingScreen extends StatefulWidget {
 
 class _WorkerVoiceOnboardingScreenState
     extends State<WorkerVoiceOnboardingScreen> {
-  static const List<String> _cities = ['Islamabad', 'Rawalpindi'];
+  static const List<String> _cities = [
+    'Islamabad',
+    'Rawalpindi',
+    'Peshawar',
+    'Lahore',
+    'Karachi',
+    'Multan',
+    'Faisalabad',
+    'Quetta',
+  ];
   static const List<String> _hourPresets = [
     '9:00 AM - 6:00 PM',
     '8:00 AM - 8:00 PM',
@@ -51,12 +60,21 @@ class _WorkerVoiceOnboardingScreenState
   String? _voiceError;
   String? _skillsError;
 
+  // Keeps text that existed before the current mic session so long pauses
+  // or multiple mic taps append words instead of wiping them out.
+  String _dictationBaseText = '';
+  String _livePartialTranscript = '';
+
+  // Tracks fields the worker edited manually so AI re-extraction never overwrites them.
+  final Set<String> _manuallyEditedFields = {};
+
   VoiceLocale _speechLocale = VoiceLocale.urdu;
   VoiceService? _voiceServiceRef;
 
   final _introCtrl = TextEditingController();
   final _followUpCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
   final _cityCtrl = TextEditingController(text: 'Islamabad');
   final _areaCtrl = TextEditingController(text: 'G-10');
   final _hoursCtrl = TextEditingController();
@@ -86,6 +104,9 @@ class _WorkerVoiceOnboardingScreenState
         if (authUser != null && authUser.name.trim().isNotEmpty) {
           _nameCtrl.text = authUser.name.trim();
         }
+        if (authUser != null && authUser.phone.trim().isNotEmpty) {
+          _phoneCtrl.text = authUser.phone.trim();
+        }
         if (existing != null) {
           _category = existing.category;
           _skills = List<String>.from(existing.skills);
@@ -112,6 +133,7 @@ class _WorkerVoiceOnboardingScreenState
     _introCtrl.dispose();
     _followUpCtrl.dispose();
     _nameCtrl.dispose();
+    _phoneCtrl.dispose();
     _cityCtrl.dispose();
     _areaCtrl.dispose();
     _hoursCtrl.dispose();
@@ -158,6 +180,7 @@ class _WorkerVoiceOnboardingScreenState
         setState(() {
           _isDictating = false;
           _isDictatingFollowUp = false;
+          _livePartialTranscript = '';
         });
       }
       return;
@@ -167,6 +190,7 @@ class _WorkerVoiceOnboardingScreenState
     setState(() {
       _voiceError = null;
       _permissionPermanentlyDenied = false;
+      _livePartialTranscript = '';
     });
 
     final init = await voiceService.initializeSpeech();
@@ -183,20 +207,38 @@ class _WorkerVoiceOnboardingScreenState
       return;
     }
 
+    // Preserve any existing transcript so new speech appends smoothly without losing words.
+    _dictationBaseText = targetController.text.trim();
+
     setState(() {
       _isDictating = !isFollowUp;
       _isDictatingFollowUp = isFollowUp;
+      _livePartialTranscript = '';
     });
 
     await voiceService.startListening(
       locale: _speechLocale,
       onResult: (words, isFinal) {
         if (!mounted) return;
+        final spoken = words.trim();
         setState(() {
-          targetController.text = words;
+          if (spoken.isNotEmpty) {
+            final combined = _dictationBaseText.isEmpty
+                ? spoken
+                : '$_dictationBaseText $spoken';
+            targetController.value = TextEditingValue(
+              text: combined,
+              selection: TextSelection.collapsed(offset: combined.length),
+            );
+            _livePartialTranscript = isFinal ? '' : spoken;
+            if (isFinal) {
+              _dictationBaseText = combined;
+            }
+          }
           if (isFinal) {
             _isDictating = false;
             _isDictatingFollowUp = false;
+            _livePartialTranscript = '';
           }
         });
       },
@@ -205,6 +247,7 @@ class _WorkerVoiceOnboardingScreenState
         setState(() {
           _isDictating = false;
           _isDictatingFollowUp = false;
+          _livePartialTranscript = '';
           _voiceError = msg;
         });
       },
@@ -213,6 +256,7 @@ class _WorkerVoiceOnboardingScreenState
         setState(() {
           _isDictating = false;
           _isDictatingFollowUp = false;
+          _livePartialTranscript = '';
         });
       },
     );
@@ -229,34 +273,56 @@ class _WorkerVoiceOnboardingScreenState
 
   void _applyExtractedToReviewFields(ExtractedVoiceProfile extracted) {
     final authUser = context.read<AuthProvider>().user;
-    if (extracted.fullName != null && extracted.fullName!.isNotEmpty) {
-      _nameCtrl.text = extracted.fullName!;
-    } else if (_nameCtrl.text.trim().isEmpty && authUser != null) {
-      _nameCtrl.text = authUser.name;
+    if (!_manuallyEditedFields.contains('fullName')) {
+      if (extracted.fullName != null && extracted.fullName!.isNotEmpty) {
+        _nameCtrl.text = extracted.fullName!;
+      } else if (_nameCtrl.text.trim().isEmpty && authUser != null) {
+        _nameCtrl.text = authUser.name;
+      }
     }
 
-    if (extracted.category != null) {
+    if (!_manuallyEditedFields.contains('phone')) {
+      if (extracted.phone != null && extracted.phone!.isNotEmpty) {
+        _phoneCtrl.text = extracted.phone!;
+      } else if (_phoneCtrl.text.trim().isEmpty && authUser != null) {
+        _phoneCtrl.text = authUser.phone;
+      }
+    }
+
+    if (!_manuallyEditedFields.contains('category') &&
+        extracted.category != null) {
       _category = extracted.category!;
     }
-    if (extracted.skills.isNotEmpty) {
-      _skills = List<String>.from(extracted.skills);
-    } else if (_skills.isEmpty && extracted.suggestedSkills.isNotEmpty) {
-      _skills = List<String>.from(extracted.suggestedSkills);
+    if (!_manuallyEditedFields.contains('skills')) {
+      if (extracted.skills.isNotEmpty) {
+        _skills = List<String>.from(extracted.skills);
+      } else if (_skills.isEmpty && extracted.suggestedSkills.isNotEmpty) {
+        _skills = List<String>.from(extracted.suggestedSkills);
+      }
     }
-    if (extracted.experienceYears != null) {
+    if (!_manuallyEditedFields.contains('experienceYears') &&
+        extracted.experienceYears != null) {
       _expCtrl.text = extracted.experienceYears.toString();
     }
-    if (extracted.city != null && extracted.city!.isNotEmpty) {
+    if (!_manuallyEditedFields.contains('city') &&
+        extracted.city != null &&
+        extracted.city!.isNotEmpty) {
       _cityCtrl.text = extracted.city!;
     }
-    if (extracted.area != null && extracted.area!.isNotEmpty) {
+    if (!_manuallyEditedFields.contains('area') &&
+        extracted.area != null &&
+        extracted.area!.isNotEmpty) {
       _areaCtrl.text = extracted.area!;
     }
-    if (extracted.workingHours != null && extracted.workingHours!.isNotEmpty) {
+    if (!_manuallyEditedFields.contains('workingHours') &&
+        extracted.workingHours != null &&
+        extracted.workingHours!.isNotEmpty) {
       _hoursCtrl.text = extracted.workingHours!;
     }
-    _rateCtrl.text = extracted.rate.toString();
-    if (extracted.bioEn.isNotEmpty) {
+    if (!_manuallyEditedFields.contains('rate') && extracted.rate > 0) {
+      _rateCtrl.text = extracted.rate.toString();
+    }
+    if (!_manuallyEditedFields.contains('bio') && extracted.bioEn.isNotEmpty) {
       _bioCtrl.text = extracted.bioEn;
     }
   }
@@ -362,6 +428,7 @@ class _WorkerVoiceOnboardingScreenState
     final rate = int.parse(_rateCtrl.text.trim());
     final exp = int.parse(_expCtrl.text.trim());
     final fullName = _nameCtrl.text.trim();
+    final phone = _phoneCtrl.text.trim();
     final city = _cityCtrl.text.trim();
     final area = _areaCtrl.text.trim();
     final workingHours = _hoursCtrl.text.trim();
@@ -370,6 +437,7 @@ class _WorkerVoiceOnboardingScreenState
     final workerProvider = context.read<WorkerProvider>();
     final ok = await workerProvider.saveProfile(
       fullName: fullName,
+      phone: phone.isNotEmpty ? phone : null,
       category: _category,
       skills: _skills,
       rate: rate,
@@ -660,10 +728,32 @@ class _WorkerVoiceOnboardingScreenState
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
+              if (_isDictating && _livePartialTranscript.isNotEmpty) ...[
+                Container(
+                  key: const ValueKey('voice_onboarding_live_partial'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '"$_livePartialTranscript"',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
               Text(
                 loc.t(
-                  'Example: "Mera naam Asif Khan hai, 7 saal se electrician hoon, UPS aur wiring karta hoon, G-10 Islamabad mein subah 9 se shaam 6 baje tak"',
-                  'مثال: "میرا نام آصف خان ہے، 7 سال سے الیکٹریشن ہوں، یو پی ایس اور وائرنگ کرتا ہوں، G-10 اسلام آباد میں صبح 9 سے شام 6 بجے تک"',
+                  'Example: "I am Imran Malik. I am a plumber from Peshawar. 5 years experience. Water pipes, taps and water motors. Starting rate 1000 rupees."',
+                  'مثال: "میرا نام عمران ملک ہے، میں پشاور میں رہتا ہوں اور مجھے پلمبنگ کا 5 سال کا تجربہ ہے، پائپ اور موٹر کی مرمت، ریٹ 1000 روپے"',
                 ),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -716,14 +806,28 @@ class _WorkerVoiceOnboardingScreenState
               TextField(
                 key: const ValueKey('voice_onboarding_intro_input'),
                 controller: _introCtrl,
-                maxLines: 3,
+                maxLines: 4,
+                onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   labelText: loc.t(
                     'Spoken or Typed Introduction',
                     'بولی یا لکھی گئی تفصیلات',
                   ),
                   hintText:
-                      'Mera naam Bilal hai, 8 saal se AC technician hoon, gas refill aur split AC service, G-10 Islamabad, 9 AM to 6 PM',
+                      'I am Imran Malik, plumber from Peshawar, 5 years experience, pipes, taps and water motors, starting rate 1000 rupees',
+                  suffixIcon: _introCtrl.text.isNotEmpty
+                      ? IconButton(
+                          tooltip: loc.t('Clear transcript', 'صاف کریں'),
+                          icon: const Icon(Icons.clear_rounded, size: 18),
+                          onPressed: _isDictating
+                              ? null
+                              : () => setState(() {
+                                    _introCtrl.clear();
+                                    _dictationBaseText = '';
+                                    _livePartialTranscript = '';
+                                  }),
+                        )
+                      : null,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -752,12 +856,86 @@ class _WorkerVoiceOnboardingScreenState
           ),
         ),
 
+        // Extracted-so-far preview so the worker sees what AI understood from speech
+        if (extracted != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          _buildExtractedPreviewCard(theme, colors, sem, loc, extracted),
+        ],
+
         // Interactive Follow-up Question Card when important fields are missing
         if (hasMissing) ...[
           const SizedBox(height: AppSpacing.md),
           _buildFollowUpCard(context, theme, colors, sem, loc, extracted),
         ],
       ],
+    );
+  }
+
+  Widget _buildExtractedPreviewCard(
+    ThemeData theme,
+    ColorScheme colors,
+    AppSemanticColors sem,
+    LocaleProvider loc,
+    ExtractedVoiceProfile extracted,
+  ) {
+    final items = <String>[
+      if (extracted.fullName != null)
+        '${loc.t('Name', 'نام')}: ${extracted.fullName}',
+      if (extracted.category != null)
+        '${loc.t('Trade', 'کام')}: ${loc.isUrdu ? extracted.category!.urduLabel : extracted.category!.label}',
+      if (extracted.experienceYears != null)
+        '${loc.t('Exp', 'تجربہ')}: ${extracted.experienceYears} ${loc.t('yrs', 'سال')}',
+      if (extracted.city != null)
+        '${loc.t('City', 'شہر')}: ${extracted.city}',
+      if (extracted.area != null)
+        '${loc.t('Area', 'علاقہ')}: ${extracted.area}',
+      if (extracted.workingHours != null)
+        '${loc.t('Hours', 'اوقات')}: ${extracted.workingHours}',
+      if (extracted.rateExtracted)
+        '${loc.t('Rate', 'ریٹ')}: Rs. ${extracted.rate}',
+      if (extracted.phone != null)
+        '${loc.t('Phone', 'فون')}: ${extracted.phone}',
+      if (extracted.skills.isNotEmpty)
+        '${loc.t('Skills', 'مہارتیں')}: ${extracted.skills.join(', ')}',
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return AppCard(
+      key: const ValueKey('voice_onboarding_extracted_preview'),
+      borderRadius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.check_circle_outline_rounded,
+                  color: sem.success, size: 18),
+              const SizedBox(width: 6),
+              Text(
+                loc.t('Captured So Far', 'اب تک نکالی گئی تفصیلات'),
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: sem.success,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: items
+                .map(
+                  (label) => Chip(
+                    label: Text(label, style: theme.textTheme.labelSmall),
+                    backgroundColor: sem.tealSurface,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1008,6 +1186,7 @@ class _WorkerVoiceOnboardingScreenState
                 TextFormField(
                   key: const ValueKey('voice_review_name'),
                   controller: _nameCtrl,
+                  onChanged: (_) => _manuallyEditedFields.add('fullName'),
                   decoration: InputDecoration(
                     labelText: loc.t('Full Name', 'پورا نام'),
                     prefixIcon: const Icon(Icons.person_outline_rounded),
@@ -1021,7 +1200,29 @@ class _WorkerVoiceOnboardingScreenState
                 ),
                 const SizedBox(height: AppSpacing.md),
 
-                // 2. Profession / Service Category
+                // 2. Mobile Number
+                TextFormField(
+                  key: const ValueKey('voice_review_phone'),
+                  controller: _phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  onChanged: (_) => _manuallyEditedFields.add('phone'),
+                  decoration: InputDecoration(
+                    labelText: loc.t('Mobile Number', 'موبائل نمبر'),
+                    hintText: '0300-1234567',
+                    prefixIcon: const Icon(Icons.phone_outlined),
+                  ),
+                  validator: (v) {
+                    final raw = (v ?? '').trim().replaceAll(RegExp(r'[\s-]'), '');
+                    if (raw.isEmpty) return null;
+                    if (!RegExp(r'^(\+92|0)?3\d{9}$').hasMatch(raw)) {
+                      return 'Enter a valid Pakistani mobile number (e.g. 03001234567).';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: AppSpacing.md),
+
+                // 3. Profession / Service Category
                 Text(
                   loc.t('Profession / Service Category', 'کام کی قسم'),
                   style: theme.textTheme.labelLarge,
@@ -1040,25 +1241,29 @@ class _WorkerVoiceOnboardingScreenState
                         color: sel ? colors.onPrimary : sem.textPrimary,
                         fontWeight: FontWeight.w700,
                       ),
-                      onSelected: (_) => setState(() => _category = cat),
+                      onSelected: (_) => setState(() {
+                        _category = cat;
+                        _manuallyEditedFields.add('category');
+                      }),
                     );
                   }).toList(),
                 ),
                 const SizedBox(height: AppSpacing.md),
 
-                // 3. Skills & Expertise (reuses existing SkillsSelector)
+                // 4. Skills & Expertise (reuses existing SkillsSelector)
                 SkillsSelector(
                   category: _category,
                   selectedSkills: _skills,
                   errorText: _skillsError,
                   onChanged: (next) => setState(() {
                     _skills = next;
+                    _manuallyEditedFields.add('skills');
                     if (next.isNotEmpty) _skillsError = null;
                   }),
                 ),
                 const SizedBox(height: AppSpacing.md),
 
-                // 4. City & Working Area
+                // 5. City & Working Area
                 Text(
                   loc.t('City', 'شہر'),
                   style: theme.textTheme.labelLarge,
@@ -1066,6 +1271,7 @@ class _WorkerVoiceOnboardingScreenState
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 6,
                   children: _cities.map((c) {
                     final selected =
                         _cityCtrl.text.trim().toLowerCase() == c.toLowerCase();
@@ -1077,7 +1283,10 @@ class _WorkerVoiceOnboardingScreenState
                         color: selected ? colors.onPrimary : sem.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
-                      onSelected: (_) => setState(() => _cityCtrl.text = c),
+                      onSelected: (_) => setState(() {
+                        _cityCtrl.text = c;
+                        _manuallyEditedFields.add('city');
+                      }),
                     );
                   }).toList(),
                 ),
@@ -1088,6 +1297,7 @@ class _WorkerVoiceOnboardingScreenState
                       child: TextFormField(
                         key: const ValueKey('voice_review_city'),
                         controller: _cityCtrl,
+                        onChanged: (_) => _manuallyEditedFields.add('city'),
                         decoration: InputDecoration(
                           labelText: loc.t('City', 'شہر'),
                         ),
@@ -1101,9 +1311,10 @@ class _WorkerVoiceOnboardingScreenState
                       child: TextFormField(
                         key: const ValueKey('voice_review_area'),
                         controller: _areaCtrl,
+                        onChanged: (_) => _manuallyEditedFields.add('area'),
                         decoration: InputDecoration(
-                          labelText: loc.t('Working Area', 'علاقہ'),
-                          hintText: 'e.g. G-10, F-8, Saddar',
+                          labelText: loc.t('Address / Area', 'پتہ / علاقہ'),
+                          hintText: 'e.g. Hayatabad, G-10, Saddar',
                         ),
                         validator: (v) => (v == null || v.trim().length < 2)
                             ? 'Enter area'
@@ -1125,12 +1336,15 @@ class _WorkerVoiceOnboardingScreenState
                       visualDensity: VisualDensity.compact,
                       onSelected: (_) => setState(() {
                         _areaCtrl.text = a;
+                        _manuallyEditedFields.add('area');
                         if (a == 'Saddar' ||
                             a == 'Satellite Town' ||
                             a == 'Bahria Town') {
                           _cityCtrl.text = 'Rawalpindi';
+                          _manuallyEditedFields.add('city');
                         } else {
                           _cityCtrl.text = 'Islamabad';
+                          _manuallyEditedFields.add('city');
                         }
                       }),
                     );
@@ -1138,10 +1352,11 @@ class _WorkerVoiceOnboardingScreenState
                 ),
                 const SizedBox(height: AppSpacing.md),
 
-                // 5. Available Working Hours
+                // 6. Available Working Hours
                 TextFormField(
                   key: const ValueKey('voice_review_hours'),
                   controller: _hoursCtrl,
+                  onChanged: (_) => _manuallyEditedFields.add('workingHours'),
                   decoration: InputDecoration(
                     labelText: loc.t('Available Working Hours', 'کام کے اوقات'),
                     hintText: 'e.g. 9:00 AM - 6:00 PM',
@@ -1162,13 +1377,16 @@ class _WorkerVoiceOnboardingScreenState
                     return ActionChip(
                       label: Text(preset, style: theme.textTheme.labelSmall),
                       visualDensity: VisualDensity.compact,
-                      onPressed: () => setState(() => _hoursCtrl.text = preset),
+                      onPressed: () => setState(() {
+                        _hoursCtrl.text = preset;
+                        _manuallyEditedFields.add('workingHours');
+                      }),
                     );
                   }).toList(),
                 ),
                 const SizedBox(height: AppSpacing.md),
 
-                // 6. Starting Rate & Years of Experience
+                // 7. Starting Rate & Years of Experience
                 Row(
                   children: [
                     Expanded(
@@ -1176,6 +1394,7 @@ class _WorkerVoiceOnboardingScreenState
                         key: const ValueKey('voice_review_rate'),
                         controller: _rateCtrl,
                         keyboardType: TextInputType.number,
+                        onChanged: (_) => _manuallyEditedFields.add('rate'),
                         decoration: InputDecoration(
                           labelText:
                               loc.t('Starting Rate (PKR)', 'ریٹ (روپے)'),
@@ -1195,6 +1414,8 @@ class _WorkerVoiceOnboardingScreenState
                         key: const ValueKey('voice_review_exp'),
                         controller: _expCtrl,
                         keyboardType: TextInputType.number,
+                        onChanged: (_) =>
+                            _manuallyEditedFields.add('experienceYears'),
                         decoration: InputDecoration(
                           labelText: loc.t('Experience (yrs)', 'تجربہ (سال)'),
                         ),
@@ -1211,11 +1432,12 @@ class _WorkerVoiceOnboardingScreenState
                 ),
                 const SizedBox(height: AppSpacing.md),
 
-                // 7. Short Professional Description
+                // 8. Short Professional Description
                 TextFormField(
                   key: const ValueKey('voice_review_bio'),
                   controller: _bioCtrl,
                   maxLines: 3,
+                  onChanged: (_) => _manuallyEditedFields.add('bio'),
                   decoration: InputDecoration(
                     labelText: loc.t(
                       'Short Professional Description',

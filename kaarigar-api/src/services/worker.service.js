@@ -298,6 +298,7 @@ async function getMyProfile(userId) {
 async function upsertMyProfile(userId, payload) {
   const {
     fullName,
+    phone,
     category,
     skills,
     rate,
@@ -322,54 +323,66 @@ async function upsertMyProfile(userId, payload) {
 
   const userUpdateData = {
     ...(fullName ? { name: fullName } : {}),
+    ...(phone ? { phone } : {}),
     ...(languagePref ? { languagePref } : {}),
   };
 
-  const profile = await prisma.$transaction(async (tx) => {
-    if (Object.keys(userUpdateData).length > 0) {
-      await tx.user.update({
-        where: { id: userId },
-        data: userUpdateData,
-      });
-    }
+  let profile;
+  try {
+    profile = await prisma.$transaction(async (tx) => {
+      if (Object.keys(userUpdateData).length > 0) {
+        await tx.user.update({
+          where: { id: userId },
+          data: userUpdateData,
+        });
+      }
 
-    return tx.workerProfile.upsert({
-      where: { userId },
-      create: {
-        userId,
-        category,
-        skills,
-        rate,
-        city: city || 'Islamabad',
-        area,
-        workingHours: workingHours || '',
-        bio: bio || '',
-        isVerified: false,
-        isAvailable: false,
-        ...optionalUpdate,
-      },
-      update: {
-        category,
-        skills,
-        rate,
-        area,
-        bio: bio || '',
-        ...optionalUpdate,
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-            role: true,
-            createdAt: true,
+      return tx.workerProfile.upsert({
+        where: { userId },
+        create: {
+          userId,
+          category,
+          skills,
+          rate,
+          city: city || 'Islamabad',
+          area,
+          workingHours: workingHours || '',
+          bio: bio || '',
+          isVerified: false,
+          isAvailable: false,
+          ...optionalUpdate,
+        },
+        update: {
+          category,
+          skills,
+          rate,
+          area,
+          bio: bio || '',
+          ...optionalUpdate,
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              phone: true,
+              role: true,
+              createdAt: true,
+            },
           },
         },
-      },
+      });
     });
-  });
+  } catch (err) {
+    if (err && err.code === 'P2002') {
+      throw new AppError(
+        'This mobile number is already registered with another account.',
+        409
+      );
+    }
+    throw err;
+  }
 
   return profile;
 }

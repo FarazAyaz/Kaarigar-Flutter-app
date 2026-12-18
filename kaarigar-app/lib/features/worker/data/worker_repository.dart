@@ -30,6 +30,7 @@ class WorkerRepository {
 
   Future<WorkerProfileModel> upsertMyProfile({
     String? fullName,
+    String? phone,
     required ServiceCategory category,
     required List<String> skills,
     required int rate,
@@ -40,12 +41,14 @@ class WorkerRepository {
     int? experienceYears,
   }) async {
     final cleanName = fullName?.trim();
+    final cleanPhone = phone?.trim();
     final cleanCity = city?.trim();
     final cleanHours = workingHours?.trim();
     final response = await _apiClient.put(
       '/workers/me/profile',
       body: {
         if (cleanName != null && cleanName.length >= 2) 'fullName': cleanName,
+        if (cleanPhone != null && cleanPhone.isNotEmpty) 'phone': cleanPhone,
         'category': category.apiValue,
         'skills': skills,
         'rate': rate,

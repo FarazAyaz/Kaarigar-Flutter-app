@@ -159,33 +159,62 @@ const WORKER_CATEGORY_RULES = [
 const SKILL_KEYWORDS = [
   { label: 'UPS Installation', pattern: /\bups\b|inverter\s*wiring|یو\s*پی\s*ایس/i },
   { label: 'House Wiring', pattern: /\bwiring\b|house\s*wiring|وائرنگ|تار/i },
-  { label: 'Ceiling Fan Repair', pattern: /\bfan\b|ceiling\s*fan|پنکھا|پنکھے/i },
-  { label: 'Circuit Breaker Repair', pattern: /\bbreaker\b|distribution\s*board|switchboard|بریکر|سوئچ/i },
-  { label: 'LED Lighting', pattern: /\bled\b|light(?:s|ing)?|لائٹ/i },
-  { label: 'Pipe Leak Repair', pattern: /\bpipe\b|\bleak(?:age|ing)?\b|پائپ|لیک/i },
-  { label: 'Geyser Installation', pattern: /\bgeyser\b|گیزر/i },
-  { label: 'Water Motor Repair', pattern: /\bwater\s*motor\b|\bmotor\b|موٹر/i },
-  { label: 'Sanitary Fitting', pattern: /\bsanitary\b|\bbathroom\b|\btap\b|\bnalka\b|نل|باتھ\s*روم/i },
-  { label: 'Drain Unclogging', pattern: /\bdrain\b|\bsink\b|گٹر|نالی/i },
+  { label: 'Ceiling Fan Repair', pattern: /\bfans?\b|ceiling\s*fans?|پنکھا|پنکھے/i },
+  { label: 'Circuit Breaker Repair', pattern: /\bbreakers?\b|distribution\s*board|switchboards?|switches?|sockets?|بریکر|سوئچ/i },
+  { label: 'LED Lighting', pattern: /\bled\b|lights?|lighting|لائٹ/i },
+  { label: 'Pipe Leak Repair', pattern: /\b(?:water\s*)?pipes?\b|\bleak(?:s|age|ing)?\b|پائپ|لیک/i },
+  { label: 'Geyser Installation', pattern: /\bgeysers?\b|گیزر/i },
+  { label: 'Water Motor Repair', pattern: /\b(?:water\s*)?motors?\b|\bwater\s*pumps?\b|موٹر|پمپ/i },
+  { label: 'Sanitary Fitting', pattern: /\bsanitary\b|\bbathrooms?\b|\btaps?\b|\bfaucets?\b|\bnalka\b|\bnalkay\b|نل|نلکے|باتھ\s*روم/i },
+  { label: 'Drain Unclogging', pattern: /\bdrains?\b|\bsinks?\b|\bsewerage\b|گٹر|نالی/i },
   { label: 'Split AC Service', pattern: /\bsplit\s*ac\b|ac\s*service|ac\s*wash|سروس|اے\s*سی\s*سروس/i },
   { label: 'Inverter AC Gas Refill', pattern: /\bgas\s*(?:refill|charging|charge)\b|inverter\s*ac|گیس/i },
-  { label: 'Compressor Repair', pattern: /\bcompressor\b|کمپریسر/i },
-  { label: 'AC Installation', pattern: /\bac\s*(?:install|fitting)\b|انسٹالیشن|فٹنگ/i },
+  { label: 'Compressor Repair', pattern: /\bcompressors?\b|کمپریسر/i },
+  { label: 'AC Installation', pattern: /\bac\s*(?:install\w*|fitting)\b|انسٹالیشن|فٹنگ/i },
   { label: 'PCB Card Repair', pattern: /\bpcb\b|card\s*repair|کارڈ/i },
-  { label: 'Door Fitting', pattern: /\bdoor\b|\bdarwaza\b|\block\b|\bhinge\b|دروازہ|تالا/i },
-  { label: 'Custom Cabinets', pattern: /\bcabinet\b|\bkitchen\s*wood|\bwardrobe\b|\bcupboard\b|الماری|کچن/i },
-  { label: 'Furniture Repair', pattern: /\bfurniture\b|\bbed\b|\bchair\b|\btable\b|فرنیچر/i },
+  { label: 'Door Fitting', pattern: /\bdoors?\b|\bdarwaza\b|\blocks?\b|\bhinges?\b|دروازہ|تالا/i },
+  { label: 'Custom Cabinets', pattern: /\bcabinets?\b|\bkitchen\s*wood|\bwardrobes?\b|\bcupboards?\b|الماری|کچن/i },
+  { label: 'Furniture Repair', pattern: /\bfurniture\b|\bbeds?\b|\bchairs?\b|\btables?\b|فرنیچر/i },
   { label: 'Wood Polish', pattern: /\bwood\s*polish\b|\bpolish\b|پالش/i },
-  { label: 'Car Battery & Jumpstart', pattern: /\bbattery\b|jumpstart|بیٹری/i },
-  { label: 'Engine Diagnostics', pattern: /\bengine\b|tune[-\s]?up|tuning|انجن|ٹیوننگ/i },
-  { label: 'Brake & Suspension', pattern: /\bbrake\b|\bsuspension\b|\bclutch\b|بریک|کلچ/i },
-  { label: 'Bike Repair', pattern: /\bbike\b|\bmotorcycle\b|بائیک/i },
-  { label: 'Interior Wall Painting', pattern: /\binterior\b|\bemulsion\b|\bdistemper\b|\bwall\s*paint|رنگ|ڈسٹمپر/i },
+  { label: 'Car Battery & Jumpstart', pattern: /\bbatter(?:y|ies)\b|jumpstart|بیٹری/i },
+  { label: 'Engine Diagnostics', pattern: /\bengines?\b|tune[-\s]?up|tuning|انجن|ٹیوننگ/i },
+  { label: 'Brake & Suspension', pattern: /\bbrakes?\b|\bsuspension\b|\bclutch\b|بریک|کلچ/i },
+  { label: 'Bike Repair', pattern: /\bbikes?\b|\bmotorcycles?\b|بائیک/i },
+  { label: 'Interior Wall Painting', pattern: /\binterior\b|\bemulsion\b|\bdistemper\b|\bwall\s*paint\w*|رنگ|ڈسٹمپر/i },
   { label: 'Weather Shield Exterior', pattern: /\bweather\s*shield\b|\bexterior\b|ویدر\s*شیلڈ/i },
-  { label: 'Dampness Treatment', pattern: /\bseepage\b|\bdamp\b|نمی|سیپیج/i },
+  { label: 'Dampness Treatment', pattern: /\bseepage\b|\bdamp(?:ness)?\b|نمی|سیپیج/i },
+];
+
+const PAKISTAN_CITIES = [
+  { city: 'Islamabad', pattern: /\bislamabad\b|\bisb\b|اسلام\s*آباد/i },
+  { city: 'Rawalpindi', pattern: /\brawalpindi\b|\bpindi\b|راولپنڈی|پنڈی/i },
+  { city: 'Peshawar', pattern: /\bpeshawar\b|پشاور/i },
+  { city: 'Lahore', pattern: /\blahore\b|لاہور/i },
+  { city: 'Karachi', pattern: /\bkarachi\b|کراچی/i },
+  { city: 'Multan', pattern: /\bmultan\b|ملتان/i },
+  { city: 'Faisalabad', pattern: /\bfaisalabad\b|فیصل\s*آباد/i },
+  { city: 'Quetta', pattern: /\bquetta\b|کوئٹہ/i },
+  { city: 'Abbottabad', pattern: /\babbottabad\b|ایبٹ\s*آباد/i },
+  { city: 'Mardan', pattern: /\bmardan\b|مردان/i },
+  { city: 'Sialkot', pattern: /\bsialkot\b|سیالکوٹ/i },
+  { city: 'Gujranwala', pattern: /\bgujranwala\b|گوجرانوالہ/i },
+  { city: 'Hyderabad', pattern: /\bhyderabad\b|حیدر\s*آباد/i },
+  { city: 'Bahawalpur', pattern: /\bbahawalpur\b|بہاولپور/i },
+  { city: 'Sargodha', pattern: /\bsargodha\b|سرگودھا/i },
+  { city: 'Swat', pattern: /\bswat\b|\bmingora\b|سوات/i },
+  { city: 'Gujrat', pattern: /\bgujrat\b|گجرات/i },
+  { city: 'Wah Cantt', pattern: /\bwah\s*cantt\b|واہ\s*کینٹ/i },
+  { city: 'Taxila', pattern: /\btaxila\b|ٹیکسلا/i },
+  { city: 'Nowshera', pattern: /\bnowshera\b|نوشہرہ/i },
+  { city: 'Charsadda', pattern: /\bcharsadda\b|چارسدہ/i },
+  { city: 'Kohat', pattern: /\bkohat\b|کوہاٹ/i },
+  { city: 'Jhelum', pattern: /\bjhelum\b|جہلم/i },
+  { city: 'Mirpur', pattern: /\bmirpur\b|میرپور/i },
+  { city: 'Muzaffarabad', pattern: /\bmuzaffarabad\b|مظفر\s*آباد/i },
 ];
 
 const AREA_CITY_PATTERNS = [
+  // Islamabad & Rawalpindi
   { area: 'G-10', city: 'Islamabad', pattern: /\bg[-\s]?10\b|جی[\s-]?10/i },
   { area: 'G-11', city: 'Islamabad', pattern: /\bg[-\s]?11\b|جی[\s-]?11/i },
   { area: 'G-9', city: 'Islamabad', pattern: /\bg[-\s]?9\b|جی[\s-]?9/i },
@@ -198,6 +227,28 @@ const AREA_CITY_PATTERNS = [
   { area: 'Chaklala', city: 'Rawalpindi', pattern: /\bchaklala\b|چکلالہ/i },
   { area: 'Bahria Town', city: 'Rawalpindi', pattern: /\bbahria(?:\s+town)?\b|بحریہ(?:\s+ٹاؤن)?/i },
   { area: 'DHA', city: 'Islamabad', pattern: /\bdha\b|\bdefence\b|ڈی[\s-]?ایچ[\s-]?اے|ڈیفنس/i },
+  // Peshawar
+  { area: 'Hayatabad', city: 'Peshawar', pattern: /\bhayatabad\b|حیات\s*آباد/i },
+  { area: 'University Town', city: 'Peshawar', pattern: /\buniversity\s*town\b|یونیورسٹی\s*ٹاؤن/i },
+  { area: 'University Road', city: 'Peshawar', pattern: /\buniversity\s*road\b|یونیورسٹی\s*روڈ/i },
+  { area: 'Board Bazaar', city: 'Peshawar', pattern: /\bboard\s*baza?ar\b|بورڈ\s*بازار/i },
+  { area: 'Gulbahar', city: 'Peshawar', pattern: /\bgulbahar\b|گل\s*بہار/i },
+  { area: 'Warsak Road', city: 'Peshawar', pattern: /\bwarsak\s*road\b|ورسک\s*روڈ/i },
+  { area: 'Ring Road', city: 'Peshawar', pattern: /\bring\s*road\b|رنگ\s*روڈ/i },
+  { area: 'Tehkal', city: 'Peshawar', pattern: /\btehkal\b|تہکال/i },
+  // Lahore
+  { area: 'Model Town', city: 'Lahore', pattern: /\bmodel\s*town\b|ماڈل\s*ٹاؤن/i },
+  { area: 'Gulberg', city: 'Lahore', pattern: /\bgulberg\b|گلبرگ/i },
+  { area: 'Johar Town', city: 'Lahore', pattern: /\bjohar\s*town\b|جوہر\s*ٹاؤن/i },
+  { area: 'Wapda Town', city: 'Lahore', pattern: /\bwapda\s*town\b|واپڈا\s*ٹاؤن/i },
+  { area: 'Garden Town', city: 'Lahore', pattern: /\bgarden\s*town\b/i },
+  // Karachi
+  { area: 'Clifton', city: 'Karachi', pattern: /\bclifton\b|کلفٹن/i },
+  { area: 'Gulshan-e-Iqbal', city: 'Karachi', pattern: /\bgulshan(?:\s*-?\s*e\s*-?\s*iqbal)?\b|گلشن\s*اقبال/i },
+  { area: 'PECHS', city: 'Karachi', pattern: /\bpechs\b/i },
+  { area: 'Nazimabad', city: 'Karachi', pattern: /\bnazimabad\b|ناظم\s*آباد/i },
+  { area: 'Korangi', city: 'Karachi', pattern: /\bkorangi\b|کورنگی/i },
+  { area: 'Cantt', city: null, pattern: /\bcantt\b|کینٹ/i },
 ];
 
 const DEFAULT_SKILLS_BY_CATEGORY = {
@@ -317,25 +368,98 @@ function extractWorkingHours(text = '') {
   return null;
 }
 
+function toTitleCaseName(name = '') {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => {
+      if (/^[\u0600-\u06FF]+$/.test(word)) return word;
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
+    .join(' ');
+}
+
 function extractFullName(text = '') {
-  const stopWords =
-    /\b(hai|hain|hoon|hun|hu|from|and|aur|electrician|plumber|ac|carpenter|mechanic|painter|technician|kaam|saal|years?|islamabad|rawalpindi|mein|main|se)\b|ہے|ہوں|اور|سے|الیکٹریشن|پلمبر|مکینک|کارپینٹر|پینٹر/i;
+  // Stop collecting name words as soon as a grammar word, city, or trade appears.
+  const stopWordPattern =
+    /^(?:a|an|the|my|your|is|am|are|was|from|in|at|of|for|and|or|with|here|working|living|doing|fixing|repairing|available|hai|hain|hoon|hun|hu|tha|aur|mein|main|me|se|ka|ki|ke|ko|par|pe|rehta|rehti|karta|karti|wala|wali|electrician|plumber|plumbing|ac|technician|carpenter|carpentry|mechanic|painter|painting|worker|kaarigar|karigar|bijli|kaam|kam|saal|sal|years?|yrs?|experience|rate|starting|islamabad|rawalpindi|peshawar|lahore|karachi|multan|faisalabad|quetta|abbottabad|mardan|sialkot|gujranwala|hyderabad|bahawalpur|pindi|isb|ہے|ہیں|ہوں|اور|سے|میں|کا|کی|کے|پشاور|لاہور|کراچی|اسلام|راولپنڈی|الیکٹریشن|پلمبر|مکینک|کارپینٹر|پینٹر|کام|سال|رہتا|کرتا)$/i;
 
   const patterns = [
-    /(?:mera\s+naam|mera\s+nam|my\s+name\s+is|i\s+am\s+called|full\s+name\s+is)\s+([A-Za-z\u0600-\u06FF]+(?:\s+[A-Za-z\u0600-\u06FF]+){0,2})/i,
-    /(?:میرا\s+نام|نام)\s+([\u0600-\u06FF]+(?:\s+[\u0600-\u06FF]+){0,2})/,
-    /(?:^|[.,\n]\s*)(?:i\s+am|i'm)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/,
+    /(?:mera\s+naam|mera\s+nam|my\s+name\s+is|full\s+name\s+is|name\s+is|i\s+am\s+called|call\s+me)\s+([A-Za-z\u0621-\u064A\u0671-\u06D3]+(?:\s+[A-Za-z\u0621-\u064A\u0671-\u06D3]+){0,3})/gi,
+    /(?:میرا\s+نام|نام)\s+([\u0621-\u064A\u0671-\u06D3]+(?:\s+[\u0621-\u064A\u0671-\u06D3]+){0,3})/g,
+    /(?:^|[.,!?،۔\n]\s*)(?:i\s+am|i'm|im|this\s+is)\s+([A-Za-z\u0621-\u064A\u0671-\u06D3]+(?:\s+[A-Za-z\u0621-\u064A\u0671-\u06D3]+){0,2})/gi,
   ];
 
   for (const regex of patterns) {
-    const match = text.match(regex);
-    if (!match || !match[1]) continue;
-    const words = match[1]
-      .trim()
-      .split(/\s+/)
-      .filter((w) => w.length >= 2 && !stopWords.test(w));
-    if (words.length > 0) {
-      return words.slice(0, 3).join(' ');
+    for (const match of text.matchAll(regex)) {
+      if (!match || !match[1]) continue;
+      const rawWords = match[1].trim().split(/\s+/);
+      const kept = [];
+      for (const rawWord of rawWords) {
+        const word = rawWord.replace(/[.,!?،۔؛؟]+$/g, '');
+        if (word.length < 2 || stopWordPattern.test(word)) {
+          break;
+        }
+        kept.push(word);
+        if (kept.length >= 3) break;
+      }
+      if (kept.length > 0) {
+        return toTitleCaseName(kept.join(' '));
+      }
+    }
+  }
+  return null;
+}
+
+function extractPhone(text = '') {
+  const clean = normalizeDigits(text);
+  const match = clean.match(/(?:\+?92[\s-]?|0)3\d{2}[\s-]?\d{7}\b/);
+  if (!match) return null;
+  const digits = match[0].replace(/[\s-]/g, '');
+  if (digits.startsWith('+92')) return digits;
+  if (digits.startsWith('92')) return `+${digits}`;
+  if (digits.startsWith('03')) return `+92${digits.slice(1)}`;
+  return digits;
+}
+
+function extractGenericArea(text = '', detectedCity = null, answers = []) {
+  // Match phrases like "area is Hayatabad", "address is Phase 2", "work in Gulberg"
+  const explicitMatch = text.match(
+    /(?:working\s+area|service\s+area|area|address|location|ilaqa|علاقہ|پتہ)\s*(?:is|hai|ہے|:)?\s*([A-Za-z0-9\u0600-\u06FF][A-Za-z0-9\u0600-\u06FF\s-]{1,40}?)(?=[.,\n]|$|\s+(?:mein|main|in|from|and|aur|rate|working|hours|subah|morning|my|i\s+am|i\s+have)\b)/i
+  );
+  if (explicitMatch && explicitMatch[1]) {
+    const candidate = explicitMatch[1].trim();
+    if (
+      candidate.length >= 2 &&
+      (!detectedCity || candidate.toLowerCase() !== detectedCity.toLowerCase())
+    ) {
+      return candidate;
+    }
+  }
+
+  // Match common Pakistani address/area phrases such as "Kohat Road", "Phase 4", "Main Bazaar"
+  const placeMatch = text.match(
+    /\b([A-Za-z0-9]+(?:\s+[A-Za-z0-9]+){0,2}\s+(?:road|town|colony|bazaar|bazar|chowk|market|cantt|mohalla|enclave|housing)|(?:phase|sector|block)\s*[A-Za-z0-9-]+)\b/i
+  );
+  if (placeMatch && placeMatch[1]) {
+    const candidate = placeMatch[1].trim();
+    if (!detectedCity || candidate.toLowerCase() !== detectedCity.toLowerCase()) {
+      return toTitleCaseName(candidate);
+    }
+  }
+
+  // If a short follow-up answer looks like a standalone area name (not hours, rate, phone, or experience)
+  if (Array.isArray(answers)) {
+    for (const rawAns of answers) {
+      const ans = String(rawAns || '').trim();
+      if (!ans || ans.length < 3 || ans.length > 40) continue;
+      if (/\d{3,}|am|pm|baje|saal|years?|rs|pkr|rupees|rupay|03\d{2}/i.test(ans)) continue;
+      if (SKILL_KEYWORDS.some((sk) => sk.pattern.test(ans))) continue;
+      if (WORKER_CATEGORY_RULES.some((r) => r.pattern.test(ans))) continue;
+      if (detectedCity && ans.toLowerCase() === detectedCity.toLowerCase()) continue;
+      if (ans.split(/\s+/).length <= 4) {
+        return toTitleCaseName(ans);
+      }
     }
   }
   return null;
@@ -355,7 +479,16 @@ function buildMissingFieldsAndFollowUps(profile) {
   if (!profile.workingHours) missingFields.push('workingHours');
 
   const followUpQuestions = missingFields
-    .map((field) => FOLLOW_UP_PROMPTS[field])
+    .map((field) => {
+      if (field === 'area' && profile.city) {
+        return {
+          field: 'area',
+          questionEn: `Which area or address in ${profile.city} do you work in?`,
+          questionUr: `آپ ${profile.city} کے کس علاقے یا پتے پر کام کرتے ہیں؟`,
+        };
+      }
+      return FOLLOW_UP_PROMPTS[field];
+    })
     .filter(Boolean);
 
   return {
@@ -386,26 +519,30 @@ function extractWorkerProfile({ transcript = '', answers = [] }) {
   // 2. Full name
   const fullName = extractFullName(rawJoined);
 
-  // 3. Years of experience (null if not mentioned)
+  // 3. Mobile number (optional Pakistani format)
+  const phone = extractPhone(joined);
+
+  // 4. Years of experience (null if not mentioned)
   let experienceYears = null;
   const expMatch = joined.match(/(\d{1,2})\s*(?:\+\s*)?(?:years?|yrs?|saal|sal|سال)/i);
   if (expMatch) {
     experienceYears = Math.max(0, Math.min(50, Number.parseInt(expMatch[1], 10)));
   }
 
-  // 4. City and working area
+  // 5. City and working area (all major Pakistani cities supported)
   let area = null;
   let city = null;
-  if (/\brawalpindi\b|\bpindi\b|راولپنڈی|پنڈی/i.test(joined)) {
-    city = 'Rawalpindi';
-  } else if (/\bislamabad\b|\bisb\b|اسلام\s*آباد/i.test(joined)) {
-    city = 'Islamabad';
+  for (const entry of PAKISTAN_CITIES) {
+    if (entry.pattern.test(joined)) {
+      city = entry.city;
+      break;
+    }
   }
 
   for (const entry of AREA_CITY_PATTERNS) {
     if (entry.pattern.test(joined)) {
       area = entry.area;
-      if (!city) city = entry.city;
+      if (!city && entry.city) city = entry.city;
       break;
     }
   }
@@ -416,8 +553,11 @@ function extractWorkerProfile({ transcript = '', answers = [] }) {
       if (!city) city = 'Islamabad';
     }
   }
+  if (!area) {
+    area = extractGenericArea(rawJoined, city, answers);
+  }
 
-  // 5. Skills explicitly mentioned in Urdu / Roman Urdu / English
+  // 6. Skills explicitly mentioned in Urdu / Roman Urdu / English
   const detectedSkills = [];
   for (const sk of SKILL_KEYWORDS) {
     if (sk.pattern.test(joined) && !detectedSkills.includes(sk.label)) {
@@ -430,26 +570,31 @@ function extractWorkerProfile({ transcript = '', answers = [] }) {
     : ['General Repair'];
   const skills = skillsExtracted ? detectedSkills.slice(0, 8) : [];
 
-  // 6. Working hours
+  // 7. Working hours
   const workingHours = extractWorkingHours(joined);
 
-  // 7. Starting rate (optional PKR extraction)
+  // 8. Starting rate (optional PKR extraction)
   let rate = category ? DEFAULT_RATES_BY_CATEGORY[category] || 1000 : 1000;
+  let rateExtracted = false;
   const rateMatch =
-    joined.match(/(?:rs\.?|pkr|rupay|rupees|rate)\s*(\d{3,5})/i) ||
+    joined.match(
+      /(?:rs\.?|pkr|rupay|rupees|starting\s+rate|rate|starting\s+price|price|charges?|fees?)\s*(?:is|hai|hoga|around|approx|:)?\s*(\d{3,5})/i
+    ) ||
     joined.match(/(\d{3,5})\s*(?:rs\.?|pkr|rupay|rupees|روپے)/i);
   if (rateMatch) {
     const parsedRate = Number.parseInt(rateMatch[1], 10);
     if (parsedRate >= 200 && parsedRate <= 100000) {
       rate = parsedRate;
+      rateExtracted = true;
     }
   }
 
-  // 8. Short professional description (bilingual)
+  // 9. Short professional description (bilingual)
   const catEn = category ? CATEGORY_TITLES[category]?.en || category : 'Home Service Technician';
   const catUr = category ? CATEGORY_TITLES[category]?.ur || category : 'کاریگر';
-  const locationEn = [area, city].filter(Boolean).join(', ') || 'Islamabad & Rawalpindi';
-  const locationUr = [area, city].filter(Boolean).join('، ') || 'اسلام آباد اور راولپنڈی';
+  const resolvedCity = city || (area ? 'Islamabad' : null);
+  const locationEn = [area, resolvedCity].filter(Boolean).join(', ') || 'Pakistan';
+  const locationUr = [area, resolvedCity].filter(Boolean).join('، ') || 'پاکستان';
   const expEn = experienceYears !== null ? ` with ${experienceYears} years of experience` : '';
   const expUr = experienceYears !== null ? ` (${experienceYears} سال کا تجربہ)` : '';
   const skillsEn = skills.length > 0 ? ` Specializing in ${skills.slice(0, 3).join(', ')}.` : '';
@@ -465,6 +610,7 @@ function extractWorkerProfile({ transcript = '', answers = [] }) {
     skills,
     skillsExtracted,
     experienceYears,
+    city: resolvedCity,
     area,
     workingHours,
   });
@@ -472,12 +618,14 @@ function extractWorkerProfile({ transcript = '', answers = [] }) {
   return {
     fullName: fullName || null,
     name: fullName || null,
+    phone,
     category,
     experienceYears,
-    city: city || (area ? 'Islamabad' : null),
+    city: resolvedCity,
     area,
     workingHours,
     rate,
+    rateExtracted,
     skills,
     suggestedSkills,
     bioEn,
