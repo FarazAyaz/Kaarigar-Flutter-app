@@ -148,6 +148,37 @@ Date of Birth
       expect(res?.cnicNumber, '61101-7654321-3');
       expect(res?.fullName, 'Bilal Ahmed');
     });
+
+    test('IdScanResult.fromBackendJson & CnicTextParser map Full Name (Imran Ahmed) and Father Name (Abdul Rauf) accurately', () {
+      const sample = '''
+PAKISTAN National Identity Card
+Name
+Imran Ahmed
+Father Name
+Abdul Rauf
+Identity Number
+61101-1234567-1
+Date of Birth
+15.05.1992
+''';
+      final parsed = CnicTextParser.parse(sample);
+      expect(parsed.fullName, 'Imran Ahmed');
+      expect(parsed.fatherOrHusbandName, 'Abdul Rauf');
+      expect(parsed.cnicNumber, '61101-1234567-1');
+
+      final fromApi = IdScanResult.fromBackendJson({
+        'fullName': 'Imran Ahmed',
+        'fatherOrHusbandName': 'Abdul Rauf',
+        'cnicNumber': '61101-1234567-1',
+        'dateOfBirth': '15/05/1992',
+        'confidence': 0.88,
+        'ocrEngine': 'tesseract.js',
+      });
+      expect(fromApi.fullName, 'Imran Ahmed');
+      expect(fromApi.fatherOrHusbandName, 'Abdul Rauf');
+      expect(fromApi.cnicNumber, '61101-1234567-1');
+      expect(fromApi.dateOfBirth, '15/05/1992');
+    });
   });
 
   group('Phase 9a — Admin OCR Extracted Text Display', () {

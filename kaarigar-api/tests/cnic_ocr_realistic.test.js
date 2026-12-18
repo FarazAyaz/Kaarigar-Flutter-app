@@ -197,3 +197,38 @@ unrel.save(r"${unrelatedPath}")
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Tesseract.js Live OCR: synthetic CNIC extracts exact Full Name (Imran Ahmed) and Father Name (Abdul Rauf)', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kaarigar-cnic-imran-'));
+  const imgPath = path.join(tmpDir, 'imran_cnic.png');
+
+  const pyScript = `
+from PIL import Image, ImageDraw, ImageFont
+im = Image.new("RGB", (900, 560), (248, 250, 248))
+d = ImageDraw.Draw(im)
+f_lbl = ImageFont.truetype(r"C:\\Windows\\Fonts\\arial.ttf", 20)
+f_val = ImageFont.truetype(r"C:\\Windows\\Fonts\\arial.ttf", 26)
+d.text((40, 40), "PAKISTAN National Identity Card", fill=(10, 10, 10), font=f_lbl)
+d.text((40, 100), "Name", fill=(70, 70, 70), font=f_lbl)
+d.text((40, 130), "Imran Ahmed", fill=(10, 10, 10), font=f_val)
+d.text((40, 190), "Father Name", fill=(70, 70, 70), font=f_lbl)
+d.text((40, 220), "Abdul Rauf", fill=(10, 10, 10), font=f_val)
+d.text((40, 285), "Identity Number", fill=(70, 70, 70), font=f_lbl)
+d.text((40, 315), "61101-1234567-1", fill=(10, 10, 10), font=f_val)
+d.text((40, 385), "Date of Birth", fill=(70, 70, 70), font=f_lbl)
+d.text((40, 415), "15.05.1992", fill=(10, 10, 10), font=f_val)
+im.save(r"${imgPath}")
+`;
+
+  try {
+    execFileSync('python', ['-c', pyScript], { stdio: 'pipe' });
+    const res = await scanCnicImages({ frontFilePath: imgPath });
+    assert.equal(res.fullName, 'Imran Ahmed');
+    assert.equal(res.fatherOrHusbandName, 'Abdul Rauf');
+    assert.equal(res.cnicNumber, '61101-1234567-1');
+    assert.equal(res.dateOfBirth, '15/05/1992');
+  } finally {
+    await terminateTesseractWorker();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
