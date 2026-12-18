@@ -324,7 +324,7 @@ class ApiClient {
       );
     }
 
-    final effectiveTimeout = timeout ?? const Duration(seconds: 25);
+    final effectiveTimeout = timeout ?? const Duration(seconds: 45);
 
     try {
       final streamed = await _httpClient.send(request).timeout(effectiveTimeout);

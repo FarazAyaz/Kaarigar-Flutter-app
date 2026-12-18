@@ -53,7 +53,7 @@ const env = {
     return cleanEnvValue(process.env.GEMINI_API_KEY);
   },
   get geminiModel() {
-    return cleanEnvValue(process.env.GEMINI_MODEL) || 'gemini-2.0-flash';
+    return cleanEnvValue(process.env.GEMINI_MODEL) || 'gemini-3.8-flash';
   },
   get openaiApiKey() {
     return cleanEnvValue(process.env.OPENAI_API_KEY);

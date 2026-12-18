@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const env = require('../../utils/env');
 
-const GEMINI_TIMEOUT_MS = env.llmTimeoutMs || 15000;
+const GEMINI_TIMEOUT_MS = Math.max(env.llmTimeoutMs || 0, 28000);
 const MAX_IMAGE_BYTES =
   (Number.parseInt(process.env.UPLOAD_MAX_MB || '5', 10) || 5) * 1024 * 1024;
 
@@ -242,13 +242,19 @@ async function generateJson({
       }
       return parsed;
     } catch (err) {
+      if (err?.name === 'AbortError') {
+        console.warn(`[gemini] Request timed out after ${GEMINI_TIMEOUT_MS}ms for model=${model}`);
+        throw makeGeminiError(
+          `Gemini API request timed out after ${GEMINI_TIMEOUT_MS}ms`,
+          'GEMINI_TIMEOUT',
+          504
+        );
+      }
       lastError = err;
-      const isRetryable =
-        attempt === 1 &&
-        (err.name === 'AbortError' || /HTTP 5\d\d/.test(err.message || ''));
+      const isRetryable = attempt === 1 && /HTTP 5\d\d/.test(err.message || '');
       if (!isRetryable) {
-        if (!err.code) {
-          err.code = err.name === 'AbortError' ? 'GEMINI_TIMEOUT' : 'GEMINI_API_ERROR';
+        if (!err.code || typeof err.code !== 'string') {
+          err.code = 'GEMINI_API_ERROR';
         }
         throw err;
       }
