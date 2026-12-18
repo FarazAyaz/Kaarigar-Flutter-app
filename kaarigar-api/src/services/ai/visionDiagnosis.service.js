@@ -248,6 +248,7 @@ function buildClarificationPayload({
 
 function buildGracefulUnavailableResponse({
   reasonCode,
+  errorCode = null,
   hasTextOrHint,
   fallbackBaseline,
   photoUrls,
@@ -291,6 +292,7 @@ function buildGracefulUnavailableResponse({
       clarificationNeededEn: msg.en,
       clarificationNeededUr: msg.ur,
       visionStatus: reasonCode,
+      visionErrorCode: errorCode,
       imageAnalyzed: false,
       isRelevant: null,
       transcript: audioTranscript || null,
@@ -302,27 +304,30 @@ function buildGracefulUnavailableResponse({
   }
 
   // Photo-only request with no text: NEVER invent a trade or fault!
-  return buildClarificationPayload({
-    visionStatus: reasonCode,
-    detectedObject: null,
-    visibleIssue: null,
-    confidence: 0,
-    confidenceLevel: 'low',
-    clarificationEn: msg.en,
-    clarificationUr: msg.ur,
-    titleEn: msg.titleEn,
-    titleUr: msg.titleUr,
-    summaryEn: msg.en,
-    summaryUr: msg.ur,
-    photoUrls,
-    transcript: audioTranscript || null,
-    locale,
-    source: 'fallback',
-    usedFallback: true,
-    fallbackNoticeEn: msg.en,
-    fallbackNoticeUr: msg.ur,
-    imageAnalyzed: false,
-  });
+  return {
+    ...buildClarificationPayload({
+      visionStatus: reasonCode,
+      detectedObject: null,
+      visibleIssue: null,
+      confidence: 0,
+      confidenceLevel: 'low',
+      clarificationEn: msg.en,
+      clarificationUr: msg.ur,
+      titleEn: msg.titleEn,
+      titleUr: msg.titleUr,
+      summaryEn: msg.en,
+      summaryUr: msg.ur,
+      photoUrls,
+      transcript: audioTranscript || null,
+      locale,
+      source: 'fallback',
+      usedFallback: true,
+      fallbackNoticeEn: msg.en,
+      fallbackNoticeUr: msg.ur,
+      imageAnalyzed: false,
+    }),
+    visionErrorCode: errorCode,
+  };
 }
 
 /**
@@ -428,6 +433,7 @@ async function analyzeDiagnosisImages({
     }
     return buildGracefulUnavailableResponse({
       reasonCode: 'error',
+      errorCode: code,
       hasTextOrHint,
       fallbackBaseline,
       photoUrls,
@@ -440,6 +446,7 @@ async function analyzeDiagnosisImages({
   if (!parsed.success) {
     return buildGracefulUnavailableResponse({
       reasonCode: 'error',
+      errorCode: 'VISION_SCHEMA_MISMATCH',
       hasTextOrHint,
       fallbackBaseline,
       photoUrls,

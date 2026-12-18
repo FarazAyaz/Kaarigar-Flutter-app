@@ -172,6 +172,7 @@ async function generateJson({
       });
 
       if (response.status === 429) {
+        console.warn(`[gemini] HTTP 429 rate limit for model=${model}`);
         throw makeGeminiError(
           'Gemini API rate limit or quota exceeded (HTTP 429)',
           'GEMINI_RATE_LIMIT',
@@ -180,18 +181,33 @@ async function generateJson({
       }
 
       if (response.status === 400) {
+        const errBody = await response.json().catch(() => null);
+        const reason = errBody?.error?.status || 'BAD_REQUEST';
+        console.warn(`[gemini] HTTP 400 (${reason}) for model=${model}`);
         throw makeGeminiError(
-          'Gemini API rejected the image or request payload (HTTP 400)',
+          `Gemini API HTTP 400 (${reason})`,
           'GEMINI_BAD_REQUEST',
           400
         );
       }
 
       if (response.status === 401 || response.status === 403) {
+        const errBody = await response.json().catch(() => null);
+        const reason = errBody?.error?.status || 'AUTH_ERROR';
+        console.warn(`[gemini] HTTP ${response.status} (${reason}) for model=${model}`);
         throw makeGeminiError(
-          'Gemini API authentication failed',
+          `Gemini API authentication failed (HTTP ${response.status})`,
           'GEMINI_AUTH_ERROR',
           response.status
+        );
+      }
+
+      if (response.status === 404) {
+        console.warn(`[gemini] HTTP 404 model not found: model=${model}`);
+        throw makeGeminiError(
+          `Gemini model not found (HTTP 404): ${model}`,
+          'GEMINI_MODEL_NOT_FOUND',
+          404
         );
       }
 
