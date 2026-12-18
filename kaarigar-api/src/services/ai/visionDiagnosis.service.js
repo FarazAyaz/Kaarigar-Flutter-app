@@ -365,6 +365,7 @@ async function analyzeDiagnosisImages({
   if (!quotaAllowed) {
     return buildGracefulUnavailableResponse({
       reasonCode: 'rate_limited',
+      errorCode: 'GEMINI_RATE_LIMIT',
       hasTextOrHint,
       fallbackBaseline,
       photoUrls,
@@ -408,6 +409,7 @@ async function analyzeDiagnosisImages({
     if (code === 'GEMINI_KEY_MISSING') {
       return buildGracefulUnavailableResponse({
         reasonCode: 'api_key_missing',
+        errorCode: 'GEMINI_KEY_MISSING',
         hasTextOrHint,
         fallbackBaseline,
         photoUrls,
@@ -418,6 +420,7 @@ async function analyzeDiagnosisImages({
     if (code === 'GEMINI_RATE_LIMIT') {
       return buildGracefulUnavailableResponse({
         reasonCode: 'rate_limited',
+        errorCode: 'GEMINI_RATE_LIMIT',
         hasTextOrHint,
         fallbackBaseline,
         photoUrls,
