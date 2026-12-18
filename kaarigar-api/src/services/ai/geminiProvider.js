@@ -1,7 +1,24 @@
 const fs = require('node:fs');
 const env = require('../../utils/env');
 
-const GEMINI_TIMEOUT_MS = env.llmTimeoutMs || 12000;
+const GEMINI_TIMEOUT_MS = env.llmTimeoutMs || 15000;
+const MAX_IMAGE_BYTES =
+  (Number.parseInt(process.env.UPLOAD_MAX_MB || '5', 10) || 5) * 1024 * 1024;
+
+function getApiKey() {
+  return env.geminiApiKey;
+}
+
+function getModel() {
+  return env.geminiModel;
+}
+
+function makeGeminiError(message, code, status = null) {
+  const err = new Error(message);
+  err.code = code;
+  if (status) err.status = status;
+  return err;
+}
 
 function extractJsonObject(text) {
   if (!text || typeof text !== 'string') return null;
@@ -23,23 +40,82 @@ function extractJsonObject(text) {
   }
 }
 
+/**
+ * Checks real file header (magic bytes) so renamed text/corrupt files are
+ * rejected before sending anything to Gemini Vision.
+ */
+function detectImageMimeFromBytes(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return 'image/png';
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
+
+function validateImageFile(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) {
+    return { valid: false, reason: 'Image file could not be found.' };
+  }
+  const stat = fs.statSync(filePath);
+  if (stat.size <= 0) {
+    return { valid: false, reason: 'Uploaded image file is empty.' };
+  }
+  if (stat.size > MAX_IMAGE_BYTES) {
+    return { valid: false, reason: 'Image file exceeds the maximum allowed size.' };
+  }
+
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const header = Buffer.alloc(12);
+    const bytesRead = fs.readSync(fd, header, 0, 12, 0);
+    const detectedMime = detectImageMimeFromBytes(header.subarray(0, bytesRead));
+    if (!detectedMime) {
+      return {
+        valid: false,
+        reason: 'Invalid or corrupted image file. Please upload a valid JPG, PNG, or WebP photo.',
+      };
+    }
+    return { valid: true, mimeType: detectedMime };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 function fileToInlinePart(filePath, mimeType) {
   const bytes = fs.readFileSync(filePath);
+  const detectedMime = detectImageMimeFromBytes(bytes);
   return {
     inlineData: {
-      mimeType: mimeType || 'application/octet-stream',
+      mimeType: detectedMime || mimeType || 'application/octet-stream',
       data: bytes.toString('base64'),
     },
   };
 }
 
 function isConfigured() {
-  return env.isRealSecret(env.geminiApiKey);
+  return env.isRealSecret(getApiKey());
 }
 
 /**
  * Calls Google Gemini REST API for strict JSON output.
- * Supports either single-turn `userParts` or multi-turn `contents` array.
+ * API key is sent in the `x-goog-api-key` header (never placed in URLs or logs).
  */
 async function generateJson({
   systemPrompt,
@@ -47,14 +123,15 @@ async function generateJson({
   contents,
   temperature = 0.2,
 }) {
-  if (!isConfigured()) {
-    throw new Error('GEMINI_API_KEY is not configured');
+  const apiKey = getApiKey();
+  if (!env.isRealSecret(apiKey)) {
+    throw makeGeminiError('GEMINI_API_KEY is not configured', 'GEMINI_KEY_MISSING');
   }
 
-  const model = env.geminiModel || 'gemini-2.0-flash';
+  const model = getModel();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
-  )}:generateContent?key=${encodeURIComponent(env.geminiApiKey)}`;
+  )}:generateContent`;
 
   const resolvedContents =
     Array.isArray(contents) && contents.length > 0
@@ -86,22 +163,53 @@ async function generateJson({
     try {
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         signal: controller.signal,
         body: payloadBody,
       });
 
       if (response.status === 429) {
-        throw new Error('Gemini API quota exhausted (HTTP 429)');
+        throw makeGeminiError(
+          'Gemini API rate limit or quota exceeded (HTTP 429)',
+          'GEMINI_RATE_LIMIT',
+          429
+        );
+      }
+
+      if (response.status === 400) {
+        throw makeGeminiError(
+          'Gemini API rejected the image or request payload (HTTP 400)',
+          'GEMINI_BAD_REQUEST',
+          400
+        );
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        throw makeGeminiError(
+          'Gemini API authentication failed',
+          'GEMINI_AUTH_ERROR',
+          response.status
+        );
       }
 
       if (response.status >= 500 && attempt === 1) {
-        lastError = new Error(`Gemini API HTTP ${response.status}`);
+        lastError = makeGeminiError(
+          `Gemini API HTTP ${response.status}`,
+          'GEMINI_API_ERROR',
+          response.status
+        );
         continue;
       }
 
       if (!response.ok) {
-        throw new Error(`Gemini API HTTP ${response.status}`);
+        throw makeGeminiError(
+          `Gemini API HTTP ${response.status}`,
+          'GEMINI_API_ERROR',
+          response.status
+        );
       }
 
       const data = await response.json();
@@ -111,7 +219,10 @@ async function generateJson({
           .join('') || '';
       const parsed = extractJsonObject(text);
       if (!parsed) {
-        throw new Error('Gemini returned non-JSON output');
+        throw makeGeminiError(
+          'Gemini returned non-JSON output',
+          'GEMINI_INVALID_JSON'
+        );
       }
       return parsed;
     } catch (err) {
@@ -120,6 +231,9 @@ async function generateJson({
         attempt === 1 &&
         (err.name === 'AbortError' || /HTTP 5\d\d/.test(err.message || ''));
       if (!isRetryable) {
+        if (!err.code) {
+          err.code = err.name === 'AbortError' ? 'GEMINI_TIMEOUT' : 'GEMINI_API_ERROR';
+        }
         throw err;
       }
     } finally {
@@ -127,11 +241,13 @@ async function generateJson({
     }
   }
 
-  throw lastError || new Error('Gemini request failed');
+  throw lastError || makeGeminiError('Gemini request failed', 'GEMINI_API_ERROR');
 }
 
 module.exports = {
   isConfigured,
   generateJson,
   fileToInlinePart,
+  validateImageFile,
+  detectImageMimeFromBytes,
 };

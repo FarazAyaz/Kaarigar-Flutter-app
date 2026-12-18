@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { z } = require('zod');
+const env = require('../../utils/env');
 const prisma = require('../../utils/prisma');
 const gemini = require('./geminiProvider');
 const openai = require('./openaiProvider');
@@ -9,6 +10,10 @@ const {
   applySafetyOverride,
   buildRuleBasedDiagnosis,
 } = require('./diagnosisEngine');
+const {
+  analyzeDiagnosisImages,
+  confidenceLevelFromNumber,
+} = require('./visionDiagnosis.service');
 
 const VALID_CATEGORIES = ['electrician', 'plumber', 'ac', 'carpenter', 'mechanic', 'painter'];
 const VALID_URGENCIES = ['now', 'today', 'scheduled'];
@@ -117,12 +122,18 @@ async function diagnoseProblem({
     : [];
   const hasMedia = photoFiles.length > 0 || Boolean(audioFile);
 
+  const providerMode = gemini.isConfigured()
+    ? `gemini:${env.geminiModel}`
+    : openai.isConfigured()
+      ? 'openai'
+      : 'fallback';
   const cacheKey = !hasMedia
     ? makeCacheKey('diagnose_v2', {
         text: cleanText.toLowerCase(),
         answers: cleanAnswers.map((a) => a.toLowerCase()),
         categoryHint: categoryHint || '',
         locale,
+        providerMode,
       })
     : null;
 
@@ -159,10 +170,28 @@ async function diagnoseProblem({
     locale,
   });
 
+  // When one or more images are uploaded, route directly through Gemini Vision
+  // so the actual image is analyzed honestly without inventing objects or damage.
+  if (photoFiles.length > 0) {
+    const quotaAllowed = checkAndIncrementQuota(userId);
+    const visionResult = await analyzeDiagnosisImages({
+      photoFiles,
+      cleanText,
+      audioTranscript,
+      cleanAnswers,
+      categoryHint,
+      locale,
+      fallbackBaseline,
+      quotaAllowed,
+    });
+    return { ...visionResult, cached: false };
+  }
+
   const canUseGemini = gemini.isConfigured() && checkAndIncrementQuota(userId);
   const canUseOpenAi = !canUseGemini && openai.isConfigured() && checkAndIncrementQuota(userId);
 
   let result = null;
+  let liveAiErrorCode = null;
   if (canUseGemini || canUseOpenAi) {
     try {
       const systemPrompt = [
@@ -276,20 +305,56 @@ async function diagnoseProblem({
           combinedText
         );
       }
-    } catch (_) {
+    } catch (err) {
+      liveAiErrorCode = err?.code || 'AI_PROVIDER_ERROR';
+      if (process.env.NODE_ENV !== 'test') {
+        console.warn(`[ai:diagnose] Live AI call failed (${liveAiErrorCode})`);
+      }
       result = null;
     }
   }
 
   if (!result) {
+    const attemptedLiveAi = canUseGemini || canUseOpenAi;
     result = {
       ...fallbackBaseline,
       transcript: audioTranscript || null,
-      photoUrls: photoFiles.map((f) => `/uploads/photos/${f.filename}`),
+      photoUrls: [],
+      ...(attemptedLiveAi
+        ? {
+            fallbackNoticeEn:
+              liveAiErrorCode === 'GEMINI_RATE_LIMIT'
+                ? 'Live AI is temporarily busy (rate limit reached). Showing rule-based troubleshooting guidance instead.'
+                : 'Live AI was temporarily unavailable. Showing rule-based troubleshooting guidance instead.',
+            fallbackNoticeUr:
+              liveAiErrorCode === 'GEMINI_RATE_LIMIT'
+                ? 'لائیو AI عارضی طور پر مصروف ہے۔ فی الحال رول بیسڈ رہنمائی دکھائی جا رہی ہے۔'
+                : 'لائیو AI فی الحال دستیاب نہیں ہو سکا، اس لیے رول بیسڈ رہنمائی دکھائی جا رہی ہے۔',
+          }
+        : {}),
     };
   }
 
-  if (cacheKey) {
+  // Attach consistent vision/structured fields on text-only responses for a uniform contract
+  result = {
+    detectedObject: null,
+    visibleIssue: null,
+    confidenceLevel: confidenceLevelFromNumber(result.confidence),
+    suggestedServiceCategory: result.category || null,
+    clarificationNeeded: null,
+    clarificationNeededEn: null,
+    clarificationNeededUr: null,
+    visionStatus: 'not_requested',
+    imageAnalyzed: false,
+    isRelevant: true,
+    ...result,
+  };
+
+  // Cache successful live AI results (and offline fallback when no live provider is configured),
+  // but never cache a temporary failure when a live provider key IS configured.
+  const shouldCache =
+    cacheKey && !(result.usedFallback && (canUseGemini || canUseOpenAi));
+  if (shouldCache) {
     await setCached(cacheKey, 'diagnose', result);
   }
   return { ...result, cached: false };

@@ -288,6 +288,15 @@ class AiDiagnosisModel {
     this.usedFallback = false,
     this.fallbackNoticeEn,
     this.fallbackNoticeUr,
+    this.detectedObject,
+    this.visibleIssue,
+    this.confidenceLevel = 'medium',
+    this.suggestedServiceCategory,
+    this.clarificationNeeded,
+    this.clarificationNeededEn,
+    this.clarificationNeededUr,
+    this.visionStatus = 'not_requested',
+    this.imageAnalyzed = false,
   });
 
   final String issueTitle;
@@ -322,6 +331,42 @@ class AiDiagnosisModel {
   final bool usedFallback;
   final String? fallbackNoticeEn;
   final String? fallbackNoticeUr;
+
+  // Gemini Vision structured fields
+  final String? detectedObject;
+  final String? visibleIssue;
+  final String confidenceLevel;
+  final ServiceCategory? suggestedServiceCategory;
+  final String? clarificationNeeded;
+  final String? clarificationNeededEn;
+  final String? clarificationNeededUr;
+  final String visionStatus;
+  final bool imageAnalyzed;
+
+  bool get hasSuggestedCategory => suggestedServiceCategory != null;
+
+  bool get hasVisionCard =>
+      visionStatus != 'not_requested' ||
+      (detectedObject != null && detectedObject!.isNotEmpty) ||
+      (visibleIssue != null && visibleIssue!.isNotEmpty) ||
+      (clarificationNeeded != null && clarificationNeeded!.isNotEmpty);
+
+  String? localizedClarification(bool isUrdu) {
+    if (isUrdu &&
+        clarificationNeededUr != null &&
+        clarificationNeededUr!.isNotEmpty) {
+      return clarificationNeededUr;
+    }
+    if (!isUrdu &&
+        clarificationNeededEn != null &&
+        clarificationNeededEn!.isNotEmpty) {
+      return clarificationNeededEn;
+    }
+    if (clarificationNeeded != null && clarificationNeeded!.isNotEmpty) {
+      return clarificationNeeded;
+    }
+    return null;
+  }
 
   String localizedTitle(bool isUrdu) {
     if (isUrdu && issueTitleUr.isNotEmpty) return issueTitleUr;
@@ -407,6 +452,15 @@ class AiDiagnosisModel {
       usedFallback: usedFallback,
       fallbackNoticeEn: fallbackNoticeEn,
       fallbackNoticeUr: fallbackNoticeUr,
+      detectedObject: detectedObject,
+      visibleIssue: visibleIssue,
+      confidenceLevel: confidenceLevel,
+      suggestedServiceCategory: suggestedServiceCategory,
+      clarificationNeeded: clarificationNeeded,
+      clarificationNeededEn: clarificationNeededEn,
+      clarificationNeededUr: clarificationNeededUr,
+      visionStatus: visionStatus,
+      imageAnalyzed: imageAnalyzed,
     );
   }
 
@@ -419,14 +473,33 @@ class AiDiagnosisModel {
     final rawFollowUps = json['followUpQuestions'];
     final rawSafety = json['safetyAlert'];
     final sourceStr = json['source']?.toString() ?? 'fallback';
+    final parsedCategory = ServiceCategory.fromApi(json['category']?.toString());
+    final hasExplicitSuggested = json.containsKey('suggestedServiceCategory');
+    final suggestedCat = hasExplicitSuggested
+        ? ServiceCategory.fromApi(json['suggestedServiceCategory']?.toString())
+        : parsedCategory;
+    final confDouble = (json['confidence'] as num?)?.toDouble() ?? 0.75;
+    final rawConfLevel = json['confidenceLevel']?.toString().trim().toLowerCase();
+    final confLevel =
+        (rawConfLevel == 'high' ||
+                rawConfLevel == 'medium' ||
+                rawConfLevel == 'low')
+            ? rawConfLevel!
+            : (confDouble >= 0.78
+                ? 'high'
+                : (confDouble < 0.5 ? 'low' : 'medium'));
+
+    String? optStr(dynamic v) {
+      final s = v?.toString().trim();
+      return (s == null || s.isEmpty) ? null : s;
+    }
 
     return AiDiagnosisModel(
       issueTitle: json['issueTitle']?.toString() ?? 'Home repair issue',
       explanation: json['explanation']?.toString() ?? '',
       urduBrief: json['urduBrief']?.toString() ?? '',
-      confidence: (json['confidence'] as num?)?.toDouble() ?? 0.75,
-      category: ServiceCategory.fromApi(json['category']?.toString()) ??
-          ServiceCategory.electrician,
+      confidence: confDouble,
+      category: suggestedCat ?? parsedCategory ?? ServiceCategory.electrician,
       urgencySuggestion:
           BookingUrgency.fromApi(json['urgencySuggestion']?.toString()),
       priceMin: (json['priceMin'] as num?)?.toInt() ?? 800,
@@ -463,6 +536,15 @@ class AiDiagnosisModel {
       usedFallback: json['usedFallback'] == true || sourceStr == 'fallback',
       fallbackNoticeEn: json['fallbackNoticeEn']?.toString(),
       fallbackNoticeUr: json['fallbackNoticeUr']?.toString(),
+      detectedObject: optStr(json['detectedObject']),
+      visibleIssue: optStr(json['visibleIssue']),
+      confidenceLevel: confLevel,
+      suggestedServiceCategory: suggestedCat,
+      clarificationNeeded: optStr(json['clarificationNeeded']),
+      clarificationNeededEn: optStr(json['clarificationNeededEn']),
+      clarificationNeededUr: optStr(json['clarificationNeededUr']),
+      visionStatus: optStr(json['visionStatus']) ?? 'not_requested',
+      imageAnalyzed: json['imageAnalyzed'] == true,
     );
   }
 }

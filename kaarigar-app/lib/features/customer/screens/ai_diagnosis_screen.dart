@@ -1122,6 +1122,12 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
         const SizedBox(height: AppSpacing.md),
       ],
 
+      // 2.5 GEMINI VISION IMAGE INSPECTION CARD (when a photo was uploaded)
+      if (diag.hasVisionCard) ...[
+        _buildVisionInspectionCard(context, diag, loc, isUrdu),
+        const SizedBox(height: AppSpacing.md),
+      ],
+
       // 3. INTERACTIVE FOLLOW-UP QUESTIONS CARD (when input was insufficient)
       if (diag.needsFollowUp &&
           diag.followUpQuestions.isNotEmpty &&
@@ -1182,58 +1188,59 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
 
-            // Recommended Professional Service Category
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? diag.category.tileFg.withValues(alpha: 0.16)
-                    : diag.category.tileBg,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: diag.category.tileFg.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
+            // Recommended Professional Service Category (shown only when a valid trade matches)
+            if (diag.hasSuggestedCategory)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? diag.category.tileFg.withValues(alpha: 0.16)
+                      : diag.category.tileBg,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: diag.category.tileFg.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        diag.category.icon,
+                        size: 22,
+                        color: diag.category.tileFg,
+                      ),
                     ),
-                    child: Icon(
-                      diag.category.icon,
-                      size: 22,
-                      color: diag.category.tileFg,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          loc.t(
-                            'Recommended Service Category',
-                            'تجویز کردہ کاریگر / سروس',
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            loc.t(
+                              'Recommended Service Category',
+                              'تجویز کردہ کاریگر / سروس',
+                            ),
+                            style: theme.textTheme.labelSmall,
                           ),
-                          style: theme.textTheme.labelSmall,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          isUrdu
-                              ? diag.category.urduLabel
-                              : diag.category.label,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: diag.category.tileFg,
-                            fontWeight: FontWeight.w700,
+                          const SizedBox(height: 2),
+                          Text(
+                            isUrdu
+                                ? diag.category.urduLabel
+                                : diag.category.label,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: diag.category.tileFg,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
 
             // Urdu brief helper when viewing in English
             if (!isUrdu && diag.urduBrief.isNotEmpty) ...[
@@ -1362,54 +1369,176 @@ class _AiDiagnosisScreenState extends State<AiDiagnosisScreen> {
         ),
       ],
 
-      // 8. OPTIONAL AI FAIR PRICE ESTIMATION SECTION (after diagnosis)
-      const SizedBox(height: AppSpacing.md),
-      _buildFairPriceSection(context, loc, isUrdu),
+      // 8. OPTIONAL AI FAIR PRICE ESTIMATION SECTION (only when a Kaarigar trade matched)
+      if (diag.hasSuggestedCategory) ...[
+        const SizedBox(height: AppSpacing.md),
+        _buildFairPriceSection(context, loc, isUrdu),
 
-      // 9. CONTINUE TO WORKER SEARCH / BOOKING CARD
-      const SizedBox(height: AppSpacing.md),
-      AppCard(
-        borderRadius: 20,
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              loc.t('When do you need a technician?', 'آپ کو کاریگر کب چاہیے؟'),
-              style: theme.textTheme.titleSmall,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: BookingUrgency.values.map((u) {
-                final selected = _selectedUrgency == u;
-                return ChoiceChip(
-                  label: Text(isUrdu ? u.urduLabel : u.label),
-                  selected: selected,
-                  selectedColor: colors.primary,
-                  labelStyle: TextStyle(
-                    color: selected ? colors.onPrimary : sem.textPrimary,
+        // 9. CONTINUE TO WORKER SEARCH / BOOKING CARD
+        const SizedBox(height: AppSpacing.md),
+        AppCard(
+          borderRadius: 20,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                loc.t('When do you need a technician?', 'آپ کو کاریگر کب چاہیے؟'),
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: BookingUrgency.values.map((u) {
+                  final selected = _selectedUrgency == u;
+                  return ChoiceChip(
+                    label: Text(isUrdu ? u.urduLabel : u.label),
+                    selected: selected,
+                    selectedColor: colors.primary,
+                    labelStyle: TextStyle(
+                      color: selected ? colors.onPrimary : sem.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    onSelected: (_) => setState(() => _selectedUrgency = u),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppButton(
+                key: const ValueKey('diagnosis_find_workers_btn'),
+                label: loc.t(
+                  'Find Recommended ${diag.category.label}s',
+                  'تجویز کردہ ${diag.category.urduLabel} تلاش کریں',
+                ),
+                trailingIcon: Icons.arrow_forward_rounded,
+                onPressed: _findMatchingWorkers,
+              ),
+            ],
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget _buildVisionInspectionCard(
+    BuildContext context,
+    AiDiagnosisModel diag,
+    LocaleProvider loc,
+    bool isUrdu,
+  ) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final sem = context.semanticColors;
+    final clarification = diag.localizedClarification(isUrdu);
+    final isWarning =
+        diag.visionStatus == 'unrelated' ||
+        diag.visionStatus == 'unclear' ||
+        !diag.imageAnalyzed;
+
+    final confidenceLabel = switch (diag.confidenceLevel) {
+      'high' => loc.t('High confidence', 'زیادہ یقین'),
+      'low' => loc.t('Low confidence', 'کم یقین'),
+      _ => loc.t('Medium confidence', 'درمیانہ یقین'),
+    };
+
+    return AppCard(
+      key: const ValueKey('diagnosis_vision_card'),
+      borderRadius: 20,
+      backgroundColor: isWarning ? sem.warningSurface : null,
+      borderColor: isWarning ? sem.warning.withValues(alpha: 0.45) : null,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                diag.imageAnalyzed
+                    ? Icons.image_search_rounded
+                    : Icons.image_not_supported_outlined,
+                size: 20,
+                color: isWarning ? sem.warning : colors.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  loc.t('Image Inspection', 'تصویر کا معائنہ'),
+                  style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
-                  onSelected: (_) => setState(() => _selectedUrgency = u),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppButton(
-              key: const ValueKey('diagnosis_find_workers_btn'),
-              label: loc.t(
-                'Find Recommended ${diag.category.label}s',
-                'تجویز کردہ ${diag.category.urduLabel} تلاش کریں',
+                ),
               ),
-              trailingIcon: Icons.arrow_forward_rounded,
-              onPressed: _findMatchingWorkers,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isWarning
+                      ? sem.warning.withValues(alpha: 0.15)
+                      : sem.tealSurface,
+                  borderRadius: AppSpacing.borderRadiusPill,
+                ),
+                child: Text(
+                  confidenceLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: isWarning ? sem.warning : colors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (diag.detectedObject != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '${loc.t('Detected Object', 'شناخت شدہ چیز')}: ${diag.detectedObject}',
+              key: const ValueKey('diagnosis_detected_object'),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
-        ),
+          if (diag.visibleIssue != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              '${loc.t('Visible Issue', 'ظاہر خرابی')}: ${diag.visibleIssue}',
+              key: const ValueKey('diagnosis_visible_issue'),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ] else if (diag.imageAnalyzed) ...[
+            const SizedBox(height: 4),
+            Text(
+              loc.t(
+                'Visible Issue: No physical damage clearly visible in this photo.',
+                'ظاہر خرابی: اس تصویر میں کوئی واضح ظاہری نقصان نظر نہیں آیا۔',
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: sem.textSecondary,
+              ),
+            ),
+          ],
+          if (clarification != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              clarification,
+              key: const ValueKey('diagnosis_vision_clarification'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: sem.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              onPressed: _isAnalyzing
+                  ? null
+                  : () => _pickPhoto(ImageSource.gallery),
+              icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+              label: Text(
+                loc.t('Upload Clearer Photo', 'واضح تصویر اپ لوڈ کریں'),
+              ),
+            ),
+          ],
+        ],
       ),
-    ];
+    );
   }
 
   Widget _buildFairPriceSection(

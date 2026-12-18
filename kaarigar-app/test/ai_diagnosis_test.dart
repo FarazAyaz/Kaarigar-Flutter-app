@@ -388,4 +388,176 @@ void main() {
       expect(find.byKey(const ValueKey('diagnosis_safe_checks_card')), findsNothing);
     },
   );
+
+  testWidgets(
+    'AI Diagnosis Vision: renders detected object, visible issue, and trade for a relevant image',
+    (tester) async {
+      tester.view.physicalSize = const Size(430, 1800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final mockClient = MockClient((req) async {
+        if (req.url.path == '/ai/diagnose' && req.method == 'POST') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'detectedObject': 'Under-sink PVC water pipe',
+                'visibleIssue': 'Water droplets visible around the elbow joint',
+                'confidence': 0.88,
+                'confidenceLevel': 'high',
+                'suggestedServiceCategory': 'plumber',
+                'clarificationNeeded': null,
+                'visionStatus': 'relevant',
+                'imageAnalyzed': true,
+                'issueTitle': 'Possible Under-Sink Pipe Leak',
+                'issueTitleEn': 'Possible Under-Sink Pipe Leak',
+                'issueTitleUr': 'پائپ جوائنٹ سے ممکنہ لیکج',
+                'explanation': 'Visible moisture around the pipe elbow joint.',
+                'summaryEn': 'Visible moisture around the pipe elbow joint.',
+                'summaryUr': 'پائپ کے جوڑ پر پانی نظر آ رہا ہے۔',
+                'urduBrief': 'پائپ کے جوڑ پر پانی نظر آ رہا ہے۔',
+                'category': 'plumber',
+                'urgencySuggestion': 'today',
+                'priceMin': 900,
+                'priceMax': 1800,
+                'source': 'gemini_vision',
+                'usedFallback': false,
+                'possibleCausesEn': ['Loose threaded fitting'],
+                'safeBasicChecksEn': ['Place a bucket underneath'],
+                'professionalTasksEn': ['Replace worn gasket and re-seal joint'],
+                'safetyAlert': {'isDangerous': false, 'level': 'none'},
+              },
+            }),
+            200,
+            headers: utf8Json,
+          );
+        }
+        return http.Response('{}', 404, headers: utf8Json);
+      });
+
+      final storage = InMemorySecureStorage();
+      await storage.saveToken('customer-jwt');
+      final apiClient = ApiClient(storage: storage, httpClient: mockClient);
+      final repo = CustomerRepository(apiClient);
+      final provider = CustomerProvider(repository: repo);
+
+      await tester.pumpWidget(
+        buildHarness(
+          client: mockClient,
+          voiceService: _FakeVoiceService(),
+          customerProvider: provider,
+          customerRepository: repo,
+          localeProvider: LocaleProvider(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('diagnosis_problem_input')),
+        'Pipe leaking',
+      );
+      await tester.tap(find.byKey(const ValueKey('diagnosis_analyze_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('diagnosis_vision_card')), findsOneWidget);
+      expect(find.textContaining('Under-sink PVC water pipe'), findsOneWidget);
+      expect(
+        find.textContaining('Water droplets visible around the elbow joint'),
+        findsOneWidget,
+      );
+      expect(find.text('High confidence'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('diagnosis_find_workers_btn')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(const ValueKey('diagnosis_find_workers_btn')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'AI Diagnosis Vision: unrelated image (laptop) asks for relevant photo and hides worker booking CTA',
+    (tester) async {
+      tester.view.physicalSize = const Size(430, 1800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final mockClient = MockClient((req) async {
+        if (req.url.path == '/ai/diagnose' && req.method == 'POST') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'detectedObject': 'Laptop',
+                'visibleIssue': null,
+                'confidence': 0.92,
+                'confidenceLevel': 'high',
+                'suggestedServiceCategory': null,
+                'clarificationNeeded':
+                    'This photo shows a laptop, which is outside Kaarigar home-service trades. Please upload a relevant photo.',
+                'clarificationNeededEn':
+                    'This photo shows a laptop, which is outside Kaarigar home-service trades. Please upload a relevant photo.',
+                'visionStatus': 'unrelated',
+                'imageAnalyzed': true,
+                'issueTitle': 'Not a Home-Service Issue (Laptop)',
+                'issueTitleEn': 'Not a Home-Service Issue (Laptop)',
+                'explanation': 'A laptop was detected in this photo.',
+                'summaryEn': 'A laptop was detected in this photo.',
+                'urduBrief': 'تصویر میں لیپ ٹاپ نظر آ رہا ہے۔',
+                'category': null,
+                'urgencySuggestion': 'scheduled',
+                'priceMin': 0,
+                'priceMax': 0,
+                'source': 'gemini_vision',
+                'usedFallback': false,
+                'possibleCausesEn': [],
+                'safeBasicChecksEn': [],
+                'professionalTasksEn': [],
+                'safetyAlert': {'isDangerous': false, 'level': 'none'},
+              },
+            }),
+            200,
+            headers: utf8Json,
+          );
+        }
+        return http.Response('{}', 404, headers: utf8Json);
+      });
+
+      final storage = InMemorySecureStorage();
+      await storage.saveToken('customer-jwt');
+      final apiClient = ApiClient(storage: storage, httpClient: mockClient);
+      final repo = CustomerRepository(apiClient);
+      final provider = CustomerProvider(repository: repo);
+
+      await tester.pumpWidget(
+        buildHarness(
+          client: mockClient,
+          voiceService: _FakeVoiceService(),
+          customerProvider: provider,
+          customerRepository: repo,
+          localeProvider: LocaleProvider(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('diagnosis_problem_input')),
+        'Check this photo',
+      );
+      await tester.tap(find.byKey(const ValueKey('diagnosis_analyze_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('diagnosis_vision_card')), findsOneWidget);
+      expect(find.textContaining('Detected Object: Laptop'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('diagnosis_vision_clarification')),
+        findsOneWidget,
+      );
+      expect(find.text('Upload Clearer Photo'), findsOneWidget);
+      // Must NOT push customer to book a worker or estimate price for an unrelated laptop photo
+      expect(find.byKey(const ValueKey('diagnosis_find_workers_btn')), findsNothing);
+      expect(find.byKey(const ValueKey('price_estimate_request_card')), findsNothing);
+    },
+  );
 }

@@ -8,13 +8,27 @@ function requireEnv(key) {
   return value.trim();
 }
 
+function cleanEnvValue(value) {
+  if (typeof value !== 'string') return '';
+  let cleaned = value.trim();
+  // Strip accidental surrounding quotes (e.g., "AIza..." pasted in Railway Variables)
+  if (
+    cleaned.length >= 2 &&
+    ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+      (cleaned.startsWith("'") && cleaned.endsWith("'")))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  return cleaned;
+}
+
 function isRealSecret(value) {
-  if (!value || typeof value !== 'string') return false;
-  const trimmed = value.trim();
+  const trimmed = cleanEnvValue(value);
   if (trimmed.length < 12) return false;
   const lower = trimmed.toLowerCase();
   if (
     lower.startsWith('your_') ||
+    lower.startsWith('your-') ||
     lower.startsWith('replace-') ||
     lower.startsWith('replace_') ||
     lower.includes('placeholder') ||
@@ -34,16 +48,23 @@ const env = {
   databaseUrl: requireEnv('DATABASE_URL'),
   jwtSecret: requireEnv('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  // Server-side LLM & transcription keys (NEVER exposed to clients)
-  geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
-  geminiModel: (process.env.GEMINI_MODEL || 'gemini-2.0-flash').trim(),
-  openaiApiKey: (process.env.OPENAI_API_KEY || '').trim(),
+  // Server-side LLM & transcription keys (read dynamically from process.env, NEVER exposed to clients)
+  get geminiApiKey() {
+    return cleanEnvValue(process.env.GEMINI_API_KEY);
+  },
+  get geminiModel() {
+    return cleanEnvValue(process.env.GEMINI_MODEL) || 'gemini-2.0-flash';
+  },
+  get openaiApiKey() {
+    return cleanEnvValue(process.env.OPENAI_API_KEY);
+  },
   openaiBaseUrl: (
     process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1'
   ).trim(),
   openaiModel: (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim(),
   openaiWhisperModel: (process.env.OPENAI_WHISPER_MODEL || 'whisper-1').trim(),
   llmTimeoutMs: Number.parseInt(process.env.LLM_TIMEOUT_MS || '12000', 10),
+  cleanEnvValue,
   isRealSecret,
 };
 

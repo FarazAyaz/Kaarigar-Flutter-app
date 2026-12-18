@@ -618,7 +618,6 @@ function buildRuleBasedDiagnosis({
 
   let confidence = hadKnownCategory ? 0.68 : 0.45;
   if (hasSpecificSymptom) confidence += 0.14;
-  if (photoCount > 0) confidence += 0.06;
   if (hazard.isDangerous) confidence = 0.92;
   confidence = Number(Math.min(0.92, confidence).toFixed(2));
 

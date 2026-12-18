@@ -2,6 +2,7 @@ const os = require('node:os');
 const env = require('./utils/env');
 const prisma = require('./utils/prisma');
 const app = require('./app');
+const geminiProvider = require('./services/ai/geminiProvider');
 const { expireStalePendingBookings } = require('./services/booking.service');
 
 function getLanIpv4Addresses() {
@@ -35,6 +36,10 @@ async function start() {
     const server = app.listen(env.port, env.host, () => {
       console.log(
         `Kaarigar API listening on http://${env.host}:${env.port} (${env.nodeEnv})`
+      );
+      // Safe boolean-only diagnostic log (never logs API key values)
+      console.log(
+        `  Gemini AI: GEMINI_API_KEY configured=${geminiProvider.isConfigured()}, model=${env.geminiModel}`
       );
       console.log(`  Local: http://localhost:${env.port}/health`);
       for (const lan of getLanIpv4Addresses()) {
