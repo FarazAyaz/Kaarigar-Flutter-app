@@ -382,7 +382,7 @@ test('Gemini Env Config: reads process.env dynamically, strips accidental quotes
     delete process.env.GEMINI_API_KEY;
     delete process.env.GEMINI_MODEL;
     assert.equal(geminiProvider.isConfigured(), false);
-    assert.equal(env.geminiModel, 'gemini-3.8-flash');
+    assert.equal(env.geminiModel, 'gemini-3.5-flash-lite');
 
     // Placeholder key
     process.env.GEMINI_API_KEY = 'your_gemini_api_key_here';
