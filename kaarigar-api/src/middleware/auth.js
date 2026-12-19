@@ -53,6 +53,13 @@ async function authenticate(req, _res, next) {
       return next(new AppError('Authenticated user no longer exists.', 401));
     }
 
+    if (
+      (decoded.role && decoded.role !== user.role) ||
+      (decoded.email && decoded.email.toLowerCase() !== user.email.toLowerCase())
+    ) {
+      return next(new AppError('Authentication token does not match account.', 401));
+    }
+
     req.user = user;
     return next();
   } catch (err) {

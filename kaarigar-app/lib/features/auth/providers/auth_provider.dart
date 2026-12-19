@@ -49,6 +49,14 @@ class AuthProvider extends ChangeNotifier {
   bool _isBootstrapped = false;
   bool _isOfflineRestoreFailure = false;
   PendingBookingIntent? _pendingBooking;
+  int _sessionEpoch = 0;
+  VoidCallback? _onSessionReset;
+
+  /// Registers a callback that clears all user-scoped feature providers
+  /// whenever a session starts, switches, logs out, or expires.
+  void setSessionResetHandler(VoidCallback? handler) {
+    _onSessionReset = handler;
+  }
 
   AuthStatus get status => _status;
   UserModel? get user => _user;
@@ -87,6 +95,7 @@ class AuthProvider extends ChangeNotifier {
 
   /// Restores saved session on app start by validating stored JWT against GET /auth/me.
   Future<void> restoreSession() async {
+    final epoch = ++_sessionEpoch;
     _status = AuthStatus.unknown;
     _errorMessage = null;
     _fieldErrors = const {};
@@ -94,7 +103,10 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     _hasSeenOnboarding = await _storage.readOnboardingSeen();
+    if (epoch != _sessionEpoch) return;
+
     final savedToken = await _storage.readToken();
+    if (epoch != _sessionEpoch) return;
 
     if (savedToken == null || savedToken.isEmpty) {
       _user = null;
@@ -109,16 +121,22 @@ class AuthProvider extends ChangeNotifier {
       // Make token available to ApiClient before calling /auth/me
       _token = savedToken;
       final fetchedUser = await _repository.fetchCurrentUser();
+      if (epoch != _sessionEpoch) return;
+
       _user = fetchedUser;
       await _storage.saveUserRole(fetchedUser.role.apiValue);
+      if (epoch != _sessionEpoch) return;
+
       _status = AuthStatus.authenticated;
       _isBootstrapped = true;
       notifyListeners();
     } on ApiException catch (e) {
+      if (epoch != _sessionEpoch) return;
       if (e.isUnauthorized) {
         await _storage.clearAuth();
         _user = null;
         _token = null;
+        _onSessionReset?.call();
         _status = AuthStatus.unauthenticated;
         _isBootstrapped = true;
         notifyListeners();
@@ -130,6 +148,7 @@ class AuthProvider extends ChangeNotifier {
         notifyListeners();
       }
     } catch (_) {
+      if (epoch != _sessionEpoch) return;
       _errorMessage = 'Unable to restore session. Please try again.';
       _isOfflineRestoreFailure = true;
       _status = AuthStatus.error;
@@ -139,12 +158,14 @@ class AuthProvider extends ChangeNotifier {
 
   /// Allows user on Splash offline error state to sign out and proceed to Login.
   Future<void> resetToLogin() async {
+    _sessionEpoch += 1;
     await _storage.clearAuth();
     _user = null;
     _token = null;
     _errorMessage = null;
     _fieldErrors = const {};
     _isOfflineRestoreFailure = false;
+    _onSessionReset?.call();
     _status = AuthStatus.unauthenticated;
     _isBootstrapped = true;
     notifyListeners();
@@ -160,22 +181,38 @@ class AuthProvider extends ChangeNotifier {
     required String email,
     required String password,
   }) async {
+    final epoch = ++_sessionEpoch;
+    // Clear any previous user's in-memory & stored session before logging in.
+    _user = null;
+    _token = null;
+    _onSessionReset?.call();
     _status = AuthStatus.loading;
     _errorMessage = null;
     _fieldErrors = const {};
     notifyListeners();
 
     try {
+      await _storage.clearAuth();
+      if (epoch != _sessionEpoch) return false;
+
       final result = await _repository.login(email: email, password: password);
-      await _persistAuthenticatedSession(result);
-      return true;
+      if (epoch != _sessionEpoch) return false;
+
+      await _persistAuthenticatedSession(result, epoch: epoch);
+      return epoch == _sessionEpoch && isAuthenticated;
     } on ApiException catch (e) {
+      if (epoch != _sessionEpoch) return false;
+      _user = null;
+      _token = null;
       _status = AuthStatus.error;
       _errorMessage = e.message;
       _fieldErrors = e.fieldErrors;
       notifyListeners();
       return false;
     } catch (_) {
+      if (epoch != _sessionEpoch) return false;
+      _user = null;
+      _token = null;
       _status = AuthStatus.error;
       _errorMessage = 'Something went wrong. Please try again.';
       notifyListeners();
@@ -190,12 +227,19 @@ class AuthProvider extends ChangeNotifier {
     required String password,
     required UserRole role,
   }) async {
+    final epoch = ++_sessionEpoch;
+    _user = null;
+    _token = null;
+    _onSessionReset?.call();
     _status = AuthStatus.loading;
     _errorMessage = null;
     _fieldErrors = const {};
     notifyListeners();
 
     try {
+      await _storage.clearAuth();
+      if (epoch != _sessionEpoch) return false;
+
       final result = await _repository.register(
         name: name,
         email: email,
@@ -203,15 +247,23 @@ class AuthProvider extends ChangeNotifier {
         password: password,
         role: role,
       );
-      await _persistAuthenticatedSession(result);
-      return true;
+      if (epoch != _sessionEpoch) return false;
+
+      await _persistAuthenticatedSession(result, epoch: epoch);
+      return epoch == _sessionEpoch && isAuthenticated;
     } on ApiException catch (e) {
+      if (epoch != _sessionEpoch) return false;
+      _user = null;
+      _token = null;
       _status = AuthStatus.error;
       _errorMessage = e.message;
       _fieldErrors = e.fieldErrors;
       notifyListeners();
       return false;
     } catch (_) {
+      if (epoch != _sessionEpoch) return false;
+      _user = null;
+      _token = null;
       _status = AuthStatus.error;
       _errorMessage = 'Something went wrong. Please try again.';
       notifyListeners();
@@ -220,6 +272,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    _sessionEpoch += 1;
     await _repository.logout();
     await _storage.clearAuth();
     _user = null;
@@ -227,6 +280,7 @@ class AuthProvider extends ChangeNotifier {
     _pendingBooking = null;
     _errorMessage = null;
     _fieldErrors = const {};
+    _onSessionReset?.call();
     _status = AuthStatus.unauthenticated;
     _isBootstrapped = true;
     notifyListeners();
@@ -234,11 +288,13 @@ class AuthProvider extends ChangeNotifier {
 
   void handleUnauthorized() {
     if (_user == null && _token == null) return;
+    _sessionEpoch += 1;
     _user = null;
     _token = null;
     _pendingBooking = null;
     _errorMessage = 'Your session expired. Please sign in again.';
     _fieldErrors = const {};
+    _onSessionReset?.call();
     _status = AuthStatus.unauthenticated;
     _isBootstrapped = true;
     notifyListeners();
@@ -281,19 +337,51 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _persistAuthenticatedSession(AuthResult result) async {
-    _user = result.user;
+  Future<void> _persistAuthenticatedSession(
+    AuthResult result, {
+    required int epoch,
+  }) async {
+    // Set and save the new JWT first so /auth/me runs strictly with the new token.
     _token = result.token;
-    _hasSeenOnboarding = true;
-    _isBootstrapped = true;
-    _isOfflineRestoreFailure = false;
-    _errorMessage = null;
-    _fieldErrors = const {};
     await Future.wait([
       _storage.saveToken(result.token),
       _storage.saveUserRole(result.user.role.apiValue),
       _storage.saveOnboardingSeen(true),
     ]);
+    if (epoch != _sessionEpoch) return;
+
+    // Confirm the active profile via GET /auth/me with the new JWT so we never
+    // open a dashboard with a mismatched or stale user identity.
+    UserModel confirmedUser = result.user;
+    try {
+      final meUser = await _repository.fetchCurrentUser();
+      if (epoch != _sessionEpoch) return;
+      if (meUser.id != result.user.id || meUser.role != result.user.role) {
+        await _storage.clearAuth();
+        _user = null;
+        _token = null;
+        _onSessionReset?.call();
+        throw const ApiException(
+          message:
+              'Account session verification failed. Please sign in again.',
+          statusCode: 401,
+        );
+      }
+      confirmedUser = meUser;
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) rethrow;
+      // If /auth/me is temporarily unreachable right after login, keep the
+      // verified user object returned by POST /auth/login.
+    }
+
+    if (epoch != _sessionEpoch) return;
+    _user = confirmedUser;
+    _hasSeenOnboarding = true;
+    _isBootstrapped = true;
+    _isOfflineRestoreFailure = false;
+    _errorMessage = null;
+    _fieldErrors = const {};
+    _onSessionReset?.call();
     _status = AuthStatus.authenticated;
     notifyListeners();
   }

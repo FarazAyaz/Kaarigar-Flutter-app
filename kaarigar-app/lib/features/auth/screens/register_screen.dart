@@ -67,6 +67,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final formValid = _formKey.currentState!.validate();
     if (!formValid || !_acceptedTerms) return;
 
+    final navigator = Navigator.of(context);
+    final isUrdu = context.readIsUrdu;
     final auth = context.read<AuthProvider>();
     final ok = await auth.register(
       name: _nameController.text,
@@ -76,14 +78,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       role: _selectedRole,
     );
 
-    if (!mounted) return;
-    if (ok && auth.user != null) {
+    // Use the root Navigator context so the SnackBar renders cleanly over the
+    // destination dashboard even after RegisterScreen is cleared from the stack.
+    if (ok && auth.user != null && navigator.mounted) {
       showAppSnackBar(
-        context,
-        message: context.trRead(
-          'Account created! Welcome to Kaarigar, ${auth.user!.name}.',
-          'اکاؤنٹ بن گیا! کاریگر میں خوش آمدید، ${auth.user!.name}۔',
-        ),
+        navigator.context,
+        message: isUrdu
+            ? 'اکاؤنٹ بن گیا! کاریگر میں خوش آمدید، ${auth.user!.name}۔'
+            : 'Account created! Welcome to Kaarigar, ${auth.user!.name}.',
         type: AppSnackBarType.success,
       );
     }

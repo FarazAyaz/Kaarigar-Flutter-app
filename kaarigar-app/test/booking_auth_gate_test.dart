@@ -149,16 +149,29 @@ void main() {
       }
 
       if (path == '/auth/me') {
+        final authHeader = request.headers['Authorization'] ?? '';
+        final isNewUser = authHeader.contains('jwt-new-');
+        final meRole = authHeader.contains('worker')
+            ? 'worker'
+            : authHeader.contains('admin')
+                ? 'admin'
+                : 'customer';
         return http.Response(
           jsonEncode({
             'success': true,
             'data': {
               'user': {
-                'id': 'user-cust-1',
-                'name': 'Areeba Khan',
-                'email': 'areeba@kaarigar.pk',
+                'id': isNewUser ? 'user-new-1' : 'user-$meRole-1',
+                'name': isNewUser
+                    ? 'New Customer'
+                    : meRole == 'worker'
+                        ? 'Bilal Worker'
+                        : meRole == 'admin'
+                            ? 'Kaarigar Admin'
+                            : 'Areeba Khan',
+                'email': '$meRole@kaarigar.pk',
                 'phone': '0300-1234567',
-                'role': 'customer',
+                'role': meRole,
                 'createdAt': '2026-12-01T10:00:00.000Z',
               },
             },

@@ -108,10 +108,24 @@ class _KaarigarAppState extends State<KaarigarApp> {
       repository: _voiceAgentRepository,
       voiceService: _voiceService,
     );
+    widget.authProvider.setSessionResetHandler(_resetUserScopedProviders);
+  }
+
+  /// Clears all account-specific provider caches whenever a user logs out,
+  /// loses authorization, or signs into a different account.
+  void _resetUserScopedProviders() {
+    _workerProvider.reset();
+    _adminProvider.reset();
+    _customerProvider.reset();
+    _bookingProvider.reset();
+    _chatProvider.reset();
+    _feedbackProvider.reset();
+    _voiceAgentProvider.resetAll();
   }
 
   @override
   void dispose() {
+    widget.authProvider.setSessionResetHandler(null);
     _appRouter.dispose();
     _localeProvider.dispose();
     if (_ownsIdScanner) {
@@ -177,6 +191,7 @@ class _KaarigarAppState extends State<KaarigarApp> {
             darkTheme: AppTheme.darkFor(isUrdu: localeProvider.isUrdu),
             themeMode: themeProvider.themeMode,
             navigatorKey: _appRouter.navigatorKey,
+            navigatorObservers: [_appRouter.routeObserver],
             initialRoute: _appRouter.initialRoute,
             onGenerateRoute: _appRouter.onGenerateRoute,
             builder: (context, child) {

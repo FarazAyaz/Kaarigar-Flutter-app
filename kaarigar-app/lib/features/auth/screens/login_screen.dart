@@ -38,20 +38,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!_formKey.currentState!.validate()) return;
 
+    final navigator = Navigator.of(context);
+    final isUrdu = context.readIsUrdu;
     final auth = context.read<AuthProvider>();
     final ok = await auth.login(
       email: _emailController.text,
       password: _passwordController.text,
     );
 
-    if (!mounted) return;
-    if (ok && auth.user != null) {
+    // Show the welcome SnackBar on the root Navigator context so it renders
+    // cleanly over the destination dashboard even after LoginScreen is removed.
+    if (ok && auth.user != null && navigator.mounted) {
       showAppSnackBar(
-        context,
-        message: context.trRead(
-          'Welcome back, ${auth.user!.name}!',
-          'خوش آمدید، ${auth.user!.name}!',
-        ),
+        navigator.context,
+        message: isUrdu
+            ? 'خوش آمدید، ${auth.user!.name}!'
+            : 'Welcome back, ${auth.user!.name}!',
         type: AppSnackBarType.success,
       );
     }

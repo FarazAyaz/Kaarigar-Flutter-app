@@ -88,13 +88,20 @@ class ApiClient {
   }
 
   Future<String?> _resolveAuthToken() async {
-    final stored = (await _storage.readToken())?.trim();
-    if (stored != null && stored.isNotEmpty) {
-      return stored;
-    }
+    // Always prefer the active in-memory AuthProvider token first so a stale
+    // token left in disk storage can never be sent for a newly logged-in user.
     final inMemory = _tokenGetter?.call()?.trim();
     if (inMemory != null && inMemory.isNotEmpty) {
       return inMemory;
+    }
+    // If an AuthProvider token getter is wired and explicitly returns null,
+    // no user is logged in (do not resurrect an old disk token).
+    if (_tokenGetter != null) {
+      return null;
+    }
+    final stored = (await _storage.readToken())?.trim();
+    if (stored != null && stored.isNotEmpty) {
+      return stored;
     }
     return null;
   }

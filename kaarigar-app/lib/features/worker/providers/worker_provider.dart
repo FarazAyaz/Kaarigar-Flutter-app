@@ -28,6 +28,7 @@ class WorkerProvider extends ChangeNotifier {
   String? _loadError;
   bool _isOfflineError = false;
   String? _actionError;
+  int _loadEpoch = 0;
 
   WorkerProfileModel? get profile => _profile;
   VerificationStatusResponse get verification => _verification;
@@ -50,9 +51,10 @@ class WorkerProvider extends ChangeNotifier {
   String resolveDocumentUrl(String path) => _repository.resolveDocumentUrl(path);
 
   Future<void> loadWorkspace({bool force = false}) async {
-    if (_isLoading) return;
+    if (_isLoading && !force) return;
     if (_hasLoadedOnce && !force) return;
 
+    final epoch = ++_loadEpoch;
     _isLoading = true;
     _loadError = null;
     _isOfflineError = false;
@@ -63,21 +65,30 @@ class WorkerProvider extends ChangeNotifier {
         _repository.fetchMyProfile(),
         _repository.fetchMyVerification(),
       ]);
+      if (epoch != _loadEpoch) return;
       _profile = results[0] as WorkerProfileModel?;
       _verification = results[1] as VerificationStatusResponse;
       _hasLoadedOnce = true;
 
       if (_profile != null) {
-        _authProvider?.syncWorkerProfile(_profile!.toSummary());
+        _authProvider?.syncWorkerProfile(
+          _profile!.toSummary(),
+          updatedName: _profile!.userName,
+          updatedPhone: _profile!.userPhone,
+        );
       }
     } on ApiException catch (e) {
+      if (epoch != _loadEpoch) return;
       _loadError = e.message;
       _isOfflineError = e.isNetworkError;
     } catch (_) {
+      if (epoch != _loadEpoch) return;
       _loadError = 'Unable to load your worker profile. Please try again.';
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (epoch == _loadEpoch) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -282,8 +293,10 @@ class WorkerProvider extends ChangeNotifier {
   }
 
   void reset() {
+    _loadEpoch += 1;
     _profile = null;
     _verification = VerificationStatusResponse.empty;
+    _isLoading = false;
     _hasLoadedOnce = false;
     _loadError = null;
     _actionError = null;

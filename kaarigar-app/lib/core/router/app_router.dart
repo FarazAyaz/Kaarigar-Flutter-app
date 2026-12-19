@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import '../../features/admin/screens/admin_shell_screen.dart';
 import '../../features/admin/screens/admin_verification_detail_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
@@ -42,16 +43,23 @@ class AppRouter {
             ),
         _lastAuthStatus = _authProvider.status,
         _lastRole = _authProvider.role {
+    _routeObserver = _AppRouteObserver(
+      onTopRouteChanged: _handleTopRouteChanged,
+    );
     _authProvider.addListener(_onAuthChanged);
   }
 
   final AuthProvider _authProvider;
   final String initialRoute;
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  late final _AppRouteObserver _routeObserver;
+
+  NavigatorObserver get routeObserver => _routeObserver;
 
   String _currentPath = AppRoutes.splash;
   AuthStatus? _lastAuthStatus;
   UserRole? _lastRole;
+  bool _pendingRedirectScheduled = false;
 
   static const _publicAuthRoutes = {
     AppRoutes.onboarding,
@@ -74,6 +82,29 @@ class AppRouter {
     return false;
   }
 
+  bool _isProtectedToolRoute(String path) {
+    return path == AppRoutes.designGallery ||
+        path == AppRoutes.serverDiagnostics;
+  }
+
+  void _handleTopRouteChanged(String? topPath, {required String? poppedPath}) {
+    if (topPath != null && topPath.isNotEmpty) {
+      _currentPath = topPath;
+    }
+
+    // If the user returned from Server Diagnostics or Design Gallery while
+    // already authenticated on an auth/splash screen, redirect immediately.
+    if (poppedPath != null &&
+        _isProtectedToolRoute(poppedPath) &&
+        _authProvider.isBootstrapped &&
+        _authProvider.isAuthenticated &&
+        _authProvider.role != null &&
+        (_currentPath == AppRoutes.splash ||
+            _publicAuthRoutes.contains(_currentPath))) {
+      _scheduleOrRunRedirect(wasAuthenticated: false);
+    }
+  }
+
   void dispose() {
     _authProvider.removeListener(_onAuthChanged);
   }
@@ -81,12 +112,6 @@ class AppRouter {
   void _onAuthChanged() {
     final status = _authProvider.status;
     final role = _authProvider.role;
-
-    // Never hijack navigation away from the hidden Design Gallery or Server Diagnostics.
-    if (_currentPath == AppRoutes.designGallery ||
-        _currentPath == AppRoutes.serverDiagnostics) {
-      return;
-    }
 
     // Only redirect when auth state meaningfully transitions (bootstrap, login, logout).
     final changed = status != _lastAuthStatus || role != _lastRole;
@@ -98,9 +123,39 @@ class AppRouter {
 
     if (!_authProvider.isBootstrapped) return;
 
-    final nav = navigatorKey.currentState;
-    if (nav == null) return;
+    // Never hijack navigation while the user is actively viewing Design Gallery or Server Diagnostics.
+    if (_isProtectedToolRoute(_currentPath)) {
+      return;
+    }
 
+    _scheduleOrRunRedirect(wasAuthenticated: wasAuthenticated);
+  }
+
+  void _scheduleOrRunRedirect({required bool wasAuthenticated}) {
+    final nav = navigatorKey.currentState;
+    final inBuildPhase = WidgetsBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks;
+
+    // If Navigator is not mounted yet or Flutter is mid-build, run right after this frame.
+    if (nav == null || inBuildPhase) {
+      if (_pendingRedirectScheduled) return;
+      _pendingRedirectScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _pendingRedirectScheduled = false;
+        _performRedirect(wasAuthenticated: wasAuthenticated);
+      });
+      return;
+    }
+
+    _performRedirect(wasAuthenticated: wasAuthenticated);
+  }
+
+  void _performRedirect({required bool wasAuthenticated}) {
+    final nav = navigatorKey.currentState;
+    if (nav == null || !_authProvider.isBootstrapped) return;
+    if (_isProtectedToolRoute(_currentPath)) return;
+
+    final role = _authProvider.role;
     if (_authProvider.isAuthenticated && role != null) {
       final home = AppRoutes.homeForRole(role);
       final pending = _authProvider.consumePendingBooking();
@@ -114,7 +169,13 @@ class AppRouter {
         return;
       }
 
-      if (!_currentPath.startsWith(home)) {
+      // Always clear Login/Register/Splash/Guest routes and open the role dashboard
+      // immediately after login or when outside the user's role home stack.
+      final onAuthOrSplash = _currentPath == AppRoutes.splash ||
+          _publicAuthRoutes.contains(_currentPath);
+      if (!wasAuthenticated ||
+          onAuthOrSplash ||
+          !_currentPath.startsWith(home)) {
         _currentPath = home;
         nav.pushNamedAndRemoveUntil(home, (_) => false);
       }
@@ -181,31 +242,32 @@ class AppRouter {
     final uri = Uri.parse(resolved);
     final path = uri.path;
     final args = settings.arguments;
+    final resolvedSettings = RouteSettings(name: resolved, arguments: args);
     _currentPath = path;
 
     // 1. Design Gallery & Server Connection Diagnostics
     if (path == AppRoutes.designGallery) {
-      return _buildPage(settings, const DesignGalleryScreen());
+      return _buildPage(resolvedSettings, const DesignGalleryScreen());
     }
     if (path == AppRoutes.serverDiagnostics) {
-      return _buildPage(settings, const ServerDiagnosticsScreen());
+      return _buildPage(resolvedSettings, const ServerDiagnosticsScreen());
     }
     if (path == AppRoutes.guestBuddy) {
-      return _fadeSlideRoute(settings, const KaarigarBuddyScreen());
+      return _fadeSlideRoute(resolvedSettings, const KaarigarBuddyScreen());
     }
 
     // 2. Auth & Public routes
     if (path == AppRoutes.splash) {
-      return _buildPage(settings, const SplashScreen());
+      return _buildPage(resolvedSettings, const SplashScreen());
     }
     if (path == AppRoutes.onboarding) {
-      return _buildPage(settings, const OnboardingScreen());
+      return _buildPage(resolvedSettings, const OnboardingScreen());
     }
     if (path == AppRoutes.roleChoice) {
-      return _buildPage(settings, const RoleChoiceScreen());
+      return _buildPage(resolvedSettings, const RoleChoiceScreen());
     }
     if (path == AppRoutes.login) {
-      return _buildPage(settings, const LoginScreen());
+      return _buildPage(resolvedSettings, const LoginScreen());
     }
     if (path == AppRoutes.register) {
       final roleParam = uri.queryParameters['role'] ??
@@ -214,10 +276,13 @@ class AppRouter {
       final initialRole = parsed == UserRole.worker
           ? UserRole.worker
           : UserRole.customer;
-      return _buildPage(settings, RegisterScreen(initialRole: initialRole));
+      return _buildPage(
+        resolvedSettings,
+        RegisterScreen(initialRole: initialRole),
+      );
     }
     if (path == AppRoutes.forgotPassword) {
-      return _buildPage(settings, const ForgotPasswordScreen());
+      return _buildPage(resolvedSettings, const ForgotPasswordScreen());
     }
 
     // 3. Customer routes
@@ -229,17 +294,20 @@ class AppRouter {
         'profile' => 3,
         _ => 0,
       };
-      return _buildPage(settings, CustomerShellScreen(initialTabIndex: index));
+      return _buildPage(
+        resolvedSettings,
+        CustomerShellScreen(initialTabIndex: index),
+      );
     }
 
     if (path == AppRoutes.customerComplaints) {
-      return _fadeSlideRoute(settings, const MyComplaintsScreen());
+      return _fadeSlideRoute(resolvedSettings, const MyComplaintsScreen());
     }
 
     if (path == AppRoutes.customerAiDiagnosis) {
       final mapArgs = args is Map<String, dynamic> ? args : null;
       return _fadeSlideRoute(
-        settings,
+        resolvedSettings,
         AiDiagnosisScreen(
           initialText: mapArgs?['initialText'] as String?,
           autoPickPhoto: mapArgs?['autoPickPhoto'] == true,
@@ -249,14 +317,14 @@ class AppRouter {
 
     if (path == AppRoutes.customerAssistant) {
       return _fadeSlideRoute(
-        settings,
+        resolvedSettings,
         const MarketplaceAssistantScreen(isWorkerMode: false),
       );
     }
 
     if (path == AppRoutes.customerBookingConfirmed) {
       return _fadeSlideRoute(
-        settings,
+        resolvedSettings,
         args is BookingModel
             ? BookingConfirmationScreen(booking: args)
             : const CustomerShellScreen(initialTabIndex: 2),
@@ -265,7 +333,7 @@ class AppRouter {
 
     if (path == AppRoutes.customerBookingTracker) {
       return _fadeSlideRoute(
-        settings,
+        resolvedSettings,
         args is BookingModel
             ? BookingTrackerScreen(booking: args)
             : const CustomerShellScreen(initialTabIndex: 2),
@@ -276,7 +344,7 @@ class AppRouter {
     final bookMatch = RegExp(r'^/customer/workers/([^/]+)/book$').firstMatch(path);
     if (bookMatch != null) {
       return _fadeSlideRoute(
-        settings,
+        resolvedSettings,
         BookingFormScreen(
           workerId: bookMatch.group(1)!,
           initialWorker: args is PublicWorkerModel ? args : null,
@@ -289,7 +357,7 @@ class AppRouter {
         RegExp(r'^/customer/workers/([^/]+)$').firstMatch(path);
     if (workerDetailMatch != null) {
       return _fadeSlideRoute(
-        settings,
+        resolvedSettings,
         WorkerDetailScreen(workerId: workerDetailMatch.group(1)!),
       );
     }
@@ -297,11 +365,11 @@ class AppRouter {
     // Shared Booking Chat route (Customer & Worker)
     if (path == AppRoutes.bookingChat) {
       if (args is ChatScreenArgs) {
-        return _fadeSlideRoute(settings, ChatScreen(args: args));
+        return _fadeSlideRoute(resolvedSettings, ChatScreen(args: args));
       }
       final bookingId = uri.queryParameters['bookingId'] ?? '';
       return _fadeSlideRoute(
-        settings,
+        resolvedSettings,
         ChatScreen(
           args: ChatScreenArgs(
             bookingId: bookingId,
@@ -313,37 +381,43 @@ class AppRouter {
 
     // 4. Worker routes
     if (path == AppRoutes.workerHome) {
-      return _buildPage(settings, const WorkerShellScreen());
+      return _buildPage(resolvedSettings, const WorkerShellScreen());
     }
     if (path == AppRoutes.workerProfileSetup) {
-      return _fadeSlideRoute(settings, const WorkerProfileWizardScreen());
+      return _fadeSlideRoute(
+        resolvedSettings,
+        const WorkerProfileWizardScreen(),
+      );
     }
     if (path == AppRoutes.workerVoiceOnboarding) {
-      return _fadeSlideRoute(settings, const WorkerVoiceOnboardingScreen());
+      return _fadeSlideRoute(
+        resolvedSettings,
+        const WorkerVoiceOnboardingScreen(),
+      );
     }
     if (path == AppRoutes.workerActiveJob) {
       return _fadeSlideRoute(
-        settings,
+        resolvedSettings,
         args is BookingModel
             ? WorkerActiveJobScreen(booking: args)
             : const WorkerShellScreen(),
       );
     }
     if (path == AppRoutes.workerEditProfile) {
-      return _fadeSlideRoute(settings, const WorkerProfileEditScreen());
+      return _fadeSlideRoute(resolvedSettings, const WorkerProfileEditScreen());
     }
     if (path == AppRoutes.workerVerification) {
-      return _fadeSlideRoute(settings, const VerificationFormScreen());
+      return _fadeSlideRoute(resolvedSettings, const VerificationFormScreen());
     }
     if (path == AppRoutes.workerAssistant) {
       return _fadeSlideRoute(
-        settings,
+        resolvedSettings,
         const MarketplaceAssistantScreen(isWorkerMode: true),
       );
     }
     if (path == AppRoutes.workerJobDone) {
       return _fadeSlideRoute(
-        settings,
+        resolvedSettings,
         args is BookingModel
             ? WorkerJobDoneScreen(booking: args)
             : const WorkerShellScreen(),
@@ -352,19 +426,19 @@ class AppRouter {
 
     // 5. Admin routes
     if (path == AppRoutes.adminHome) {
-      return _buildPage(settings, const AdminShellScreen());
+      return _buildPage(resolvedSettings, const AdminShellScreen());
     }
     final adminVerMatch =
         RegExp(r'^/admin/verifications/([^/]+)$').firstMatch(path);
     if (adminVerMatch != null) {
       return _fadeSlideRoute(
-        settings,
+        resolvedSettings,
         AdminVerificationDetailScreen(verificationId: adminVerMatch.group(1)!),
       );
     }
 
     // Fallback
-    return _buildPage(settings, const SplashScreen());
+    return _buildPage(resolvedSettings, const SplashScreen());
   }
 
   static MaterialPageRoute<dynamic> _buildPage(
@@ -402,5 +476,72 @@ class AppRouter {
         );
       },
     );
+  }
+}
+
+/// Tracks the actual stack of PageRoutes on the root Navigator so `_currentPath`
+/// always stays accurate after `push`, `pop`, `replace`, and `remove` calls
+/// (while ignoring temporary dialogs and bottom sheets).
+class _AppRouteObserver extends NavigatorObserver {
+  _AppRouteObserver({required this.onTopRouteChanged});
+
+  final void Function(String? topPath, {required String? poppedPath})
+      onTopRouteChanged;
+
+  final List<PageRoute<dynamic>> _pageStack = [];
+
+  String? _pathOf(Route<dynamic>? route) {
+    final name = route?.settings.name;
+    if (name == null || name.isEmpty) return null;
+    return Uri.tryParse(name)?.path ?? name;
+  }
+
+  void _notify({String? poppedPath}) {
+    final top = _pageStack.isNotEmpty ? _pathOf(_pageStack.last) : null;
+    onTopRouteChanged(top, poppedPath: poppedPath);
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute<dynamic>) {
+      _pageStack.add(route);
+      _notify();
+    }
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute<dynamic>) {
+      _pageStack.remove(route);
+      _notify(poppedPath: _pathOf(route));
+    }
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute<dynamic>) {
+      _pageStack.remove(route);
+      _notify();
+    }
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (oldRoute is PageRoute<dynamic>) {
+      final index = _pageStack.indexOf(oldRoute);
+      if (index >= 0) {
+        if (newRoute is PageRoute<dynamic>) {
+          _pageStack[index] = newRoute;
+        } else {
+          _pageStack.removeAt(index);
+        }
+        _notify();
+        return;
+      }
+    }
+    if (newRoute is PageRoute<dynamic>) {
+      _pageStack.add(newRoute);
+      _notify();
+    }
   }
 }
